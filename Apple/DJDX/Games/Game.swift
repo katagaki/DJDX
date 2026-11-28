@@ -38,7 +38,7 @@ enum Game: Int, Codable, CaseIterable, Identifiable {
         case .soundVoltex: .iconSDVX
         case .polarisChord: .iconPolarisChord
         case .danceDanceRevolution: .iconDDR
-        case .popn: .iconPopn
+        case .popn: .iconPopnMusic
         }
     }
 
