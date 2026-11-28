@@ -36,6 +36,8 @@ struct ChartNotesSection: View {
                 .sectionListHeader()
         }
         .clearSection()
+        .listRowInsets(.vertical, 4.0)
+        .listRowSeparator(.hidden)
         .task(id: "\(game.rawValue)|\(title)|\(chart)") {
             saveIfNeeded()
             let loaded = database.note(game: game, title: title, chart: chart)
