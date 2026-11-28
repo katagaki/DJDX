@@ -9,15 +9,18 @@ struct RadarChartView: View {
     var labelFontSize: CGFloat = 12.0
     var lineWidth: CGFloat = 2.0
     var labelPadding: CGFloat = 30.0
+    var verticalLabelPadding: CGFloat?
 
     init(_ data: RadarData, isPlayerRadar: Bool = false, comparison: RadarData? = nil,
-         labelFontSize: CGFloat = 12.0, lineWidth: CGFloat = 2.0, labelPadding: CGFloat = 30.0) {
+         labelFontSize: CGFloat = 12.0, lineWidth: CGFloat = 2.0, labelPadding: CGFloat = 30.0,
+         verticalLabelPadding: CGFloat? = nil) {
         self.color = data.color(isPlayerRadar: isPlayerRadar)
         self.points = data.points()
         self.comparisonPoints = comparison?.points()
         self.labelFontSize = labelFontSize
         self.lineWidth = lineWidth
         self.labelPadding = labelPadding
+        self.verticalLabelPadding = verticalLabelPadding
     }
 
     init(_ data: RadarData, color: Color, labelFontSize: CGFloat = 12.0, lineWidth: CGFloat = 2.0,
@@ -31,7 +34,7 @@ struct RadarChartView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let size = max(0.0, min(geometry.size.width - labelPadding, geometry.size.height - labelPadding))
+            let size = max(0.0, min(geometry.size.width - labelPadding, geometry.size.height - (verticalLabelPadding ?? labelPadding)))
             let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
             let radius = size / 2
             let circleScale = benchmarkValue / maxValue

@@ -9,9 +9,9 @@ struct IIDXChartInfoSections: View {
     var level: IIDXLevel
     var playType: IIDXPlayType
     var chartRadarData: ChartRadarData?
+    var scoreHistory: IIDXScoreHistoryData?
     var onOpenTextage: (URL?, URL?) -> Void
 
-    @State private var isShowingRadarValues: Bool = false
     @State private var textageChart: TextageChart?
     @State private var textageChartViewerChart: TextageChartViewerChart?
     @State private var chartTraits: [IIDXChartTrait]?
@@ -19,8 +19,45 @@ struct IIDXChartInfoSections: View {
     private let fetcher = IIDXReader()
 
     var body: some View {
-        chartSection()
-        referenceSection()
+        Section {
+            VStack(spacing: DesignMetrics.gap) {
+                if isChartTraitsAvailable || chartRadarData != nil {
+                    HStack(alignment: .top, spacing: DesignMetrics.gap) {
+                        if let chartRadarData {
+                            IIDXChartCard(title: Text(verbatim: "NOTES RADAR"), fillsHeight: true) {
+                                RadarChartView(chartRadarData.radarData, labelFontSize: 8.0, lineWidth: 1.5,
+                                               labelPadding: 80.0, verticalLabelPadding: 24.0)
+                                    .frame(height: 108.0)
+                                    .frame(maxWidth: .infinity)
+                            }
+                        }
+                        if isChartTraitsAvailable {
+                            IIDXChartCard(title: Text("Scores.Viewer.Characteristics"), fillsHeight: true) {
+                                IIDXChartTraitList(traits: chartTraits)
+                            }
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                if let scoreHistory, scoreHistory.history.count >= 2 {
+                    IIDXChartCard(title: Text("Scores.Viewer.ShowHistory")) {
+                        ScoreHistoryChart(history: scoreHistory.history, yDomain: scoreHistory.yDomain,
+                                          thresholds: scoreHistory.thresholds, height: 120.0)
+                    }
+                }
+                IIDXChartCard(title: Text("Scores.Viewer.Section.Reference")) {
+                    chartActions()
+                        .padding(.vertical, 6.0)
+                }
+            }
+        } header: {
+            SectionListHeader(text: "Scores.Viewer.Section.Chart")
+        }
+        .clearSection()
+        .listRowInsets(.vertical, 2.0)
+        .task(id: songTitle) {
+            await loadChartInfo()
+        }
     }
 
     private func loadChartInfo() async {
@@ -28,63 +65,6 @@ struct IIDXChartInfoSections: View {
         textageChart = await fetcher.textageChart(title: songTitle)
         textageChartViewerChart = await fetcher.textageChartViewerChart(title: songTitle)
         await reloadChartTraits()
-    }
-
-    @ViewBuilder
-    func chartSection() -> some View {
-        if isChartTraitsAvailable || chartRadarData != nil {
-            Section {
-                if isChartTraitsAvailable {
-                    IIDXChartTraitRow(traits: chartTraits)
-                }
-                if let chartRadarData {
-                    Button {
-                        isShowingRadarValues.toggle()
-                    } label: {
-                        Group {
-                            if isShowingRadarValues {
-                                VStack(spacing: 4.0) {
-                                    ForEach(chartRadarData.radarData.displayPoints(), id: \.label) { point in
-                                        HStack {
-                                            Text(verbatim: point.label)
-                                                .font(.radarline(size: 12))
-                                                .foregroundStyle(point.color)
-                                            Spacer()
-                                            Text(verbatim: String(format: "%.2f", point.value))
-                                                .font(.scoreline(size: 12, weight: .bold))
-                                                .foregroundStyle(.primary)
-                                        }
-                                    }
-                                }
-                                .padding(.vertical, 4.0)
-                            } else {
-                                RadarChartView(chartRadarData.radarData)
-                                    .frame(height: 200.0)
-                                    .padding(.vertical, 4.0)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            } header: {
-                SectionListHeader(text: "Scores.Viewer.Section.Chart")
-            }
-            .clearSection()
-        }
-    }
-
-    @ViewBuilder
-    func referenceSection() -> some View {
-        Section {
-            chartActions()
-        } header: {
-            SectionListHeader(text: "Scores.Viewer.Section.Reference")
-        }
-        .clearSection()
-        .task(id: songTitle) {
-            await loadChartInfo()
-        }
     }
 
     private var isChartTraitsAvailable: Bool {

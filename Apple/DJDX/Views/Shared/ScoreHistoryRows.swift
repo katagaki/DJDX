@@ -50,6 +50,7 @@ struct ScoreHistoryChart: View {
     var history: [Date: Int]
     var yDomain: ClosedRange<Double>
     var thresholds: [ScoreHistoryThreshold] = []
+    var height: CGFloat = 200.0
 
     var sortedHistory: [(key: Date, value: Int)] {
         history.sorted { $0.key < $1.key }
@@ -98,7 +99,7 @@ struct ScoreHistoryChart: View {
         }
         .chartYAxis(.hidden)
         .chartPlotStyle { $0.clipped() }
-        .frame(height: 200.0)
+        .frame(height: height)
     }
 
     static func zoomedDomain(for history: [Date: Int], step: Int, upperBound: Int) -> ClosedRange<Double> {
