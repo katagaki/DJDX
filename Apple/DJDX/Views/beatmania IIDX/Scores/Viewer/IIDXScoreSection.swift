@@ -25,7 +25,11 @@ struct IIDXScoreSection: View {
             songTitle: songTitle,
             level: score.level,
             playType: playType,
-            chartRadarData: chartRadarData
+            chartRadarData: chartRadarData,
+            scoreHistory: score.djLevelEnum() != .none
+                ? IIDXScoreHistoryData(history: scoreHistory, yDomain: historyYDomain,
+                                       thresholds: historyThresholds)
+                : nil
         ) { legacyURL, chartViewerURL in
             navigationManager.push(ScoresPath.textageViewer(legacyURL: legacyURL,
                                                             chartViewerURL: chartViewerURL))
@@ -54,9 +58,6 @@ struct IIDXScoreSection: View {
                 if score.clearType != "NO PLAY" {
                     IIDXClearTypeDetailRow("CLEAR TYPE", value: score.clearType)
                 }
-            }
-            if score.djLevelEnum() != .none {
-                ScoreHistoryRows(history: scoreHistory, yDomain: historyYDomain, thresholds: historyThresholds)
             }
         }
         .clearSection()
