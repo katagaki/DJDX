@@ -15,7 +15,7 @@
   ],
   "vars": {
     "APP_ATTEST_APP_IDS": "YYM4Z6MU8F.com.tsubuzaki.DJDX",
-    "ALLOW_UNATTESTED": "true",
+    "ALLOW_UNATTESTED": "false",
     "REPOSITORY_URL": "https://github.com/katagaki/DJDX",
     "ACCESS_TEAM_DOMAIN": "",
     "ACCESS_AUD": ""

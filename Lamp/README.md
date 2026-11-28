@@ -32,7 +32,7 @@ LAMP1\n{METHOD}\n{path}\n{challenge}\n{base64url(SHA-256(body))}
 | `X-Lamp-Attest-Key` | App Attest key ID (optional) |
 | `X-Lamp-Assertion` | App Attest assertion, base64, with `clientDataHash = SHA-256(canonical string)` (optional) |
 
-Without an assertion the request is `unattested` and gets lower daily limits.
+Production requires App Attest: without an assertion, writes are rejected with `403 attestation_required`. Local development allows `unattested` requests (with lower daily limits) through `ALLOW_UNATTESTED=true` in `.dev.vars`.
 
 Per IP (IPv6 grouped by /64), each hour allows 3 uploads, 3 enrolments and 10 reports; going over returns `429` with `Retry-After`. Only an HMAC of the IP (keyed with the `IP_HASH_SECRET` secret) is stored, and each row is deleted when its hour ends (checked on every request and by the 5-minute cron).
 
