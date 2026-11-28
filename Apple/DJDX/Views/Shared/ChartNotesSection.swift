@@ -17,20 +17,19 @@ struct ChartNotesSection: View {
     var body: some View {
         Section {
             if showsPlaySettings {
-                numberRow("Scores.Notes.GreenNumber", field: .greenNumber,
-                          value: binding(\.greenNumber), keyboardType: .numberPad)
-                numberRow("Scores.Notes.LaneCover", field: .laneCover,
-                          value: binding(\.laneCover), keyboardType: .numberPad)
-                numberRow("Scores.Notes.JudgmentOffset", field: .judgmentOffset,
-                          value: binding(\.judgmentOffset), keyboardType: .numbersAndPunctuation)
+                HStack(alignment: .top, spacing: 8.0) {
+                    numberField("Scores.Notes.GreenNumber", field: .greenNumber,
+                                value: binding(\.greenNumber), keyboardType: .numberPad)
+                    numberField("Scores.Notes.LaneCover", field: .laneCover,
+                                value: binding(\.laneCover), keyboardType: .numberPad)
+                    numberField("Scores.Notes.JudgmentOffset", field: .judgmentOffset,
+                                value: binding(\.judgmentOffset), keyboardType: .numbersAndPunctuation)
+                }
             }
             TextField("Scores.Notes.Placeholder", text: binding(\.text), axis: .vertical)
                 .lineLimit(3...)
                 .focused($focusedField, equals: .text)
-                .padding(.horizontal, 12.0)
-                .padding(.vertical, 10.0)
-                .background(ink.opacity(0.06), in: .rect(cornerRadius: 8.0))
-                .contentShape(.rect)
+                .roundedNoteField(ink: ink)
                 .onTapGesture { focusedField = .text }
         } header: {
             Text("Scores.Notes")
@@ -72,17 +71,23 @@ struct ChartNotesSection: View {
 
     private var ink: Color { colorScheme == .dark ? .white : .black }
 
-    private func numberRow(_ titleKey: LocalizedStringKey, field: Field, value: Binding<Int?>,
-                           keyboardType: UIKeyboardType) -> some View {
-        LabeledContent(titleKey) {
+    private func numberField(_ titleKey: LocalizedStringKey, field: Field, value: Binding<Int?>,
+                             keyboardType: UIKeyboardType) -> some View {
+        VStack(alignment: .leading, spacing: 6.0) {
+            Text(titleKey)
+                .font(.caption)
+                .fontWeight(.semibold)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             TextField("Scores.Notes.NotSet", value: value, format: .number.grouping(.never))
                 .keyboardType(keyboardType)
-                .multilineTextAlignment(.trailing)
                 .monospacedDigit()
                 .focused($focusedField, equals: field)
+                .roundedNoteField(ink: ink)
+                .onTapGesture { focusedField = field }
         }
-        .contentShape(.rect)
-        .onTapGesture { focusedField = field }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private enum Field: Hashable {
@@ -90,6 +95,15 @@ struct ChartNotesSection: View {
     }
 }
 
+
+private extension View {
+    func roundedNoteField(ink: Color) -> some View {
+        padding(.horizontal, 12.0)
+            .padding(.vertical, 10.0)
+            .background(ink.opacity(0.06), in: .rect(cornerRadius: 8.0))
+            .contentShape(.rect)
+    }
+}
 
 struct ChartNotesSheet: View {
     @Environment(\.dismiss) private var dismiss
