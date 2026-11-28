@@ -17,7 +17,7 @@
     "APP_ATTEST_APP_IDS": "YYM4Z6MU8F.com.tsubuzaki.DJDX",
     "ALLOW_UNATTESTED": "false",
     "REPOSITORY_URL": "https://github.com/katagaki/DJDX",
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": ""
+    "ACCESS_TEAM_DOMAIN": "misty-king-ccda.cloudflareaccess.com",
+    "ACCESS_AUD": "7e56fb2292543ca6778f7d5f6ba520b238339dafcbac75fd9f4e9f29ad588c3f"
   }
 }
