@@ -148,5 +148,7 @@ struct DDRScoreViewer: View {
         .font(.title)
         .fontWidth(.expanded)
         .fontWeight(.black)
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
     }
 }

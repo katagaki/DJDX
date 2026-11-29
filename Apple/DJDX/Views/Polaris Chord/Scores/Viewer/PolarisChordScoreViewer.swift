@@ -153,6 +153,7 @@ struct PolarisChordScoreViewer: View {
         HStack(spacing: 16.0) {
             if hasGrade {
                 Text(verbatim: songRecord.grade)
+                    .font(.playline(.title))
                     .foregroundStyle(AnyShapeStyle(songRecord.gradeEnum.style(colorScheme: colorScheme)))
             }
             Spacer()
@@ -166,6 +167,8 @@ struct PolarisChordScoreViewer: View {
         .font(.title)
         .fontWidth(.expanded)
         .fontWeight(.black)
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
     }
 
     @ViewBuilder

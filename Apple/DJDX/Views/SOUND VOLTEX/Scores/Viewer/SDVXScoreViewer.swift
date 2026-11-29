@@ -156,6 +156,7 @@ struct SDVXScoreViewer: View {
         HStack(spacing: 16.0) {
             if songRecord.gradeEnum != .none, songRecord.gradeEnum != .unknown {
                 Text(verbatim: songRecord.grade)
+                    .font(.playline(.title))
                     .sdvxGradeText(outlineWidth: 0.6)
             }
             Spacer()
@@ -167,6 +168,8 @@ struct SDVXScoreViewer: View {
         .font(.title)
         .fontWidth(.expanded)
         .fontWeight(.black)
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
     }
 
     @ViewBuilder
