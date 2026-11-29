@@ -141,9 +141,11 @@ struct ScoreHistoryChart: View {
                     .interpolationMethod(.stepEnd)
                     .foregroundStyle(tint)
                     .lineStyle(StrokeStyle(lineWidth: 1.5))
-                PointMark(x: .value("Shared.Date", date), y: .value("Shared.Score", Double(score)))
-                    .foregroundStyle(tint)
-                    .symbolSize(18.0)
+                if sortedHistory.count == 1 {
+                    PointMark(x: .value("Shared.Date", date), y: .value("Shared.Score", Double(score)))
+                        .foregroundStyle(tint)
+                        .symbolSize(18.0)
+                }
             }
             ForEach(placedThresholds) { item in
                 RuleMark(y: .value(item.threshold.label, item.threshold.value))
