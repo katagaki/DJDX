@@ -35,22 +35,24 @@ struct SessionScoreDataSection: View {
         }
         .padding(.top, isSearching ? 8.0 : 20.0)
         if isExpanded || isSearching {
-            ForEach(plays) { play in
-                VStack(spacing: 0.0) {
-                    NavigationLink {
-                        scoreDestination(for: play)
-                    } label: {
-                        IIDXScoreRow(
-                            namespace: scoresNamespace,
-                            songRecord: play.asSongRecord(metadata: IIDXSessionSongInfo.shared.metadata),
-                            level: play.level == .unknown ? .another : play.level,
-                            score: play.levelScore(),
-                            scoreRate: play.scoreRate(songCompactTitles: songCompactTitles)
-                        )
-                        .contentShape(.rect)
+            LazyVStack(spacing: 0.0) {
+                ForEach(plays) { play in
+                    VStack(spacing: 0.0) {
+                        NavigationLink {
+                            scoreDestination(for: play)
+                        } label: {
+                            IIDXScoreRow(
+                                namespace: scoresNamespace,
+                                songRecord: play.asSongRecord(metadata: IIDXSessionSongInfo.shared.metadata),
+                                level: play.level == .unknown ? .another : play.level,
+                                score: play.levelScore(),
+                                scoreRate: play.scoreRate(songCompactTitles: songCompactTitles)
+                            )
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        Divider()
                     }
-                    .buttonStyle(.plain)
-                    Divider()
                 }
             }
         }
