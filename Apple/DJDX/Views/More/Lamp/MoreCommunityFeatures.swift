@@ -2,8 +2,6 @@ import SwiftUI
 
 struct MoreCommunityFeatures: View {
 
-    @Environment(\.dismiss) var dismiss
-
     @AppStorage("Lamp.Enabled") var isEnabled: Bool = false
     @State var pendingScoreCount: Int = 0
     @State var identity: LampIdentity? = LampKeychain.load()
@@ -68,7 +66,7 @@ struct MoreCommunityFeatures: View {
                     .disabled(isDeleting || !LampClient.isAvailable)
                 }
             }
-            Section {
+            Section("Lamp.Transfer.Header") {
                 Button("Lamp.Send") {
                     isSending = true
                 }
@@ -76,22 +74,12 @@ struct MoreCommunityFeatures: View {
                 Button("Lamp.Receive") {
                     isReceiving = true
                 }
-            } header: {
-                Text("Lamp.Transfer.Header")
             }
         }
-        .listStyle(.insetGrouped)
+        .sheetList()
+        .sheetChrome("Lamp.Title")
         .task(id: "\(isEnabled)\(identity?.contributorID ?? "")") {
             await refreshPendingScores()
-        }
-        .navigationTitle("Lamp.Title")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(role: .close) {
-                    dismiss()
-                }
-            }
         }
         .fullScreenCover(isPresented: $isSending) {
             if let identity {

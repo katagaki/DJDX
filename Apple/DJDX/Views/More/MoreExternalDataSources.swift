@@ -4,7 +4,6 @@ import SwiftUI
 struct MoreExternalDataSources: View {
 
     @Environment(\.openURL) var openURL
-    @Environment(\.dismiss) var dismiss
 
     @AppStorage(wrappedValue: IIDXVersion.zinrai, "Global.IIDX.Version") var iidxVersion: IIDXVersion
 
@@ -26,23 +25,15 @@ struct MoreExternalDataSources: View {
     let ddrMetaImporter = DDRMetadataImporter()
 
     var body: some View {
-        Group {
-            ScrollView {
+        List {
+            Section {
                 sources()
-                    .padding(.horizontal, 16.0)
-                    .padding(.vertical, 12.0)
-            }
-            .background(Color(uiColor: .systemGroupedBackground))
-        }
-        .navigationTitle("More.ExternalData.Header")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(role: .close) {
-                    dismiss()
-                }
+            } footer: {
+                Text("More.ExternalData.Disclaimer")
             }
         }
+        .sheetList()
+        .sheetChrome("More.ExternalData.Header")
         .alert(
             "More.ExternalData.DeleteData",
             isPresented: Binding(
@@ -75,48 +66,42 @@ struct MoreExternalDataSources: View {
 
     @ViewBuilder
     private func sources() -> some View {
-        VStack(alignment: .leading, spacing: 10.0) {
-            sourceRow(site: "More.ExternalData.TextageChartViewer",
-                             detail: Text("More.ExternalData.TextageChartViewer.Description"),
-                             footer: "More.ExternalData.TextageChartViewer.Footer",
-                             count: textageChartViewerEntryCount,
-                             source: .textageChartViewer,
-                             url: "https://textage-chart-viewer.vercel.app")
-            sourceRow(site: "More.ExternalData.Textage",
-                             detail: Text("More.ExternalData.Textage.Description"),
-                             footer: "More.ExternalData.Textage.Footer",
-                             count: textageEntryCount,
-                             source: .textage,
-                             url: "https://textage.cc")
-            sourceRow(site: "More.ExternalData.SDVXIn",
-                             detail: Text("More.ExternalData.SDVXIn.Description"),
-                             footer: "More.ExternalData.SDVXIn.Footer",
-                             count: sdvxInEntryCount,
-                             source: .sdvxIn,
-                             url: "https://sdvx.in")
-            sourceRow(site: "More.ExternalData.BemaniWiki2nd",
-                             detail: Text(verbatim: "beatmania IIDX"),
-                             footer: "More.ExternalData.BemaniWiki2nd.Footer",
-                             count: bemaniWikiEntryCount,
-                             source: .wikiIidx,
-                             url: "https://bemaniwiki.com")
-            sourceRow(site: "More.ExternalData.BemaniWiki2nd",
-                             detail: Text(verbatim: "DanceDanceRevolution"),
-                             footer: "More.ExternalData.BemaniWiki2nd.Footer",
-                             count: ddrSongMetaCount,
-                             source: .wikiDdr,
-                             url: "https://bemaniwiki.com")
-            sourceRow(site: "More.ExternalData.BM2DX",
-                             detail: Text("More.ExternalData.BM2DX.Description"),
-                             footer: "More.ExternalData.BM2DX.Footer",
-                             count: bm2dxEntryCount,
-                             source: .bm2dx,
-                             url: "https://bm2dx.com/IIDX/notes_radar/")
-            Text("More.ExternalData.Disclaimer")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.top, 4.0)
-        }
+        sourceRow(site: "More.ExternalData.TextageChartViewer",
+                  detail: Text("More.ExternalData.TextageChartViewer.Description"),
+                  footer: "More.ExternalData.TextageChartViewer.Footer",
+                  count: textageChartViewerEntryCount,
+                  source: .textageChartViewer,
+                  url: "https://textage-chart-viewer.vercel.app")
+        sourceRow(site: "More.ExternalData.Textage",
+                  detail: Text("More.ExternalData.Textage.Description"),
+                  footer: "More.ExternalData.Textage.Footer",
+                  count: textageEntryCount,
+                  source: .textage,
+                  url: "https://textage.cc")
+        sourceRow(site: "More.ExternalData.SDVXIn",
+                  detail: Text("More.ExternalData.SDVXIn.Description"),
+                  footer: "More.ExternalData.SDVXIn.Footer",
+                  count: sdvxInEntryCount,
+                  source: .sdvxIn,
+                  url: "https://sdvx.in")
+        sourceRow(site: "More.ExternalData.BemaniWiki2nd",
+                  detail: Text(verbatim: "beatmania IIDX"),
+                  footer: "More.ExternalData.BemaniWiki2nd.Footer",
+                  count: bemaniWikiEntryCount,
+                  source: .wikiIidx,
+                  url: "https://bemaniwiki.com")
+        sourceRow(site: "More.ExternalData.BemaniWiki2nd",
+                  detail: Text(verbatim: "DanceDanceRevolution"),
+                  footer: "More.ExternalData.BemaniWiki2nd.Footer",
+                  count: ddrSongMetaCount,
+                  source: .wikiDdr,
+                  url: "https://bemaniwiki.com")
+        sourceRow(site: "More.ExternalData.BM2DX",
+                  detail: Text("More.ExternalData.BM2DX.Description"),
+                  footer: "More.ExternalData.BM2DX.Footer",
+                  count: bm2dxEntryCount,
+                  source: .bm2dx,
+                  url: "https://bm2dx.com/IIDX/notes_radar/")
     }
 
     private func sourceRow(
@@ -130,11 +115,11 @@ struct MoreExternalDataSources: View {
         let isDownloaded = count > 0
         let isReloading = reloadingSources.contains(source)
         return HStack(spacing: 12.0) {
-            VStack(alignment: .leading, spacing: 4.0) {
+            VStack(alignment: .leading, spacing: 2.0) {
                 Text(site)
-                    .font(.playline(size: 12.0))
+                    .font(.headline)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .minimumScaleFactor(0.75)
                 HStack(spacing: 6.0) {
                     detail
                         .font(.caption)
@@ -142,7 +127,7 @@ struct MoreExternalDataSources: View {
                         .lineLimit(1)
                     if isDownloaded {
                         Text(verbatim: count.formatted())
-                            .font(.scoreline(size: 10.0))
+                            .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -218,10 +203,6 @@ struct MoreExternalDataSources: View {
                 }
             }
         }
-        .padding(.horizontal, 14.0)
-        .padding(.vertical, 12.0)
-        .cardBackground()
-        .environment(\.cardRailColor, isDownloaded ? Color.accentColor : Color.primary.opacity(0.15))
     }
 
     private func sourceInfoPopover(
@@ -231,9 +212,9 @@ struct MoreExternalDataSources: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 10.0) {
             Text(site)
-                .font(.playline(size: 13.0))
+                .font(.headline)
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.75)
             Text(footer)
                 .font(.footnote)
                 .foregroundStyle(.secondary)

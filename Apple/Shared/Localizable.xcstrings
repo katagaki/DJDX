@@ -10157,29 +10157,6 @@
         }
       }
     },
-    "Sessions.Help" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Help"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ヘルプ"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "說明"
-          }
-        }
-      }
-    },
     "Sessions.History.Empty.Message" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10717,29 +10694,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未知樂曲"
-          }
-        }
-      }
-    },
-    "Sessions.Welcome.Message" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Snap result screens to log your scores. Always check the results."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リザルト画面を撮影してスコアを記録します。結果は必ず確認してください。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拍攝結果畫面即可記錄分數。請務必確認結果。"
           }
         }
       }
