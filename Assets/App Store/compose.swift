@@ -30,6 +30,7 @@ struct Page {
     let template: String
     let name: String
     let captures: [String]
+    var headlines: [String: [String]] = [:]
 }
 
 let pages: [Page] = [
@@ -280,14 +281,17 @@ final class Renderer {
     let media: [URL]
     let locale: String
     let headlineArea: CGFloat?
+    let headline: [String]?
     let colorSpace = CGColorSpace(name: CGColorSpace.displayP3)!
     private var mediaIndex = 0
 
-    init(document: PixelmatorDocument, media: [URL], locale: String, headlineArea: CGFloat?) {
+    init(document: PixelmatorDocument, media: [URL], locale: String, headlineArea: CGFloat?,
+         headline: [String]? = nil) {
         self.document = document
         self.media = media
         self.locale = locale
         self.headlineArea = headlineArea
+        self.headline = headline
     }
 
     func render() throws -> CGImage {
@@ -496,8 +500,11 @@ final class Renderer {
               let archive = Data(base64Encoded: encoded),
               let unarchiver = try? NSKeyedUnarchiver(forReadingFrom: archive) else { return }
         unarchiver.requiresSecureCoding = false
-        guard let source = unarchiver.decodeObject(forKey: NSKeyedArchiveRootObjectKey)
+        guard var source = unarchiver.decodeObject(forKey: NSKeyedArchiveRootObjectKey)
                 as? NSAttributedString else { return }
+        if layer.name.hasPrefix("Headline"), let headline {
+            source = Self.replacingLines(of: source, with: headline)
+        }
 
         let text = NSMutableAttributedString(string: source.string)
         source.enumerateAttributes(in: NSRange(location: 0, length: source.length)) { attributes, range, _ in
@@ -578,6 +585,23 @@ final class Renderer {
         context.restoreGState()
     }
 
+    private static func replacingLines(of source: NSAttributedString, with lines: [String]) -> NSAttributedString {
+        let string = source.string as NSString
+        var starts = [0]
+        for index in 0..<string.length where [0x2028, 0x0A].contains(string.character(at: index)) {
+            starts.append(index + 1)
+        }
+        let result = NSMutableAttributedString()
+        for (offset, line) in lines.enumerated() {
+            let lineIndex = min(offset, starts.count - 1)
+            let end = lineIndex + 1 < starts.count ? starts[lineIndex + 1] - 2 : string.length - 1
+            let attributes = source.attributes(at: max(end, 0), effectiveRange: nil)
+            let text = offset < lines.count - 1 ? line + "\u{2028}" : line
+            result.append(NSAttributedString(string: text, attributes: attributes))
+        }
+        return result
+    }
+
     private static func font(named name: String, size: CGFloat, bold: Bool) -> NSFont {
         let roundedPrefix = "SFCompactRounded-"
         guard name.hasPrefix(roundedPrefix) else {
@@ -637,7 +661,8 @@ func compose() throws {
         for language in languages {
             let media = page.captures.map { captureURL($0, device: page.device, language: language) }
             let image = try Renderer(document: document, media: media, locale: language,
-                                     headlineArea: page.device.headlineArea).render()
+                                     headlineArea: page.device.headlineArea,
+                                     headline: page.headlines[language]).render()
             let url = scriptFolder.appendingPathComponent("\(page.device.rawValue)/\(language)/\(page.name).png")
             try writePNG(image, to: url)
             print("Wrote \(page.device.rawValue)/\(language)/\(page.name).png")
