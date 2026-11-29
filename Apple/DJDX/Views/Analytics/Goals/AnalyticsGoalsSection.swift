@@ -80,9 +80,6 @@ struct AnalyticsGoalsSection: View {
             isAddingGoal = true
         } label: {
             VStack(spacing: 6.0) {
-                Image(systemName: "flag.checkered")
-                    .font(.title2)
-                    .foregroundStyle(.tint)
                 Text("Goals.Empty.Title")
                     .font(.subheadline.bold())
                 Text("Goals.Empty.Message")

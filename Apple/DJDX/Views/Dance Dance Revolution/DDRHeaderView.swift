@@ -29,9 +29,9 @@ extension UnifiedView {
                              isEditing: $isEditingAnalytics,
                              analyticsNamespace: ddrAnalyticsNamespace)
                 .transition(.scale(scale: 0.9).combined(with: .opacity))
-            AnalyticsGoalsSection(game: .danceDanceRevolution, playStyle: ddrStyleToShow.rawValue)
-                .transition(.scale(scale: 0.9).combined(with: .opacity))
             if !isEditingAnalytics {
+                AnalyticsGoalsSection(game: .danceDanceRevolution, playStyle: ddrStyleToShow.rawValue)
+                    .transition(.scale(scale: 0.9).combined(with: .opacity))
                 DDRSuggestionsSection(model: ddrAnalyticsModel, analyticsNamespace: ddrAnalyticsNamespace)
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
             }

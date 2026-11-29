@@ -9,6 +9,7 @@ extension IIDXImporter {
         try? database.transaction {
             try database.run(col.songRecordTable.filter(col.srImportGroupID == id).delete())
             try database.run(col.notesRadarTable.filter(col.nrImportGroupID == id).delete())
+            try database.run(col.lampEligibleImportTable.filter(col.leImportGroupID == id).delete())
             try database.run(col.importGroupTable.filter(col.igID == id).delete())
         }
     }
@@ -19,6 +20,7 @@ extension IIDXImporter {
         try? database.transaction {
             try database.run(col.songRecordTable.delete())
             try database.run(col.notesRadarTable.delete())
+            try database.run(col.lampEligibleImportTable.delete())
             try database.run(col.importGroupTable.delete())
         }
     }

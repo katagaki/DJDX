@@ -13,6 +13,7 @@ struct ShareCardComposer: View {
     @AppStorage(wrappedValue: PopnVersion.highCheers, "Global.Popn.Version") var popnVersion: PopnVersion
     @AppStorage(wrappedValue: true, "ShareCard.ProfileVisible") var isProfileVisible: Bool
     @AppStorage(wrappedValue: true, "ShareCard.ChartsVisible") var isChartsVisible: Bool
+    @AppStorage(wrappedValue: ShareCardOrder.current, "ShareCard.Order") var order: ShareCardOrder
     @AppStorage(wrappedValue: 10, "ShareCard.RowLimit") var rowLimit: Int
     @AppStorage(wrappedValue: 0x7A4DFF, "ShareCard.CustomColor") var customColorValue: Int
 
@@ -21,7 +22,7 @@ struct ShareCardComposer: View {
     let entries: [ShareCardEntry]
     var playStyle: String?
 
-    static let rowLimits: [Int] = [3, 5, 10, 20, 30, 50]
+    static let rowLimits: [Int] = [3, 5, 10, 15]
     static let todayOnlyRowLimit: Int = 0
 
     var hasPlayDates: Bool {
@@ -32,14 +33,39 @@ struct ShareCardComposer: View {
         rowLimit == Self.todayOnlyRowLimit && hasPlayDates
     }
 
+    var orderedEntries: [ShareCardEntry] {
+        switch order {
+        case .current:
+            entries
+        case .best:
+            entries
+                .filter { $0.scoreValue > 0 || $0.accuracyValue > 0.0 }
+                .sorted { lhs, rhs in
+                    if lhs.levelValue != rhs.levelValue {
+                        return lhs.levelValue > rhs.levelValue
+                    }
+                    if lhs.scoreValue != rhs.scoreValue {
+                        return lhs.scoreValue > rhs.scoreValue
+                    }
+                    return lhs.accuracyValue > rhs.accuracyValue
+                }
+        }
+    }
+
     var visibleEntries: [ShareCardEntry] {
         if !isChartsVisible {
             return []
         }
+        let source = orderedEntries
         if isTodayOnly {
-            return entries.filter { $0.playDate.map(Calendar.current.isDateInToday) ?? false }
+            return source.filter { $0.playDate.map(Calendar.current.isDateInToday) ?? false }
         }
-        return Array(entries.prefix(rowLimit == Self.todayOnlyRowLimit ? 10 : rowLimit))
+        return Array(source.prefix(rowLimit == Self.todayOnlyRowLimit ? 10 : rowLimit))
+    }
+
+    var cardTitle: String? {
+        guard order == .best, !visibleEntries.isEmpty else { return nil }
+        return "BEST \(visibleEntries.count)"
     }
 
     @State var background: ShareCardBackground = .gradient(.accent)
@@ -72,7 +98,7 @@ struct ShareCardComposer: View {
     }
 
     var renderKey: String {
-        "\(background.hashValue).\(customColorValue).\(photo?.hash ?? 0).\(isProfileVisible).\(isChartsVisible).\(rowLimit)"
+        "\(background.hashValue).\(customColorValue).\(photo?.hash ?? 0).\(isProfileVisible).\(isChartsVisible).\(order.rawValue).\(rowLimit)"
     }
 
     var body: some View {
@@ -107,6 +133,12 @@ struct ShareCardComposer: View {
                     }
                     Toggle("ShareCard.ShowCharts", isOn: $isChartsVisible)
                     if isChartsVisible {
+                        Picker("ShareCard.Order", selection: $order) {
+                            Text("ShareCard.Order.Current")
+                                .tag(ShareCardOrder.current)
+                            Text("ShareCard.Order.Best")
+                                .tag(ShareCardOrder.best)
+                        }
                         Picker("ShareCard.RowLimit", selection: $rowLimit) {
                             ForEach(Self.rowLimits, id: \.self) { limit in
                                 Text(verbatim: String(limit))
@@ -263,6 +295,7 @@ struct ShareCardComposer: View {
             profile: isProfileVisible ? profile : nil,
             entries: visibleEntries,
             playStyle: playStyle,
+            cardTitle: cardTitle,
             background: background,
             photo: photo,
             accentColor: accentColor,

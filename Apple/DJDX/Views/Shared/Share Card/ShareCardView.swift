@@ -6,6 +6,7 @@ struct ShareCardView: View {
     let profile: ShareCardProfile?
     let entries: [ShareCardEntry]
     var playStyle: String?
+    var cardTitle: String?
     let background: ShareCardBackground
     let photo: UIImage?
     let accentColor: Color
@@ -18,19 +19,27 @@ struct ShareCardView: View {
         VStack(alignment: .leading, spacing: 14.0) {
             header
             if !entries.isEmpty {
-                VStack(spacing: 0.0) {
-                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                        if index > 0 {
-                            Rectangle()
-                                .fill(.white.opacity(0.12))
-                                .frame(height: 0.5)
-                                .padding(.leading, 18.0)
-                        }
-                        ShareCardRow(entry: entry)
+                VStack(alignment: .leading, spacing: 6.0) {
+                    if let cardTitle {
+                        Text(verbatim: cardTitle)
+                            .font(.playline(size: 13.0))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .padding(.horizontal, 4.0)
                     }
+                    VStack(spacing: 0.0) {
+                        ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                            if index > 0 {
+                                Rectangle()
+                                    .fill(.white.opacity(0.12))
+                                    .frame(height: 0.5)
+                                    .padding(.leading, 18.0)
+                            }
+                            ShareCardRow(entry: entry)
+                        }
+                    }
+                    .background(.black.opacity(0.4))
+                    .clipShape(.rect(cornerRadius: 14.0))
                 }
-                .background(.black.opacity(0.4))
-                .clipShape(.rect(cornerRadius: 14.0))
             }
             footer
         }

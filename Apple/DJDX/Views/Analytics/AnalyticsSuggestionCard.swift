@@ -206,9 +206,14 @@ struct AnalyticsSuggestionTarget<Content: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: isInline ? 4.0 : 6.0) {
-            Image(systemName: isInline ? "arrow.right" : "arrow.turn.down.right")
-                .font(.caption2.weight(.bold))
-                .foregroundStyle(.secondary)
+            if isInline {
+                Divider()
+                    .frame(maxHeight: 14.0)
+            } else {
+                Image(systemName: "arrow.turn.down.right")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
             content
         }
         .offset(y: isInline ? 0.0 : 1.0)
