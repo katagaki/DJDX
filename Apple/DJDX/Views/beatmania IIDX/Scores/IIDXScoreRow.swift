@@ -104,11 +104,8 @@ struct IIDXScoreRow<Accessory: View>: View {
                             if score.score != 0 {
                                 Group {
                                     if isDJLevelVisible {
-                                        Text(score.djLevel)
-                                            .foregroundStyle(IIDXDJLevel.style(for: score.djLevel))
-                                            .fontWidth(.expanded)
-                                            .fontWeight(.black)
-                                            .strokeText(color: .black, width: 0.3)
+                                        IIDXMetallicText.djLevel(score.djLevel)
+                                            .playline(.caption)
                                     }
                                     if isScoreRateVisible, let scoreRate {
                                         if isDJLevelVisible {

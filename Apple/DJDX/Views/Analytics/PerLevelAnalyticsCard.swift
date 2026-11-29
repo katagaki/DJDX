@@ -88,6 +88,7 @@ struct PerLevelAnalyticsCard<TrendChart: View>: View {
             ForEach(visibleSegments) { segment in
                 HStack(spacing: 2.0) {
                     segment.metallicLabel
+                        .playline(.caption2, width: .standard)
                         .fixedSize(horizontal: isFixed, vertical: false)
                     Text(verbatim: "\(segment.count)")
                         .font(.scoreline(size: 10.0, weight: .bold, width: .condensed))

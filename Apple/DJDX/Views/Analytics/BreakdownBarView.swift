@@ -46,6 +46,7 @@ struct BreakdownBarView: View {
                 HStack(spacing: 4.0) {
                     if let metallicLabel = item.metallicLabel {
                         metallicLabel
+                            .playline(.caption)
                     } else if let levelBadge = item.levelBadge {
                         RoundedRectangle(cornerRadius: 2.0)
                             .fill(item.color)

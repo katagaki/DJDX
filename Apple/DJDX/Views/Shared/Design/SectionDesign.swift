@@ -105,8 +105,9 @@ extension View {
     }
 
     func cardLabel() -> some View {
-        self.font(.system(size: 10.0, weight: .bold))
+        self.scaledFont(size: 11.0) { .system(size: $0, weight: .bold) }
             .textCase(.uppercase)
             .lineLimit(1)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }

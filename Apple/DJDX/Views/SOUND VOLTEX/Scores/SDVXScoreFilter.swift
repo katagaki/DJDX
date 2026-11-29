@@ -110,7 +110,7 @@ struct SDVXScoreFilterSheet: View {
                     toggle(difficulty, in: $difficultiesToShow)
                 } label: {
                     Text(verbatim: difficulty.abbreviation)
-                        .font(.system(size: 11.0, weight: .black))
+                        .chipFont(size: 11.0, weight: .black)
                         .foregroundStyle(.white)
                         .strokeText(color: tint.mix(with: .black, by: 0.55), width: 0.55)
                 }
@@ -123,7 +123,7 @@ struct SDVXScoreFilterSheet: View {
                                   isDimmed: !levelBucketsToShow.isEmpty && !levelBucketsToShow.contains(bucket)) {
                         toggle(bucket, in: $levelBucketsToShow)
                     } label: {
-                        LevelNumber(level: String(format: "%.1f", bucket), size: 15.0)
+                        ScaledSize(16.0) { LevelNumber(level: String(format: "%.1f", bucket), size: $0) }
                     }
                 }
             }
@@ -135,7 +135,7 @@ struct SDVXScoreFilterSheet: View {
                     toggle(clearType, in: $clearTypesToShow)
                 } label: {
                     Text(verbatim: clearType.abbreviation)
-                        .font(.playline(size: 12.0, weight: .regular))
+                        .chipFont(size: 12.0) { .playline(size: $0, weight: .regular) }
                         .foregroundStyle(clearType.color)
                 }
             }
@@ -147,7 +147,7 @@ struct SDVXScoreFilterSheet: View {
                     toggle(grade, in: $gradesToShow)
                 } label: {
                     Text(verbatim: grade.rawValue)
-                        .font(.system(size: 13.0, weight: .black))
+                        .chipFont(size: 13.0, weight: .black)
                         .fontWidth(.expanded)
                         .sdvxGradeText()
                 }
@@ -160,7 +160,7 @@ struct SDVXScoreFilterSheet: View {
                     scoreBelow = scoreBelow == threshold ? 0 : threshold
                 } label: {
                     Text("Scores.Filter.SDVX.ScoreBelow.\(threshold.formatted())")
-                        .font(.system(size: 12.0))
+                        .chipFont(size: 12.0)
                         .sdvxScoreText()
                 }
             }
