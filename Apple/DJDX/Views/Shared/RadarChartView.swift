@@ -24,12 +24,13 @@ struct RadarChartView: View {
     }
 
     init(_ data: RadarData, color: Color, labelFontSize: CGFloat = 12.0, lineWidth: CGFloat = 2.0,
-         labelPadding: CGFloat = 30.0) {
+         labelPadding: CGFloat = 30.0, verticalLabelPadding: CGFloat? = nil) {
         self.color = color
         self.points = data.points()
         self.labelFontSize = labelFontSize
         self.lineWidth = lineWidth
         self.labelPadding = labelPadding
+        self.verticalLabelPadding = verticalLabelPadding
     }
 
     var body: some View {

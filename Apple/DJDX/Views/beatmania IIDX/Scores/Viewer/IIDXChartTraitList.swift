@@ -17,7 +17,8 @@ struct IIDXChartTraitList: View {
                             IIDXChartTraitIcon(trait: trait, size: 22.0)
                             Text(trait.localizedName)
                                 .font(.playline(size: 13.0))
-                                .fixedSize()
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
                         }
                     }
                 }

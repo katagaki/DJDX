@@ -1,4 +1,3 @@
-import Komponents
 import SwiftUI
 
 struct IIDXChartInfoSections: View {
@@ -22,11 +21,11 @@ struct IIDXChartInfoSections: View {
         Section {
             VStack(spacing: DesignMetrics.gap) {
                 if isChartTraitsAvailable || chartRadarData != nil {
-                    HStack(alignment: .top, spacing: DesignMetrics.gap) {
+                    EqualWidthRow(spacing: DesignMetrics.gap) {
                         if let chartRadarData {
                             IIDXChartCard(title: Text(verbatim: "NOTES RADAR"), fillsHeight: true) {
-                                RadarChartView(chartRadarData.radarData, labelFontSize: 8.0, lineWidth: 1.5,
-                                               labelPadding: 80.0, verticalLabelPadding: 24.0)
+                                RadarChartView(chartRadarData.radarData, labelFontSize: 7.0, lineWidth: 1.5,
+                                               labelPadding: 90.0, verticalLabelPadding: 22.0)
                                     .frame(height: 108.0)
                                     .frame(maxWidth: .infinity)
                             }
@@ -37,7 +36,6 @@ struct IIDXChartInfoSections: View {
                             }
                         }
                     }
-                    .fixedSize(horizontal: false, vertical: true)
                 }
                 if let scoreHistory, scoreHistory.history.count >= 2 {
                     IIDXChartCard(title: Text("Sessions.Score.History")) {
@@ -152,6 +150,40 @@ struct IIDXChartInfoSections: View {
             let searchQuery: String = "IIDX DP\(level.code()) \(songTitle)"
                 .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
             openURL(URL(string: "https://youtube.com/results?search_query=\(searchQuery)")!)
+        }
+    }
+}
+
+private struct EqualWidthRow: Layout {
+    var spacing: CGFloat = 0.0
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let totalSpacing = spacing * CGFloat(subviews.count - 1)
+        if let proposedWidth = proposal.width, proposedWidth.isFinite {
+            let itemWidth = max((proposedWidth - totalSpacing) / CGFloat(subviews.count), 0.0)
+            let height = subviews
+                .map { $0.sizeThatFits(ProposedViewSize(width: itemWidth, height: nil)).height }
+                .max() ?? 0.0
+            return CGSize(width: proposedWidth, height: height)
+        }
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let idealWidth = sizes.reduce(0.0) { $0 + $1.width } + totalSpacing
+        let height = sizes.map(\.height).max() ?? 0.0
+        return CGSize(width: proposal.width ?? idealWidth, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let totalSpacing = spacing * CGFloat(subviews.count - 1)
+        let itemWidth = max((bounds.width - totalSpacing) / CGFloat(subviews.count), 0.0)
+        for (index, subview) in subviews.enumerated() {
+            let originX = bounds.minX + CGFloat(index) * (itemWidth + spacing)
+            subview.place(
+                at: CGPoint(x: originX, y: bounds.minY),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: itemWidth, height: bounds.height)
+            )
         }
     }
 }
