@@ -49,6 +49,7 @@ struct SDVXScoreRow<Accessory: View>: View {
                         .fixedSize()
                 }
                 .font(.caption)
+                .squashedHorizontally()
                 accessory
                     .font(.caption)
             }

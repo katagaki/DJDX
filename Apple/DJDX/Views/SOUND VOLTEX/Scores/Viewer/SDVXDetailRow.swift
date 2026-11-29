@@ -40,6 +40,8 @@ struct SDVXDetailRow: View {
         .fontWidth(.expanded)
         .font(.caption)
         .fontWeight(.heavy)
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
     }
 }
 
@@ -64,6 +66,8 @@ struct SDVXScoreDetailRow: View {
                 .sdvxScoreText()
         }
         .font(.caption)
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
     }
 }
 
@@ -88,5 +92,7 @@ struct SDVXNoteTypeDetailRow: View {
         .fontWidth(.expanded)
         .font(.caption)
         .fontWeight(.heavy)
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
     }
 }

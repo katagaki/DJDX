@@ -48,6 +48,7 @@ struct DDRScoreRow<Accessory: View>: View {
                     }
                 }
                 .font(.caption)
+                .squashedHorizontally()
                 accessory
                     .font(.caption)
             }
