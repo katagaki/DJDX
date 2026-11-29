@@ -145,7 +145,7 @@ extension ScoreFilterSheet {
                     toggle(level, in: $levelsToShow)
                 } label: {
                     Text(LocalizedStringKey(level.rawValue))
-                        .font(.system(size: 11.0, weight: .black))
+                        .chipFont(size: 11.0, weight: .black)
                         .foregroundStyle(.white)
                         .strokeText(color: tint.mix(with: .black, by: 0.55), width: 0.55)
                 }
@@ -157,7 +157,7 @@ extension ScoreFilterSheet {
                               isDimmed: !difficultiesToShow.isEmpty && !difficultiesToShow.contains(difficulty)) {
                     toggle(difficulty, in: $difficultiesToShow)
                 } label: {
-                    LevelNumber(level: String(difficulty.rawValue), size: 15.0)
+                    ScaledSize(16.0) { LevelNumber(level: String(difficulty.rawValue), size: $0) }
                 }
             }
         }
@@ -168,7 +168,7 @@ extension ScoreFilterSheet {
                     toggle(clearType, in: $clearTypesToShow)
                 } label: {
                     IIDXMetallicText.clearType(clearType.rawValue)
-                        .font(.system(size: 12.0))
+                        .chipFont(size: 12.0)
                 }
             }
         }
@@ -179,7 +179,7 @@ extension ScoreFilterSheet {
                     toggle(djLevel, in: $djLevelsToShow)
                 } label: {
                     IIDXMetallicText.djLevel(djLevel.rawValue)
-                        .font(.system(size: 14.0))
+                        .chipFont(size: 14.0)
                 }
             }
         }
@@ -190,7 +190,7 @@ extension ScoreFilterSheet {
                     toggle(version.marketingName, in: $versionsToShow)
                 } label: {
                     Text(verbatim: version.marketingName)
-                        .font(.playline(size: 11.0))
+                        .chipFont(size: 11.0) { .playline(size: $0) }
                         .foregroundStyle(Color(uiColor: version.darkModeColor))
                 }
             }

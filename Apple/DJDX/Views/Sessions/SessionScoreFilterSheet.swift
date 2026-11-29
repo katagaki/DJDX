@@ -105,7 +105,7 @@ struct SessionScoreFilterSheet: View {
                     toggle(level, in: $levelsToShow)
                 } label: {
                     Text(LocalizedStringKey(level.rawValue))
-                        .font(.system(size: 11.0, weight: .black))
+                        .chipFont(size: 11.0, weight: .black)
                         .foregroundStyle(.white)
                         .strokeText(color: tint.mix(with: .black, by: 0.55), width: 0.55)
                 }
@@ -117,7 +117,7 @@ struct SessionScoreFilterSheet: View {
                               isDimmed: !difficultiesToShow.isEmpty && !difficultiesToShow.contains(difficulty)) {
                     toggle(difficulty, in: $difficultiesToShow)
                 } label: {
-                    LevelNumber(level: String(difficulty.rawValue), size: 15.0)
+                    ScaledSize(16.0) { LevelNumber(level: String(difficulty.rawValue), size: $0) }
                 }
             }
         }
@@ -128,7 +128,7 @@ struct SessionScoreFilterSheet: View {
                     toggle(clearType, in: $clearTypesToShow)
                 } label: {
                     IIDXMetallicText.clearType(clearType.rawValue)
-                        .font(.system(size: 12.0))
+                        .chipFont(size: 12.0)
                 }
             }
         }
@@ -139,7 +139,7 @@ struct SessionScoreFilterSheet: View {
                     toggle(djLevel, in: $djLevelsToShow)
                 } label: {
                     IIDXMetallicText.djLevel(djLevel.rawValue)
-                        .font(.system(size: 14.0))
+                        .chipFont(size: 14.0)
                 }
             }
         }

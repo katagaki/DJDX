@@ -86,7 +86,7 @@ struct CapturedPlayDetailView: View {
                             level = option
                         } label: {
                             Text(LocalizedStringKey(option.rawValue))
-                                .font(.system(size: 11.0, weight: .black))
+                                .chipFont(size: 11.0, weight: .black)
                                 .foregroundStyle(.white)
                                 .strokeText(color: tint.mix(with: .black, by: 0.55), width: 0.55)
                         }
@@ -98,7 +98,7 @@ struct CapturedPlayDetailView: View {
                                    isDimmed: difficulty > 0 && difficulty != option) {
                             difficulty = option
                         } label: {
-                            LevelNumber(level: String(option), size: 15.0)
+                            ScaledSize(16.0) { LevelNumber(level: String(option), size: $0) }
                         }
                     }
                 }
@@ -121,7 +121,7 @@ struct CapturedPlayDetailView: View {
                             clearType = option
                         } label: {
                             IIDXMetallicText.clearType(option.rawValue)
-                                .font(.system(size: 12.0))
+                                .chipFont(size: 12.0)
                         }
                     }
                 }
@@ -132,7 +132,7 @@ struct CapturedPlayDetailView: View {
                             djLevel = option
                         } label: {
                             IIDXMetallicText.djLevel(option.rawValue)
-                                .font(.system(size: 14.0))
+                                .chipFont(size: 14.0)
                         }
                     }
                 }
