@@ -34,13 +34,25 @@ struct Page {
 }
 
 let pages: [Page] = [
-    Page(device: .iPhone, template: "App Store - iPhone 1.pxd", name: "01-manage", captures: ["01-switcher"]),
-    Page(device: .iPhone, template: "App Store - iPhone 2.pxd", name: "02-design", captures: ["02-song-detail"]),
-    Page(device: .iPhone, template: "App Store - iPhone 3.pxd", name: "03-history", captures: ["03-import-history"]),
+    Page(device: .iPhone, template: "App Store - iPhone 1.pxd", name: "01-manage", captures: ["01-switcher"],
+         headlines: ["en": ["Manage Your Scores", "IIDX, SDVX, DDR, Polaris Chord"],
+                     "ja": ["スコアを簡単に管理", "弐寺、ボルテ、DDR、ぽらりこに対応"]]),
+    Page(device: .iPhone, template: "App Store - iPhone 2.pxd", name: "02-goals", captures: ["02-goals"],
+         headlines: ["en": ["Set Goals", "Track your pace and what to play next"],
+                     "ja": ["目標を設定", "ペース管理と次に狙う譜面"]]),
+    Page(device: .iPhone, template: "App Store - iPhone 3.pxd", name: "03-tier-lists", captures: ["03-tier-list"],
+         headlines: ["en": ["Personal Tier Lists", "Rank charts your way"],
+                     "ja": ["自分だけの難易度表", "譜面を自由にランク分け"]]),
     Page(device: .iPhone, template: "App Store - iPhone 4.pxd", name: "04-analytics", captures: ["04-home", "04-sdvx"]),
-    Page(device: .iPhone, template: "App Store - iPhone 5.pxd", name: "05-charts", captures: ["05-chart-viewer"]),
-    Page(device: .iPhone, template: "App Store - iPhone 6.pxd", name: "06-integrations", captures: ["06-external-data"]),
-    Page(device: .iPhone, template: "App Store - iPhone 7.pxd", name: "07-tower", captures: ["07-tower"])
+    Page(device: .iPhone, template: "App Store - iPhone 2.pxd", name: "05-share", captures: ["05-share-image"],
+         headlines: ["en": ["Share Your Progress", "Turn score lists into images"],
+                     "ja": ["画像でシェア", "スコアリストを画像に"]]),
+    Page(device: .iPhone, template: "App Store - iPhone 6.pxd", name: "06-chart-notes", captures: ["06-chart-notes"],
+         headlines: ["en": ["Chart Notes & History", "Keep your settings, track every score"],
+                     "ja": ["譜面メモとスコア推移", "設定のメモと自己ベストの記録"]]),
+    Page(device: .iPhone, template: "App Store - iPhone 7.pxd", name: "07-history", captures: ["07-import-history"],
+         headlines: ["en": ["See What Improved", "New bests from every import"],
+                     "ja": ["更新をひと目で", "インポートごとの自己ベスト"]])
 ]
 
 let templates = [
