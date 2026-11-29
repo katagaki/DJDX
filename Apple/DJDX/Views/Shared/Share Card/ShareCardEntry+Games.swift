@@ -61,7 +61,10 @@ extension ShareCardEntry {
                                                                     colorScheme: .dark)),
             titleStrokeColor: iidxVersion.rowTitleStrokeColor(for: songRecord.version, level: level,
                                                               colorScheme: .dark),
-            playDate: score.score != 0 || score.clearType != "NO PLAY" ? songRecord.lastPlayDate : .distantPast
+            playDate: score.score != 0 || score.clearType != "NO PLAY" ? songRecord.lastPlayDate : .distantPast,
+            levelValue: Double(score.difficulty),
+            scoreValue: score.score,
+            accuracyValue: Double(scoreRate ?? 0.0)
         )
     }
 
@@ -81,7 +84,10 @@ extension ShareCardEntry {
             levelText: record.level,
             difficultyText: record.difficultyEnum.abbreviation,
             difficultyColor: record.difficultyEnum.color,
-            metrics: metrics
+            metrics: metrics,
+            levelValue: Double(record.level) ?? 0.0,
+            scoreValue: record.highScore,
+            accuracyValue: Double(record.exScore)
         )
     }
 
@@ -109,7 +115,10 @@ extension ShareCardEntry {
             levelText: record.level > 0 ? String(record.level) : "-",
             difficultyText: record.difficultyEnum.rawValue,
             difficultyColor: record.difficultyEnum.color,
-            metrics: metrics
+            metrics: metrics,
+            levelValue: Double(record.level),
+            scoreValue: record.score,
+            accuracyValue: Double(record.score)
         )
     }
 
@@ -129,13 +138,18 @@ extension ShareCardEntry {
         }
         metrics.append(ShareCardMetric(record.clearTypeEnum.abbreviation, style: record.clearTypeEnum.color,
                                        typeface: .clearType))
+        let baseLevel = Double(record.level.replacingOccurrences(of: "+", with: "")) ?? 0.0
+        let levelValue = record.level.contains("+") ? baseLevel + 0.5 : baseLevel
         self.init(
             title: record.title,
             lampStyle: AnyShapeStyle(record.clearTypeEnum.color),
             levelText: record.level,
             difficultyText: record.difficultyEnum.rawValue,
             difficultyColor: record.difficultyEnum.color,
-            metrics: metrics
+            metrics: metrics,
+            levelValue: levelValue,
+            scoreValue: record.score,
+            accuracyValue: record.achievementRateValue
         )
     }
 }

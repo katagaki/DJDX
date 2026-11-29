@@ -31,6 +31,16 @@ struct ShareCardEntry: Identifiable {
     var titleStyle: AnyShapeStyle = AnyShapeStyle(Color.white)
     var titleStrokeColor: Color?
     var playDate: Date?
+    var levelValue: Double = 0.0
+    var scoreValue: Int = 0
+    var accuracyValue: Double = 0.0
+}
+
+enum ShareCardOrder: String, CaseIterable, Identifiable {
+    case current
+    case best
+
+    var id: String { rawValue }
 }
 
 struct ShareCardRating: Identifiable {
