@@ -41,8 +41,6 @@ struct DDRScoreViewer: View {
                     SDVXDetailRow("CLEAR TYPE",
                                   value: songRecord.clearDisplay.isEmpty ? "-" : songRecord.clearDisplay,
                                   style: DDRSongRecord.clearColor(for: songRecord.clearKind))
-                    SDVXDetailRow("SCORE", value: songRecord.score,
-                                  style: LinearGradient(colors: [.cyan, .blue], startPoint: .top, endPoint: .bottom))
                     SDVXDetailRow("FLARE RANK",
                                   value: songRecord.flareRank.isEmpty ? "-" : songRecord.flareRank.uppercased(),
                                   style: Color.orange)

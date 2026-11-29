@@ -39,10 +39,6 @@ struct SDVXScoreViewer: View {
                     SDVXDetailRow("CLEAR TYPE",
                                   value: songRecord.clearTypeEnum.abbreviation,
                                   style: songRecord.clearTypeEnum.color)
-                    SDVXDetailRow("GRADE", value: songRecord.grade, style: LinearGradient.sdvxGrade,
-                                  outlineColor: .sdvxGradeOutline, outlineWidth: 0.3)
-                    SDVXScoreDetailRow("HIGH SCORE", value: songRecord.highScore)
-                    SDVXScoreDetailRow("EX SCORE", value: songRecord.exScore)
                 }
                 HStack(spacing: 0.0) {
                     SDVXNoteTypeDetailRow("PLAYS", value: songRecord.playCount, style: Color.secondary)

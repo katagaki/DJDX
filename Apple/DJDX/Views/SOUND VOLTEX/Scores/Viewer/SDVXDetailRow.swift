@@ -45,32 +45,6 @@ struct SDVXDetailRow: View {
     }
 }
 
-struct SDVXScoreDetailRow: View {
-    var title: String
-    var value: Int
-
-    init(_ title: String, value: Int) {
-        self.title = title
-        self.value = value
-    }
-
-    var body: some View {
-        HStack {
-            Text(verbatim: title)
-                .fontWidth(.expanded)
-                .fontWeight(.heavy)
-            Spacer()
-            Text(value, format: .number)
-                .font(.scoreline(.caption))
-                .fontWidth(.standard)
-                .sdvxScoreText()
-        }
-        .font(.caption)
-        .lineLimit(1)
-        .minimumScaleFactor(0.5)
-    }
-}
-
 struct SDVXNoteTypeDetailRow: View {
     var title: String
     var value: String
