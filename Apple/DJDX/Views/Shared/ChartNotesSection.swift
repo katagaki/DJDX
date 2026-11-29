@@ -17,7 +17,7 @@ struct ChartNotesSection: View {
     var body: some View {
         Section {
             if showsPlaySettings {
-                HStack(alignment: .top, spacing: 8.0) {
+                HStack(alignment: .bottom, spacing: 8.0) {
                     numberField("Scores.Notes.GreenNumber", field: .greenNumber,
                                 value: binding(\.greenNumber), keyboardType: .numberPad)
                     numberField("Scores.Notes.LaneCover", field: .laneCover,
@@ -82,7 +82,8 @@ struct ChartNotesSection: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            TextField("Scores.Notes.NotSet", value: value, format: .number.grouping(.never))
+            TextField(titleKey, value: value, format: .number.grouping(.never), prompt: Text("Scores.Notes.NotSet"))
+                .accessibilityLabel(titleKey)
                 .keyboardType(keyboardType)
                 .monospacedDigit()
                 .focused($focusedField, equals: field)
