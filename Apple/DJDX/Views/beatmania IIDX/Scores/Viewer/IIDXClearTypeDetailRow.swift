@@ -12,7 +12,8 @@ struct IIDXClearTypeDetailRow: View {
     var body: some View {
         HStack {
             Text(title)
-                .cardLabel()
+                .font(.playline(.caption))
+                .lineLimit(1)
                 .foregroundStyle(.secondary)
             Spacer()
             IIDXMetallicText.clearType(value)

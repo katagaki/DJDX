@@ -31,7 +31,6 @@ struct PolarisChordScoresView<Header: View>: View {
     @State var searchTerm: String = ""
     @State var isShowingFilterSheet: Bool = false
     @State var isShowingShareCard: Bool = false
-    @State private var chartNoteTarget: ChartNoteTarget?
 
     @Namespace var polarisChordNamespace
 
@@ -109,6 +108,16 @@ struct PolarisChordScoresView<Header: View>: View {
         return ordered.filter(hasClear) + ordered.filter { !hasClear($0) }
     }
 
+    func siblingCharts(of record: PolarisChordSongRecord) -> [PolarisChordSongRecord] {
+        records
+            .filter { $0.titleCompact() == record.titleCompact() }
+            .sorted { lhs, rhs in
+                let lhsRank = PolarisChordDifficulty.sorted.firstIndex(of: lhs.difficultyEnum) ?? Int.max
+                let rhsRank = PolarisChordDifficulty.sorted.firstIndex(of: rhs.difficultyEnum) ?? Int.max
+                return lhsRank < rhsRank
+            }
+    }
+
     func clearRank(_ record: PolarisChordSongRecord) -> Int {
         PolarisChordClearType.sorted.firstIndex(of: record.clearTypeEnum)
             ?? PolarisChordClearType.sorted.count
@@ -154,7 +163,7 @@ struct PolarisChordScoresView<Header: View>: View {
                     LazyVStack(spacing: 0.0) {
                         ForEach(sortedRecords, id: \.self) { record in
                             Button {
-                                chartNoteTarget = record.chartNoteTarget
+                                navigationManager.push(PolarisChordScoresPath.scoreViewer(songRecord: record))
                             } label: {
                                 PolarisChordScoreRow(record: record)
                                     .contentShape(.rect)
@@ -190,11 +199,6 @@ struct PolarisChordScoresView<Header: View>: View {
                 entries: sortedRecords.map { ShareCardEntry(polarisChordSongRecord: $0) }
             )
         }
-        .sheet(item: $chartNoteTarget) { target in
-            ChartNotesSheet(game: target.game, title: target.title,
-                            chart: target.chart, chartLabel: target.chartLabel)
-                .presentationDetents([.medium, .large])
-        }
         .sheet(isPresented: $isShowingFilterSheet) {
             PolarisChordScoreFilterSheet(
                 sortMode: $sortMode.animation(.smooth.speed(2.0)),
@@ -214,6 +218,13 @@ struct PolarisChordScoresView<Header: View>: View {
         .background {
             if dataState == .presenting && records.isEmpty {
                 ContentUnavailableView("Shared.NoData", systemImage: "questionmark.square.dashed")
+            }
+        }
+        .navigationDestination(for: PolarisChordScoresPath.self) { viewPath in
+            switch viewPath {
+            case .scoreViewer(let songRecord):
+                PolarisChordScoreViewer(songRecords: siblingCharts(of: songRecord),
+                                        initialDifficulty: songRecord.difficultyEnum)
             }
         }
         .task {

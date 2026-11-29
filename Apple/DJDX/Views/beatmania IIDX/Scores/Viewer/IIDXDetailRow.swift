@@ -34,7 +34,8 @@ struct IIDXDetailRow: View {
     var body: some View {
         HStack {
             Text(title)
-                .cardLabel()
+                .font(.playline(.caption))
+                .lineLimit(1)
                 .foregroundStyle(.secondary)
             Spacer()
             if isIIDXScore {

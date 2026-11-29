@@ -41,20 +41,30 @@ struct DDRScoreViewer: View {
                     SDVXDetailRow("CLEAR TYPE",
                                   value: songRecord.clearDisplay.isEmpty ? "-" : songRecord.clearDisplay,
                                   style: DDRSongRecord.clearColor(for: songRecord.clearKind))
-                    SDVXDetailRow("SCORE", value: songRecord.score,
-                                  style: LinearGradient(colors: [.cyan, .blue], startPoint: .top, endPoint: .bottom))
                     SDVXDetailRow("FLARE RANK",
                                   value: songRecord.flareRank.isEmpty ? "-" : songRecord.flareRank.uppercased(),
                                   style: Color.orange)
                     SDVXDetailRow("FLARE SKILL", value: songRecord.flareSkill, style: Color.orange)
                 }
-                ScoreHistoryRows(
-                    history: scoreHistory,
-                    yDomain: ScoreHistoryChart.zoomedDomain(for: scoreHistory, step: 50_000, upperBound: 1_000_000),
-                    thresholds: Self.historyThresholds
-                )
             }
             .clearSection()
+            if scoreHistory.count >= 2 {
+                Section {
+                    IIDXChartCard(title: Text("Sessions.Score.History")) {
+                        ScoreHistoryChart(
+                            history: scoreHistory,
+                            yDomain: ScoreHistoryChart.zoomedDomain(for: scoreHistory, step: 50_000,
+                                                                    upperBound: 1_000_000),
+                            thresholds: Self.historyThresholds,
+                            height: 140.0
+                        )
+                    }
+                } header: {
+                    SectionListHeader(text: "Scores.Viewer.Section.Chart")
+                }
+                .clearSection()
+                .listRowInsets(.vertical, 2.0)
+            }
             if selectedDifficulty != .unknown {
                 ChartNotesSection(game: .danceDanceRevolution, title: title,
                                   chart: songRecord.chartNoteTarget.chart)
@@ -125,6 +135,7 @@ struct DDRScoreViewer: View {
         HStack(spacing: 16.0) {
             if !songRecord.rankDisplay.isEmpty {
                 Text(verbatim: songRecord.rankDisplay)
+                    .font(.playline(.title))
                     .foregroundStyle(DDRSongRecord.rankColor(forStem: songRecord.rank))
                     .strokeText(color: .black, width: 0.6)
             }
@@ -137,5 +148,7 @@ struct DDRScoreViewer: View {
         .font(.title)
         .fontWidth(.expanded)
         .fontWeight(.black)
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
     }
 }

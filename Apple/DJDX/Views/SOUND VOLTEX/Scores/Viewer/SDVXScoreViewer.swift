@@ -39,10 +39,6 @@ struct SDVXScoreViewer: View {
                     SDVXDetailRow("CLEAR TYPE",
                                   value: songRecord.clearTypeEnum.abbreviation,
                                   style: songRecord.clearTypeEnum.color)
-                    SDVXDetailRow("GRADE", value: songRecord.grade, style: LinearGradient.sdvxGrade,
-                                  outlineColor: .sdvxGradeOutline, outlineWidth: 0.3)
-                    SDVXScoreDetailRow("HIGH SCORE", value: songRecord.highScore)
-                    SDVXScoreDetailRow("EX SCORE", value: songRecord.exScore)
                 }
                 HStack(spacing: 0.0) {
                     SDVXNoteTypeDetailRow("PLAYS", value: songRecord.playCount, style: Color.secondary)
@@ -51,14 +47,31 @@ struct SDVXScoreViewer: View {
                     SDVXNoteTypeDetailRow("PERFECT", value: songRecord.perfectCount, style: Color.yellow)
                 }
                 .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-                ScoreHistoryRows(
-                    history: scoreHistory,
-                    yDomain: ScoreHistoryChart.zoomedDomain(for: scoreHistory, step: 100_000, upperBound: 10_000_000),
-                    thresholds: Self.historyThresholds
-                )
-                chartActions()
             }
             .clearSection()
+            Section {
+                VStack(spacing: DesignMetrics.gap) {
+                    if scoreHistory.count >= 2 {
+                        IIDXChartCard(title: Text("Sessions.Score.History")) {
+                            ScoreHistoryChart(
+                                history: scoreHistory,
+                                yDomain: ScoreHistoryChart.zoomedDomain(for: scoreHistory, step: 100_000,
+                                                                        upperBound: 10_000_000),
+                                thresholds: Self.historyThresholds,
+                                height: 140.0
+                            )
+                        }
+                    }
+                    IIDXChartCard(title: Text("Scores.Viewer.Section.Reference")) {
+                        chartActions()
+                            .padding(.vertical, 6.0)
+                    }
+                }
+            } header: {
+                SectionListHeader(text: "Scores.Viewer.Section.Chart")
+            }
+            .clearSection()
+            .listRowInsets(.vertical, 2.0)
             if selectedDifficulty != .unknown {
                 ChartNotesSection(game: .soundVoltex, title: title, chart: difficulty.rawValue)
             }
@@ -143,6 +156,7 @@ struct SDVXScoreViewer: View {
         HStack(spacing: 16.0) {
             if songRecord.gradeEnum != .none, songRecord.gradeEnum != .unknown {
                 Text(verbatim: songRecord.grade)
+                    .font(.playline(.title))
                     .sdvxGradeText(outlineWidth: 0.6)
             }
             Spacer()
@@ -154,6 +168,8 @@ struct SDVXScoreViewer: View {
         .font(.title)
         .fontWidth(.expanded)
         .fontWeight(.black)
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
     }
 
     @ViewBuilder
