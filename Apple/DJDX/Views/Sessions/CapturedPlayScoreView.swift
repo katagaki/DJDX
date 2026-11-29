@@ -12,6 +12,8 @@ struct CapturedPlayScoreView: View {
     @State private var chartRadarData: ChartRadarData?
     @State private var hasLoadedSongInfo: Bool = false
     @State private var textageDestination: TextageDestination?
+    @State private var communitySnapshot: LampChartSnapshot?
+    @State private var communitySource: String = LampServer.currentSource
 
     private let reader = IIDXReader()
 
@@ -60,6 +62,11 @@ struct CapturedPlayScoreView: View {
             }
 
             if hasLoadedSongInfo, let chartTitle {
+                if let communitySnapshot {
+                    LampCommunitySections(songTitle: chartTitle, level: play.level, difficulty: score.difficulty,
+                                          playType: play.playType, clearType: score.clearType, score: score.score,
+                                          snapshot: communitySnapshot, source: communitySource)
+                }
                 IIDXChartInfoSections(
                     songTitle: chartTitle,
                     level: play.level,
@@ -92,6 +99,11 @@ struct CapturedPlayScoreView: View {
             TextageViewer(legacyURL: destination.legacyURL, chartViewerURL: destination.chartViewerURL)
         }
         .task(id: play.id) { await loadSongInfo() }
+        .loadLampSnapshot(
+            songTitle: hasLoadedSongInfo ? chartTitle : nil, level: play.level, difficulty: score.difficulty,
+            playType: play.playType, noteCount: matchedNoteCount,
+            snapshot: $communitySnapshot, source: $communitySource
+        )
     }
 
     private func loadSongInfo() async {

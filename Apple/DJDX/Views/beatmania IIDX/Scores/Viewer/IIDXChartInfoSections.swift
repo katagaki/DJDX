@@ -40,7 +40,8 @@ struct IIDXChartInfoSections: View {
                 if let scoreHistory, scoreHistory.history.count >= 2 {
                     IIDXChartCard(title: Text("Sessions.Score.History")) {
                         ScoreHistoryChart(history: scoreHistory.history, yDomain: scoreHistory.yDomain,
-                                          thresholds: scoreHistory.thresholds, height: 160.0)
+                                          thresholds: scoreHistory.thresholds, height: 140.0,
+                                          tint: .iidxScore)
                     }
                 }
                 IIDXChartCard(title: Text("Scores.Viewer.Section.Reference")) {

@@ -11,6 +11,8 @@ struct IIDXScoreSection: View {
     var chartRadarData: ChartRadarData?
 
     @State private var scoreHistory: [Date: Int] = [:]
+    @State private var communitySnapshot: LampChartSnapshot?
+    @State private var communitySource: String = LampServer.currentSource
 
     private let fetcher = IIDXReader()
 
@@ -21,6 +23,16 @@ struct IIDXScoreSection: View {
                     await reloadScoreHistory()
                 }
             }
+            .loadLampSnapshot(
+                songTitle: songTitle, level: score.level, difficulty: score.difficulty,
+                playType: playType, noteCount: noteCount,
+                snapshot: $communitySnapshot, source: $communitySource
+            )
+        if let communitySnapshot {
+            LampCommunitySections(songTitle: songTitle, level: score.level, difficulty: score.difficulty,
+                                  playType: playType, clearType: score.clearType, score: score.score,
+                                  snapshot: communitySnapshot, source: communitySource)
+        }
         IIDXChartInfoSections(
             songTitle: songTitle,
             level: score.level,

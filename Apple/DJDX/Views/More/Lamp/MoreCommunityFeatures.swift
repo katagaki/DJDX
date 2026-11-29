@@ -5,8 +5,7 @@ struct MoreCommunityFeatures: View {
     @Environment(\.dismiss) var dismiss
 
     @AppStorage("Lamp.Enabled") var isEnabled: Bool = false
-    @AppStorage("Lamp.UploadedFingerprint") var uploadedFingerprint: String = ""
-    @State var currentFingerprint: String?
+    @State var pendingScoreCount: Int = 0
     @State var identity: LampIdentity? = LampKeychain.load()
     @State var isUploading: Bool = false
     @State var uploadedCount: Int?
@@ -155,19 +154,20 @@ struct MoreCommunityFeatures: View {
     }
 
     var hasPendingScores: Bool {
-        guard let currentFingerprint else { return false }
-        return currentFingerprint != uploadedFingerprint
+        pendingScoreCount > 0
     }
 
     func refreshPendingScores() async {
-        guard isEnabled, let identity else { return }
+        guard isEnabled, let identity else {
+            pendingScoreCount = 0
+            return
+        }
         let contributorID = identity.contributorID
-        let fingerprint = await Task.detached(priority: .userInitiated) {
-            let batches = LampScoreCollector.currentBatches()
-            return batches.isEmpty ? nil : LampScoreCollector.fingerprint(of: batches, contributorID: contributorID)
+        let count = await Task.detached(priority: .userInitiated) {
+            LampScoreCollector.pendingBatches(for: contributorID).reduce(0) { $0 + $1.records.count }
         }.value
         withAnimation {
-            currentFingerprint = fingerprint
+            pendingScoreCount = count
         }
     }
 
@@ -211,15 +211,14 @@ struct MoreCommunityFeatures: View {
         isUploading = true
         Task {
             do {
+                let contributorID = identity.contributorID
                 let batches = await Task.detached(priority: .userInitiated) {
-                    LampScoreCollector.currentBatches()
+                    LampScoreCollector.pendingBatches(for: contributorID)
                 }.value
                 guard !batches.isEmpty else { throw LampError.noScores }
                 let accepted = try await LampClient.shared.upload(batches, as: identity)
-                let fingerprint = LampScoreCollector.fingerprint(of: batches, contributorID: identity.contributorID)
                 withAnimation {
-                    uploadedFingerprint = fingerprint
-                    currentFingerprint = fingerprint
+                    pendingScoreCount = 0
                 }
                 uploadedCount = accepted
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -237,8 +236,8 @@ struct MoreCommunityFeatures: View {
         Task {
             do {
                 try await LampClient.shared.deleteSharedData(of: identity)
-                uploadedFingerprint = ""
                 withAnimation {
+                    pendingScoreCount = 0
                     isEnabled = false
                 }
             } catch {
@@ -270,7 +269,11 @@ struct MoreCommunityFeatures: View {
     }
 
     func save(_ newIdentity: LampIdentity) {
+        let changed = identity?.contributorID != newIdentity.contributorID
         if LampKeychain.save(newIdentity) {
+            if changed {
+                LampUploadState.clear()
+            }
             identity = newIdentity
             withAnimation {
                 isEnabled = true

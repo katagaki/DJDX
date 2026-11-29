@@ -51,6 +51,7 @@ struct ScoreHistoryChart: View {
     var yDomain: ClosedRange<Double>
     var thresholds: [ScoreHistoryThreshold] = []
     var height: CGFloat = 200.0
+    var tint: Color = .accentColor
 
     @ScaledMetric(relativeTo: .caption2) private var thresholdLabelHeight: CGFloat = 16.0
 
@@ -73,6 +74,10 @@ struct ScoreHistoryChart: View {
             ... Calendar.current.date(byAdding: .day, value: 1, to: latest)!
     }
 
+    private var spansShortRange: Bool {
+        dateDomain.upperBound.timeIntervalSince(dateDomain.lowerBound) < 60.0 * 60.0 * 24.0 * 90.0
+    }
+
     private var visibleThresholds: [ScoreHistoryThreshold] {
         thresholds
             .filter { yDomain.contains($0.value) }
@@ -85,16 +90,19 @@ struct ScoreHistoryChart: View {
 
     private var plotYDomain: ClosedRange<Double> {
         let span = yDomain.upperBound - yDomain.lowerBound
+        let best = Double(history.values.max() ?? 0)
+        let upper = max(yDomain.upperBound, min(best + span * 0.1, yDomain.upperBound + span * 0.1))
+        let domain = yDomain.lowerBound...upper
         guard span > 0, let highest = visibleThresholds.first?.value else {
-            return yDomain
+            return domain
         }
         let headroomFraction = min(Double(thresholdLabelHeight + 2.0) / estimatedPlotHeight, 0.25)
         let currentFraction = (yDomain.upperBound - highest) / span
         guard currentFraction < headroomFraction else {
-            return yDomain
+            return domain
         }
         let paddedUpper = highest + (highest - yDomain.lowerBound) * (headroomFraction / (1.0 - headroomFraction))
-        return yDomain.lowerBound...max(yDomain.upperBound, paddedUpper)
+        return yDomain.lowerBound...max(upper, paddedUpper)
     }
 
     private var placedThresholds: [PlacedThreshold] {
@@ -124,43 +132,64 @@ struct ScoreHistoryChart: View {
         Chart {
             ForEach(sortedHistory, id: \.key) { date, score in
                 AreaMark(x: .value("Shared.Date", date),
-                         yStart: .value("Shared.Score", yDomain.lowerBound),
+                         yStart: .value("Shared.Score", plotYDomain.lowerBound),
                          yEnd: .value("Shared.Score", Double(score)))
+                    .interpolationMethod(.stepEnd)
+                    .foregroundStyle(LinearGradient(colors: [tint.opacity(0.35), tint.opacity(0.05)],
+                                                    startPoint: .top, endPoint: .bottom))
+                LineMark(x: .value("Shared.Date", date), y: .value("Shared.Score", Double(score)))
+                    .interpolationMethod(.stepEnd)
+                    .foregroundStyle(tint)
+                    .lineStyle(StrokeStyle(lineWidth: 1.5))
+                PointMark(x: .value("Shared.Date", date), y: .value("Shared.Score", Double(score)))
+                    .foregroundStyle(tint)
+                    .symbolSize(18.0)
             }
             ForEach(placedThresholds) { item in
-                if let labelPosition = item.labelPosition {
-                    RuleMark(y: .value(item.threshold.label, item.threshold.value))
-                        .foregroundStyle(item.threshold.color)
-                        .annotation(position: labelPosition,
-                                    spacing: 1.0,
-                                    overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .plot))) {
+                RuleMark(y: .value(item.threshold.label, item.threshold.value))
+                    .foregroundStyle(item.threshold.color.opacity(0.7))
+                    .lineStyle(StrokeStyle(lineWidth: 1.0, dash: [2.0, 2.0]))
+                    .annotation(position: item.labelPosition ?? .topLeading,
+                                spacing: 1.0,
+                                overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .plot))) {
+                        if item.labelPosition != nil {
                             Text(verbatim: item.threshold.label)
-                                .foregroundStyle(item.threshold.color.gradient)
-                                .font(.caption2)
-                                .opacity(item.threshold.opacity)
+                                .font(.playline(size: 9.0))
+                                .foregroundStyle(item.threshold.color)
                         }
-                        .opacity(item.threshold.opacity)
-                } else {
-                    RuleMark(y: .value(item.threshold.label, item.threshold.value))
-                        .foregroundStyle(item.threshold.color)
-                        .opacity(item.threshold.opacity)
-                }
+                    }
             }
         }
         .chartXScale(domain: dateDomain)
         .chartYScale(domain: plotYDomain)
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 3)) { value in
-                AxisGridLine()
-                AxisTick()
+                AxisGridLine().foregroundStyle(Color.hairline)
                 if let date = value.as(Date.self) {
                     AxisValueLabel {
-                        Text(date, format: .dateTime.year(.twoDigits).month(.abbreviated))
+                        Group {
+                            if spansShortRange {
+                                Text(date, format: .dateTime.month(.defaultDigits).day())
+                            } else {
+                                Text(date, format: .dateTime.year(.twoDigits).month(.defaultDigits))
+                            }
+                        }
+                        .font(.scoreline(size: 9.0, weight: .bold))
                     }
                 }
             }
         }
-        .chartYAxis(.hidden)
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
+                AxisGridLine().foregroundStyle(Color.hairline)
+                AxisValueLabel {
+                    if let score = value.as(Int.self) {
+                        Text(verbatim: String(score))
+                            .font(.scoreline(size: 9.0, weight: .bold))
+                    }
+                }
+            }
+        }
         .chartPlotStyle { $0.clipped() }
         .frame(height: height)
     }

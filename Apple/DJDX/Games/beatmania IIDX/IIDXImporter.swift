@@ -97,7 +97,8 @@ actor IIDXImporter {
         csv csvString: String,
         to importToDate: Date,
         for importMode: IIDXImportMode,
-        from version: IIDXVersion
+        from version: IIDXVersion,
+        isLampEligible: Bool = false
     ) -> AsyncStream<ImportProgress> {
         let (stream, continuation) = AsyncStream.makeStream(of: ImportProgress.self)
 
@@ -110,6 +111,7 @@ actor IIDXImporter {
                     to: importToDate,
                     for: playType,
                     from: version,
+                    isLampEligible: isLampEligible,
                     continuation: continuation
                 )
             }
@@ -130,6 +132,7 @@ actor IIDXImporter {
         to importToDate: Date,
         for playType: IIDXPlayType,
         from version: IIDXVersion,
+        isLampEligible: Bool = false,
         continuation: AsyncStream<ImportProgress>.Continuation
     ) {
         guard let database = try? IIDXPlayDataDatabase.current.getWriteConnection() else { return }
@@ -143,6 +146,7 @@ actor IIDXImporter {
 
         let totalNumberOfKeyedRows = keyedRows.count
         var numberOfKeyedRowsProcessed = 0
+        let col = IIDXPlayDataDatabase.self
 
         try? database.transaction {
             for keyedRow in keyedRows {
@@ -152,6 +156,16 @@ actor IIDXImporter {
                 Self.insertSongRecord(database: database, record: songRecord, importGroupID: importGroupID)
                 numberOfKeyedRowsProcessed += 1
                 continuation.yield(.init(nil, nil, numberOfKeyedRowsProcessed, totalNumberOfKeyedRows))
+            }
+            if isLampEligible {
+                try database.run(col.lampEligibleImportTable.insert(or: .replace,
+                    col.leImportGroupID <- importGroupID,
+                    col.lePlayType <- playType.rawValue
+                ))
+            } else {
+                try database.run(col.lampEligibleImportTable
+                    .filter(col.leImportGroupID == importGroupID && col.lePlayType == playType.rawValue)
+                    .delete())
             }
         }
     }

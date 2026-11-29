@@ -15,6 +15,8 @@ struct IIDXImportView: View {
     @AppStorage(wrappedValue: .single, "ScoresView.PlayTypeFilter") var importPlayType: IIDXPlayType
     @AppStorage(wrappedValue: IIDXVersion.zinrai, "Global.IIDX.Version") var iidxVersion: IIDXVersion
     @AppStorage(wrappedValue: Game.iidxArcade, "Global.SelectedGame") var selectedGame: Game
+    @AppStorage("Lamp.Enabled") var isLampEnabled: Bool = false
+    @AppStorage("Lamp.PromptDismissed") var isLampPromptDismissed: Bool = false
 
     @State var importPath = NavigationPath()
     @State var importGroups: [ImportGroup] = []
@@ -22,10 +24,13 @@ struct IIDXImportView: View {
     @State var importToDate: Date = .now
     @State var isAutoImportFailed: Bool = false
     @State var didImportSucceed: Bool = false
+    @State var didWebImportSucceed: Bool = false
     @State var autoImportFailedReason: ImportFailedReason?
 
     @State var isSelectingCSVFile: Bool = false
     @State var summaryTarget: ImportSummaryTarget?
+    @State var isPendingLampPrompt: Bool = false
+    @State var isShowingLampPrompt: Bool = false
 
     let actor = IIDXImporter()
     let fetcher = IIDXReader()
@@ -109,21 +114,45 @@ struct IIDXImportView: View {
             }
             .onChange(of: didImportSucceed) { _, newValue in
                 if newValue {
+                    let wasWebImport = didWebImportSucceed
                     didImportSucceed = false
+                    didWebImportSucceed = false
                     importPath = NavigationPath()
                     NotificationCenter.default.post(name: .dataImported, object: nil)
                     Task {
                         await reloadImportGroups()
                         if let importGroup = await fetcher.importGroup(for: importToDate) {
+                            if wasWebImport {
+                                handlePostWebImport(willShowSummary: true)
+                            }
                             summaryTarget = ImportSummaryTarget(id: importGroup.id)
+                        } else if wasWebImport {
+                            handlePostWebImport(willShowSummary: false)
                         }
                     }
                 }
             }
-            .sheet(item: $summaryTarget) { target in
+            .sheet(item: $summaryTarget, onDismiss: {
+                if isPendingLampPrompt {
+                    isPendingLampPrompt = false
+                    isShowingLampPrompt = true
+                }
+            }) { target in
                 ImportSummaryView {
                     await IIDXImportSummaryBuilder.summary(importGroupID: target.id)
                 }
+            }
+            .alert("Lamp.Prompt.Title", isPresented: $isShowingLampPrompt) {
+                Button("Lamp.Prompt.Upload") {
+                    optInAndUploadToLamp()
+                }
+                Button("Lamp.Prompt.Skip", role: .cancel) {
+                }
+                Button("Lamp.Prompt.Never", role: .destructive) {
+                    isLampPromptDismissed = true
+                }
+            } message: {
+                Text("Lamp.Prompt.Message")
             }
             .sheet(isPresented: $isSelectingCSVFile) {
                 DocumentPicker(allowedUTIs: [.commaSeparatedText], onDocumentPicked: { urls in
@@ -138,12 +167,14 @@ struct IIDXImportView: View {
                                 importMode: .single,
                                 isAutoImportFailed: $isAutoImportFailed,
                                 didImportSucceed: $didImportSucceed,
+                                didWebImportSucceed: $didWebImportSucceed,
                                 autoImportFailedReason: $autoImportFailedReason)
                 case .importerWebIIDXDouble:
                     IIDXWebImporter(importToDate: $importToDate,
                                 importMode: .double,
                                 isAutoImportFailed: $isAutoImportFailed,
                                 didImportSucceed: $didImportSucceed,
+                                didWebImportSucceed: $didWebImportSucceed,
                                 autoImportFailedReason: $autoImportFailedReason)
                 default: Color.clear
                 }
@@ -350,6 +381,42 @@ struct IIDXImportView: View {
         await MainActor.run {
             didImportSucceed = true
             importProgress.hide()
+        }
+    }
+
+    private func handlePostWebImport(willShowSummary: Bool) {
+        guard LampClient.isAvailable else { return }
+        if isLampEnabled {
+            if let identity = LampKeychain.load() {
+                uploadPendingToLamp(as: identity)
+            }
+        } else if !isLampPromptDismissed {
+            if willShowSummary {
+                isPendingLampPrompt = true
+            } else {
+                isShowingLampPrompt = true
+            }
+        }
+    }
+
+    private func optInAndUploadToLamp() {
+        let identity: LampIdentity
+        if let existing = LampKeychain.load() {
+            identity = existing
+        } else {
+            let created = LampIdentity()
+            guard LampKeychain.save(created) else { return }
+            identity = created
+        }
+        isLampEnabled = true
+        uploadPendingToLamp(as: identity)
+    }
+
+    private func uploadPendingToLamp(as identity: LampIdentity) {
+        Task.detached(priority: .utility) {
+            let batches = LampScoreCollector.pendingBatches(for: identity.contributorID)
+            guard !batches.isEmpty else { return }
+            _ = try? await LampClient.shared.upload(batches, as: identity)
         }
     }
 }

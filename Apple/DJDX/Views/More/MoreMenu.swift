@@ -36,6 +36,9 @@ struct MoreMenu: View {
                 Button("More.ExternalData.Header", image: .iconAnalytics) {
                     isPresentingExternalDataSources = true
                 }
+                Button("More.ManageData.CommunityFeatures", systemImage: "person.3") {
+                    isPresentingCommunityFeatures = true
+                }
                 Toggle("More.General.ShowProfileHeader", systemImage: "person.crop.circle", isOn: $showProfileHeader)
             }
             Section {
@@ -55,9 +58,6 @@ struct MoreMenu: View {
             Section("More.ManageData.Header") {
                 Button("More.ManageData.Backup", systemImage: "icloud") {
                     isPresentingICloudBackup = true
-                }
-                Button("More.ManageData.CommunityFeatures", systemImage: "person.3") {
-                    isPresentingCommunityFeatures = true
                 }
                 Button("More.ManageData.FreeUpSpace", systemImage: "externaldrive.badge.minus") {
                     isPresentingFreeUpSpace = true
