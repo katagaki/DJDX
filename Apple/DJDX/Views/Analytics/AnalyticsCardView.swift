@@ -22,6 +22,10 @@ struct AnalyticsCardView<Content: View>: View {
     var caption: LocalizedStringKey?
     let content: () -> Content
 
+    @ScaledMetric(relativeTo: .caption) private var scaledHeight: CGFloat = 1.0
+
+    private var heightScale: CGFloat { min(scaledHeight, 1.75) }
+
     init(cardType: AnalyticsCardType,
          showsHeader: Bool = true,
          headerPlacement: AnalyticsCardHeaderPlacement = .top,
@@ -84,10 +88,10 @@ struct AnalyticsCardView<Content: View>: View {
                     .cardLabel()
                     .font(.caption2.bold())
                     .foregroundStyle(.secondary)
-                    .frame(height: 12.0)
+                    .frame(height: 12.0 * heightScale)
             }
             content()
-                .frame(height: DesignMetrics.chartHeight(contentHeight))
+                .frame(height: DesignMetrics.chartHeight(contentHeight) * heightScale)
         }
         .padding(DesignMetrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
