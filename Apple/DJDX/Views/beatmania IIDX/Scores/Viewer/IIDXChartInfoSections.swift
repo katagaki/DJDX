@@ -1,4 +1,3 @@
-import Komponents
 import SwiftUI
 
 struct IIDXChartInfoSections: View {
@@ -9,9 +8,9 @@ struct IIDXChartInfoSections: View {
     var level: IIDXLevel
     var playType: IIDXPlayType
     var chartRadarData: ChartRadarData?
+    var scoreHistory: IIDXScoreHistoryData?
     var onOpenTextage: (URL?, URL?) -> Void
 
-    @State private var isShowingRadarValues: Bool = false
     @State private var textageChart: TextageChart?
     @State private var textageChartViewerChart: TextageChartViewerChart?
     @State private var chartTraits: [IIDXChartTrait]?
@@ -19,8 +18,45 @@ struct IIDXChartInfoSections: View {
     private let fetcher = IIDXReader()
 
     var body: some View {
-        chartSection()
-        referenceSection()
+        Section {
+            VStack(spacing: DesignMetrics.gap) {
+                if isChartTraitsAvailable || chartRadarData != nil {
+                    EqualWidthRow(spacing: DesignMetrics.gap) {
+                        if let chartRadarData {
+                            IIDXChartCard(title: Text(verbatim: "NOTES RADAR"), fillsHeight: true) {
+                                RadarChartView(chartRadarData.radarData, labelFontSize: 7.0, lineWidth: 1.5,
+                                               labelPadding: 90.0, verticalLabelPadding: 22.0)
+                                    .frame(height: 108.0)
+                                    .frame(maxWidth: .infinity)
+                            }
+                        }
+                        if isChartTraitsAvailable {
+                            IIDXChartCard(title: Text("Scores.Viewer.Characteristics"), fillsHeight: true) {
+                                IIDXChartTraitList(traits: chartTraits)
+                            }
+                        }
+                    }
+                }
+                if let scoreHistory, scoreHistory.history.count >= 2 {
+                    IIDXChartCard(title: Text("Sessions.Score.History")) {
+                        ScoreHistoryChart(history: scoreHistory.history, yDomain: scoreHistory.yDomain,
+                                          thresholds: scoreHistory.thresholds, height: 140.0,
+                                          tint: .iidxScore)
+                    }
+                }
+                IIDXChartCard(title: Text("Scores.Viewer.Section.Reference")) {
+                    chartActions()
+                        .padding(.vertical, 6.0)
+                }
+            }
+        } header: {
+            SectionListHeader(text: "Scores.Viewer.Section.Chart")
+        }
+        .clearSection()
+        .listRowInsets(.vertical, 2.0)
+        .task(id: songTitle) {
+            await loadChartInfo()
+        }
     }
 
     private func loadChartInfo() async {
@@ -28,63 +64,6 @@ struct IIDXChartInfoSections: View {
         textageChart = await fetcher.textageChart(title: songTitle)
         textageChartViewerChart = await fetcher.textageChartViewerChart(title: songTitle)
         await reloadChartTraits()
-    }
-
-    @ViewBuilder
-    func chartSection() -> some View {
-        if isChartTraitsAvailable || chartRadarData != nil {
-            Section {
-                if isChartTraitsAvailable {
-                    IIDXChartTraitRow(traits: chartTraits)
-                }
-                if let chartRadarData {
-                    Button {
-                        isShowingRadarValues.toggle()
-                    } label: {
-                        Group {
-                            if isShowingRadarValues {
-                                VStack(spacing: 4.0) {
-                                    ForEach(chartRadarData.radarData.displayPoints(), id: \.label) { point in
-                                        HStack {
-                                            Text(verbatim: point.label)
-                                                .font(.radarline(size: 12))
-                                                .foregroundStyle(point.color)
-                                            Spacer()
-                                            Text(verbatim: String(format: "%.2f", point.value))
-                                                .font(.scoreline(size: 12, weight: .bold))
-                                                .foregroundStyle(.primary)
-                                        }
-                                    }
-                                }
-                                .padding(.vertical, 4.0)
-                            } else {
-                                RadarChartView(chartRadarData.radarData)
-                                    .frame(height: 200.0)
-                                    .padding(.vertical, 4.0)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            } header: {
-                SectionListHeader(text: "Scores.Viewer.Section.Chart")
-            }
-            .clearSection()
-        }
-    }
-
-    @ViewBuilder
-    func referenceSection() -> some View {
-        Section {
-            chartActions()
-        } header: {
-            SectionListHeader(text: "Scores.Viewer.Section.Reference")
-        }
-        .clearSection()
-        .task(id: songTitle) {
-            await loadChartInfo()
-        }
     }
 
     private var isChartTraitsAvailable: Bool {
@@ -172,6 +151,40 @@ struct IIDXChartInfoSections: View {
             let searchQuery: String = "IIDX DP\(level.code()) \(songTitle)"
                 .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
             openURL(URL(string: "https://youtube.com/results?search_query=\(searchQuery)")!)
+        }
+    }
+}
+
+private struct EqualWidthRow: Layout {
+    var spacing: CGFloat = 0.0
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let totalSpacing = spacing * CGFloat(subviews.count - 1)
+        if let proposedWidth = proposal.width, proposedWidth.isFinite {
+            let itemWidth = max((proposedWidth - totalSpacing) / CGFloat(subviews.count), 0.0)
+            let height = subviews
+                .map { $0.sizeThatFits(ProposedViewSize(width: itemWidth, height: nil)).height }
+                .max() ?? 0.0
+            return CGSize(width: proposedWidth, height: height)
+        }
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let idealWidth = sizes.reduce(0.0) { $0 + $1.width } + totalSpacing
+        let height = sizes.map(\.height).max() ?? 0.0
+        return CGSize(width: proposal.width ?? idealWidth, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let totalSpacing = spacing * CGFloat(subviews.count - 1)
+        let itemWidth = max((bounds.width - totalSpacing) / CGFloat(subviews.count), 0.0)
+        for (index, subview) in subviews.enumerated() {
+            let originX = bounds.minX + CGFloat(index) * (itemWidth + spacing)
+            subview.place(
+                at: CGPoint(x: originX, y: bounds.minY),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: itemWidth, height: bounds.height)
+            )
         }
     }
 }

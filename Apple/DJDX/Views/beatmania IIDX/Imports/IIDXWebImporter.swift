@@ -7,6 +7,7 @@ struct IIDXWebImporter: View {
     @State var importMode: IIDXImportMode
     @Binding var isAutoImportFailed: Bool
     @Binding var didImportSucceed: Bool
+    @Binding var didWebImportSucceed: Bool
     @Binding var autoImportFailedReason: ImportFailedReason?
 
     @State private var loadingState = WebImporterLoadingState()
@@ -16,12 +17,14 @@ struct IIDXWebImporter: View {
         importMode: IIDXImportMode,
         isAutoImportFailed: Binding<Bool>,
         didImportSucceed: Binding<Bool>,
+        didWebImportSucceed: Binding<Bool> = .constant(false),
         autoImportFailedReason: Binding<ImportFailedReason?>
     ) {
         self._importToDate = importToDate
         self._importMode = State(initialValue: importMode)
         self._isAutoImportFailed = isAutoImportFailed
         self._didImportSucceed = didImportSucceed
+        self._didWebImportSucceed = didWebImportSucceed
         self._autoImportFailedReason = autoImportFailedReason
     }
 
@@ -31,6 +34,7 @@ struct IIDXWebImporter: View {
             importMode: $importMode,
             isAutoImportFailed: $isAutoImportFailed,
             didImportSucceed: $didImportSucceed,
+            didWebImportSucceed: $didWebImportSucceed,
             autoImportFailedReason: $autoImportFailedReason,
             loadingState: loadingState
         )
@@ -53,6 +57,7 @@ struct WebViewForImporter: UIViewRepresentable, @preconcurrency UpdateScoreDataD
     @Binding var importMode: IIDXImportMode
     @Binding var isAutoImportFailed: Bool
     @Binding var didImportSucceed: Bool
+    @Binding var didWebImportSucceed: Bool
     @Binding var autoImportFailedReason: ImportFailedReason?
     @State var observers = [NSKeyValueObservation]()
 
@@ -111,7 +116,8 @@ struct WebViewForImporter: UIViewRepresentable, @preconcurrency UpdateScoreDataD
             csv: csvString,
             to: importToDate,
             for: importMode,
-            from: iidxVersion
+            from: iidxVersion,
+            isLampEligible: true
         ) {
             if let currentFileProgress = progress.currentFileProgress,
                 let currentFileTotal = progress.currentFileTotal {
@@ -124,6 +130,7 @@ struct WebViewForImporter: UIViewRepresentable, @preconcurrency UpdateScoreDataD
         await MainActor.run {
             dismiss()
             progressReporter.hide()
+            didWebImportSucceed = true
             didImportSucceed = true
         }
     }

@@ -117,6 +117,12 @@ final class IIDXPlayDataDatabase: Sendable {
     static let nrScratch = SQLite.Expression<Double>("scratch")
     static let nrSoflan = SQLite.Expression<Double>("soflan")
 
+    // MARK: - LampEligibleImport Table
+
+    static let lampEligibleImportTable = Table("LampEligibleImport")
+    static let leImportGroupID = SQLite.Expression<String>("importGroupID")
+    static let lePlayType = SQLite.Expression<String>("playType")
+
     // MARK: - Initialization
 
     init(fileName: String = "PlayData.db") {
@@ -239,6 +245,11 @@ final class IIDXPlayDataDatabase: Sendable {
                 table.column(Self.nrScratch, defaultValue: 0.0)
                 table.column(Self.nrSoflan, defaultValue: 0.0)
                 table.primaryKey(Self.nrImportGroupID, Self.nrPlayType)
+            })
+            try database.run(Self.lampEligibleImportTable.create(ifNotExists: true) { table in
+                table.column(Self.leImportGroupID)
+                table.column(Self.lePlayType)
+                table.primaryKey(Self.leImportGroupID, Self.lePlayType)
             })
             // MARK: Indexes
             try database.run(Self.songRecordTable.createIndex(

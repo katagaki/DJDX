@@ -16,6 +16,7 @@ struct MoreMenu: View {
     @State var isPresentingExternalDataSources: Bool = false
     @State var isPresentingICloudBackup: Bool = false
     @State var isPresentingRadarMaker: Bool = false
+    @State var isPresentingCommunityFeatures: Bool = false
     @State var isPresentingTierList: Bool = false
     @State var isPresentingAttributions: Bool = false
     @State var isConfirmingWebDataDelete: Bool = false
@@ -35,6 +36,9 @@ struct MoreMenu: View {
             Section("More.General.Header") {
                 Button("More.ExternalData.Header", image: .iconAnalytics) {
                     isPresentingExternalDataSources = true
+                }
+                Button("More.ManageData.CommunityFeatures", systemImage: "person.3") {
+                    isPresentingCommunityFeatures = true
                 }
                 Toggle("More.General.ShowProfileHeader", systemImage: "person.crop.circle", isOn: $showProfileHeader)
             }
@@ -100,6 +104,11 @@ struct MoreMenu: View {
                 MoreICloudBackup()
             }
             .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $isPresentingCommunityFeatures) {
+            NavigationStack {
+                MoreCommunityFeatures()
+            }
         }
         .sheet(isPresented: $isPresentingRadarMaker) {
             NavigationStack {

@@ -11,6 +11,8 @@ struct IIDXScoreSection: View {
     var chartRadarData: ChartRadarData?
 
     @State private var scoreHistory: [Date: Int] = [:]
+    @State private var communitySnapshot: LampChartSnapshot?
+    @State private var communitySource: String = LampServer.currentSource
 
     private let fetcher = IIDXReader()
 
@@ -21,11 +23,25 @@ struct IIDXScoreSection: View {
                     await reloadScoreHistory()
                 }
             }
+            .loadLampSnapshot(
+                songTitle: songTitle, level: score.level, difficulty: score.difficulty,
+                playType: playType, noteCount: noteCount,
+                snapshot: $communitySnapshot, source: $communitySource
+            )
+        if let communitySnapshot {
+            LampCommunitySections(songTitle: songTitle, level: score.level, difficulty: score.difficulty,
+                                  playType: playType, clearType: score.clearType, score: score.score,
+                                  snapshot: communitySnapshot, source: communitySource)
+        }
         IIDXChartInfoSections(
             songTitle: songTitle,
             level: score.level,
             playType: playType,
-            chartRadarData: chartRadarData
+            chartRadarData: chartRadarData,
+            scoreHistory: score.djLevelEnum() != .none
+                ? IIDXScoreHistoryData(history: scoreHistory, yDomain: historyYDomain,
+                                       thresholds: historyThresholds)
+                : nil
         ) { legacyURL, chartViewerURL in
             navigationManager.push(ScoresPath.textageViewer(legacyURL: legacyURL,
                                                             chartViewerURL: chartViewerURL))
@@ -55,18 +71,20 @@ struct IIDXScoreSection: View {
                     IIDXClearTypeDetailRow("CLEAR TYPE", value: score.clearType)
                 }
             }
-            if score.djLevelEnum() != .none {
-                ScoreHistoryRows(history: scoreHistory, yDomain: historyYDomain, thresholds: historyThresholds)
-            }
         }
         .clearSection()
     }
 
     private var historyYDomain: ClosedRange<Double> {
         if let noteCount, noteCount > 0 {
-            return 0...Double(noteCount * 2)
+            let maxScore = Double(noteCount * 2)
+            let minimum = Double(scoreHistory.values.min() ?? 0)
+            let lowerBand = min(max(floor(minimum * 9.0 / maxScore) - 1.0, 0.0), 7.0)
+            let upperBound = max(maxScore, Double(scoreHistory.values.max() ?? 0))
+            return (maxScore * lowerBand / 9.0)...upperBound
         }
-        return 0...Double(max(scoreHistory.values.max() ?? 1, 1))
+        let maxScore = max(scoreHistory.values.max() ?? 1, 1)
+        return ScoreHistoryChart.zoomedDomain(for: scoreHistory, step: max(maxScore / 9, 1), upperBound: maxScore)
     }
 
     private var historyThresholds: [ScoreHistoryThreshold] {

@@ -18,6 +18,9 @@ struct DJDXApp: App {
                     if newPhase == .active {
                         IIDXSessionLiveActivityController.shared.reconcile()
                         IIDXSessionWorkoutBridge.shared.reconcileActiveSession()
+                        if UserDefaults.standard.bool(forKey: "Lamp.Enabled"), let identity = LampKeychain.load() {
+                            Task { await LampClient.shared.heartbeatIfNeeded(as: identity) }
+                        }
                     }
                 }
         }
