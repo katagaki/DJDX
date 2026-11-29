@@ -367,7 +367,7 @@ struct IIDXProgressDetailView: View {
                         .fill(kind.color(for: series))
                         .frame(width: 8.0, height: 8.0)
                     kind.metallicLabel(for: series)
-                        .font(.caption2)
+                        .playline(.caption2)
                         .lineLimit(1)
                         .fixedSize()
                 }
@@ -392,7 +392,7 @@ struct IIDXProgressDetailView: View {
     func seriesCount(_ series: String, count: Int) -> some View {
         VStack(spacing: 4.0) {
             kind.metallicLabel(for: series)
-                .font(.caption2)
+                .playline(.caption2)
             Text(verbatim: String(count))
                 .font(.scoreline(.title2))
                 .foregroundStyle(count > 0 ? .primary : .secondary)

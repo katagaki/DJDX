@@ -86,9 +86,10 @@ struct CountTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2.0) {
             Text(verbatim: "\(count)")
-                .font(.scoreline(size: 20.0))
                 .fontWidth(.standard)
                 .foregroundStyle(count > 0 ? .primary : .secondary)
+                .scaledFont(size: 20.0, relativeTo: .title3) { .scoreline(size: $0) }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .fixedSize()
             title
                 .cardLabel()

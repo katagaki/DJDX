@@ -88,7 +88,7 @@ struct AnalyticsCardView<Content: View>: View {
                     .cardLabel()
                     .font(.caption2.bold())
                     .foregroundStyle(.secondary)
-                    .frame(height: 12.0 * heightScale)
+                    .frame(minHeight: 12.0)
             }
             content()
                 .frame(height: DesignMetrics.chartHeight(contentHeight) * heightScale)

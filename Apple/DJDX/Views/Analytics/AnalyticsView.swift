@@ -126,7 +126,7 @@ struct AnalyticsView: View {
                         VStack(alignment: .trailing, spacing: 0.0) {
                             ForEach(counts, id: \.key) { element in
                                 IIDXMetallicText.djLevel(element.key)
-                                    .font(.caption2)
+                                    .playline(.caption2)
                                     .fixedSize()
                                     .frame(maxHeight: .infinity)
                             }

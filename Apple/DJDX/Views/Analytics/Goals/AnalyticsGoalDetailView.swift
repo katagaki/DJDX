@@ -104,7 +104,7 @@ struct AnalyticsGoalDetailView: View {
 
     func header(_ progress: AnalyticsGoalProgress) -> some View {
         VStack(alignment: .leading, spacing: 4.0) {
-            AnalyticsGoalTitle(goal: progress.goal)
+            AnalyticsGoalTitle(goal: progress.goal, thresholdTextStyle: .subheadline)
                 .font(.subheadline)
             HStack(alignment: .center, spacing: 8.0) {
                 HStack(alignment: .firstTextBaseline, spacing: 4.0) {

@@ -14,7 +14,8 @@ struct FilterChip<Label: View>: View {
                 .environment(\.colorScheme, .dark)
                 .lineLimit(1)
                 .padding(.horizontal, 9.0)
-                .frame(minWidth: 30.0, minHeight: 28.0)
+                .padding(.vertical, 4.0)
+                .frame(minWidth: 32.0, minHeight: 30.0)
                 .badgeSurface(cornerRadius: 6.0, fill: fill)
                 .overlay {
                     if isOn {
@@ -26,6 +27,7 @@ struct FilterChip<Label: View>: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }
 
@@ -40,15 +42,17 @@ struct FilterTextChip: View {
         let paper: Color = colorScheme == .dark ? .black : .white
         Button(action: action) {
             title
-                .font(.system(size: 12.0, weight: .bold))
+                .chipFont(size: 12.0, weight: .bold)
                 .lineLimit(1)
                 .padding(.horizontal, 9.0)
-                .frame(minWidth: 30.0, minHeight: 28.0)
+                .padding(.vertical, 4.0)
+                .frame(minWidth: 32.0, minHeight: 30.0)
                 .foregroundStyle(isOn ? paper : ink)
                 .background(isOn ? ink : ink.opacity(0.08), in: .rect(cornerRadius: 6.0))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }
 
@@ -66,5 +70,15 @@ struct FilterChipGroup<Content: View>: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+extension View {
+    func chipFont(size: CGFloat, _ font: @escaping (CGFloat) -> Font) -> some View {
+        scaledFont(size: size + 1.0, font)
+    }
+
+    func chipFont(size: CGFloat, weight: Font.Weight = .regular) -> some View {
+        chipFont(size: size) { .system(size: $0, weight: weight) }
     }
 }

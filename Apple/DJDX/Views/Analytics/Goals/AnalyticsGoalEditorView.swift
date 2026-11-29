@@ -98,7 +98,7 @@ struct AnalyticsGoalEditorView: View {
                             FilterChip(isOn: level == option, isDimmed: level != 0 && level != option) {
                                 level = level == option ? 0 : option
                             } label: {
-                                LevelNumber(level: String(option), size: 15.0)
+                                ScaledSize(16.0) { LevelNumber(level: String(option), size: $0) }
                             }
                         }
                     }
@@ -162,33 +162,33 @@ struct AnalyticsGoalEditorView: View {
         switch (kind, game) {
         case (.clearCount, .iidxArcade), (.clearCount, .iidxInfinitas):
             IIDXMetallicText.clearType(option)
-                .font(.system(size: 12.0))
+                .playlineChipFont(size: 12.0)
         case (.gradeCount, .iidxArcade), (.gradeCount, .iidxInfinitas):
             IIDXMetallicText.djLevel(option)
-                .font(.system(size: 14.0))
+                .playlineChipFont(size: 14.0)
         case (.clearCount, .soundVoltex):
             Text(verbatim: SDVXClearType(rawValue: option)?.abbreviation ?? display)
-                .font(.system(size: 12.0, weight: .bold))
+                .chipFont(size: 12.0, weight: .bold)
                 .fontWidth(.expanded)
                 .foregroundStyle(SDVXClearType(rawValue: option)?.color ?? .primary)
         case (.gradeCount, .soundVoltex):
             Text(verbatim: display)
-                .font(.system(size: 13.0, weight: .black))
+                .chipFont(size: 13.0, weight: .black)
                 .fontWidth(.expanded)
                 .sdvxGradeText()
         case (.clearCount, .danceDanceRevolution):
             Text(verbatim: display)
-                .font(.system(size: 12.0, weight: .heavy))
+                .chipFont(size: 12.0, weight: .heavy)
                 .fontWidth(.expanded)
                 .foregroundStyle(DDRSongRecord.clearColor(for: option))
         case (.gradeCount, .danceDanceRevolution):
             Text(verbatim: display)
-                .font(.system(size: 13.0, weight: .black))
+                .chipFont(size: 13.0, weight: .black)
                 .fontWidth(.expanded)
                 .foregroundStyle(DDRSongRecord.rankColor(forStem: option))
         default:
             Text(verbatim: display)
-                .font(.system(size: 12.0, weight: .bold))
+                .chipFont(size: 12.0, weight: .bold)
         }
     }
 

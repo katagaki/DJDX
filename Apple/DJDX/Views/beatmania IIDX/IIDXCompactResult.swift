@@ -9,14 +9,12 @@ struct IIDXCompactResultSummary: View {
     var body: some View {
         HStack(alignment: .center, spacing: 12.0) {
             Text(verbatim: djLevel)
-                .font(.largeTitle)
-                .fontWidth(.expanded)
-                .fontWeight(.black)
+                .font(.iidxMetallic(.largeTitle))
                 .foregroundStyle(IIDXDJLevel.style(for: djLevel))
                 .strokeText(color: .black, width: 0.6)
             VStack(alignment: .leading, spacing: 3.0) {
                 IIDXMetallicText.clearType(clearType)
-                    .font(.caption)
+                    .playline(.caption)
                 if let scoreRate {
                     Text(scoreRate, format: .percent.precision(.fractionLength(1)))
                         .font(.scoreline(.caption))

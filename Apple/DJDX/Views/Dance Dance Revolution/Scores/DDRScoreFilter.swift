@@ -110,7 +110,7 @@ struct DDRScoreFilterSheet: View {
                     toggle(difficulty, in: $difficultiesToShow)
                 } label: {
                     Text(verbatim: difficulty.rawValue)
-                        .font(.system(size: 11.0, weight: .black))
+                        .chipFont(size: 11.0, weight: .black)
                         .foregroundStyle(.white)
                         .strokeText(color: tint.mix(with: .black, by: 0.55), width: 0.55)
                 }
@@ -123,7 +123,7 @@ struct DDRScoreFilterSheet: View {
                                   isDimmed: !levelsToShow.isEmpty && !levelsToShow.contains(level)) {
                         toggle(level, in: $levelsToShow)
                     } label: {
-                        LevelNumber(level: String(level), size: 15.0)
+                        ScaledSize(16.0) { LevelNumber(level: String(level), size: $0) }
                     }
                 }
             }
@@ -136,7 +136,7 @@ struct DDRScoreFilterSheet: View {
                         toggle(lamp, in: $clearLampsToShow)
                     } label: {
                         Text(verbatim: lamp.uppercased())
-                            .font(.playline(size: 12.0, weight: .regular))
+                            .chipFont(size: 12.0) { .playline(size: $0, weight: .regular) }
                             .foregroundStyle(DDRSongRecord.clearColor(for: lamp))
                     }
                 }
@@ -150,7 +150,7 @@ struct DDRScoreFilterSheet: View {
                         toggle(rank, in: $ranksToShow)
                     } label: {
                         Text(verbatim: DDRSongRecord.rankDisplay(forStem: rank))
-                            .font(.system(size: 13.0, weight: .black))
+                            .chipFont(size: 13.0, weight: .black)
                             .fontWidth(.expanded)
                             .foregroundStyle(DDRSongRecord.rankColor(forStem: rank))
                     }

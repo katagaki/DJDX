@@ -4,6 +4,7 @@ struct ShareCardMetric: Identifiable {
     enum Typeface {
         case score
         case grade
+        case iidxDJLevel
         case clearType
     }
 
