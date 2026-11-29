@@ -1,10 +1,7 @@
 package com.tsubuzaki.djdxgo.ui.tierlist
 
 import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -123,9 +120,6 @@ fun TierListScreen(
     var charts by remember { mutableStateOf<List<TierListChart>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var pendingShare by remember { mutableStateOf(initialShare) }
-    var isEnteringCode by remember { mutableStateOf(false) }
-    var codeEntry by remember { mutableStateOf("") }
-    var isImportFailed by remember { mutableStateOf(false) }
     var isConfirmingReset by remember { mutableStateOf(false) }
     var isMenuExpanded by remember { mutableStateOf(false) }
     var searchTerm by remember { mutableStateOf("") }
@@ -157,28 +151,12 @@ fun TierListScreen(
         store.update(key) { it.placing(id, tier, beforeID) }
     }
 
-    fun beginImport(input: String) {
-        val share = TierListShare.decode(input)
-        if (share == null) isImportFailed = true else pendingShare = share
-    }
-
     fun share() {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, TierListShare.from(key, list).url)
         }
         context.startActivity(Intent.createChooser(intent, null))
-    }
-
-    fun copyCode() {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("DJDX", TierListShare.from(key, list).code))
-        Toast.makeText(context, R.string.tier_list_code_copied, Toast.LENGTH_SHORT).show()
-    }
-
-    fun pasteCode(): String {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        return clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
     }
 
     DetailScaffold(
@@ -194,20 +172,6 @@ fun TierListScreen(
                         text = { Text(stringResource(R.string.tier_list_share_link)) },
                         enabled = !list.isEmpty,
                         onClick = { isMenuExpanded = false; share() }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.tier_list_copy_code)) },
-                        enabled = !list.isEmpty,
-                        onClick = { isMenuExpanded = false; copyCode() }
-                    )
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.tier_list_import_clipboard)) },
-                        onClick = { isMenuExpanded = false; beginImport(pasteCode()) }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.tier_list_enter_code)) },
-                        onClick = { isMenuExpanded = false; codeEntry = ""; isEnteringCode = true }
                     )
                     HorizontalDivider()
                     DropdownMenuItem(
@@ -327,39 +291,6 @@ fun TierListScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingShare = null }) { Text(stringResource(R.string.tier_list_cancel)) }
-            }
-        )
-    }
-
-    if (isEnteringCode) {
-        AlertDialog(
-            onDismissRequest = { isEnteringCode = false },
-            title = { Text(stringResource(R.string.tier_list_enter_code)) },
-            text = {
-                OutlinedTextField(
-                    value = codeEntry,
-                    onValueChange = { codeEntry = it },
-                    placeholder = { Text(stringResource(R.string.tier_list_code_placeholder)) },
-                    singleLine = true
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { isEnteringCode = false; beginImport(codeEntry) }) {
-                    Text(stringResource(R.string.tier_list_import))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { isEnteringCode = false }) { Text(stringResource(R.string.tier_list_cancel)) }
-            }
-        )
-    }
-
-    if (isImportFailed) {
-        AlertDialog(
-            onDismissRequest = { isImportFailed = false },
-            text = { Text(stringResource(R.string.tier_list_import_failed)) },
-            confirmButton = {
-                TextButton(onClick = { isImportFailed = false }) { Text(stringResource(android.R.string.ok)) }
             }
         )
     }
