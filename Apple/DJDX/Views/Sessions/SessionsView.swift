@@ -76,10 +76,6 @@ struct SessionsView: View {
                     placement: searchPlacement,
                     prompt: "Scores.Search.Prompt")
         .toolbar {
-            ToolbarItemGroup(placement: .bottomBar) {
-                SessionsHelpMenu()
-            }
-            ToolbarSpacer(.fixed, placement: .bottomBar)
             DefaultToolbarItem(kind: .search, placement: .bottomBar)
             ToolbarSpacer(.fixed, placement: .bottomBar)
             ToolbarItemGroup(placement: .bottomBar) {

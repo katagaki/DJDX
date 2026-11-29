@@ -2,8 +2,6 @@ import SwiftUI
 
 struct TierListView: View {
 
-    @Environment(\.dismiss) var dismiss
-
     @AppStorage(wrappedValue: IIDXVersion.zinrai, "Global.IIDX.Version") var iidxVersion: IIDXVersion
     @AppStorage(wrappedValue: SDVXVersion.nabla, "Global.SDVX.Version") var sdvxVersion: SDVXVersion
     @AppStorage(wrappedValue: PolarisChordVersion.polarisChord, "Global.PolarisChord.Version")
@@ -98,31 +96,12 @@ struct TierListView: View {
             }
             .padding(.vertical)
         }
-        .background(Color.tierListBackground)
-        .preferredColorScheme(.dark)
         .searchable(text: $searchTerm, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: "Scores.Search.Prompt")
-        .navigationTitle("TierList.Title")
-        .navigationBarTitleDisplayMode(.inline)
+        .sheetChrome("TierList.Title")
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 actionsMenu
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                if #available(iOS 26.0, *) {
-                    Button(role: .close) {
-                        dismiss()
-                    }
-                } else {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .tint(.primary)
-                            .font(.title2)
-                            .symbolRenderingMode(.hierarchical)
-                    }
-                }
             }
             controls
         }

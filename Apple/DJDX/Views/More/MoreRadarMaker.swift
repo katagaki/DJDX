@@ -7,8 +7,6 @@ struct RadarMakerPalette {
 
 struct MoreRadarMaker: View {
 
-    @Environment(\.dismiss) var dismiss
-
     static let paletteCount: Int = 2
     static let maximumValue: Double = 200.0
 
@@ -51,10 +49,8 @@ struct MoreRadarMaker: View {
                 RadarChartView(radarData, color: selectedColor)
                     .frame(height: 220.0)
                     .padding(.vertical, 40.0)
-                    .listRowBackground(Color.clear)
             }
-            .clearSection()
-            Section {
+            Section("More.RadarMaker.Color") {
                 Picker(selection: $selectedPaletteIndex) {
                     ForEach(0..<Self.paletteCount, id: \.self) { index in
                         Text(palettes[index].titleKey)
@@ -64,14 +60,8 @@ struct MoreRadarMaker: View {
                     Text("More.RadarMaker.Palette")
                 }
                 .pickerStyle(.segmented)
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 12.0, leading: 16.0, bottom: 0.0, trailing: 16.0))
                 colorCarousel()
-            } header: {
-                Text("More.RadarMaker.Color")
-                    .sectionListHeader()
             }
-            .clearSection()
             Section {
                 valueSlider("NOTES", value: $notes, color: color(for: "NOTES"))
                 valueSlider("CHORD", value: $chord, color: color(for: "CHORD"))
@@ -81,7 +71,6 @@ struct MoreRadarMaker: View {
                 valueSlider("SOF-LAN", value: $soflan, color: color(for: "SOF-LAN"))
             } header: {
                 Text("More.RadarMaker.Values")
-                    .sectionListHeader()
             } footer: {
                 HStack {
                     Text("More.NotesRadar.Total")
@@ -91,18 +80,10 @@ struct MoreRadarMaker: View {
                 }
                 .font(.system(size: 12.0, weight: .bold))
             }
-            .clearSection()
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .navigationTitle("More.RadarMaker.Header")
-        .navigationBarTitleDisplayMode(.inline)
+        .sheetList()
+        .sheetChrome("More.RadarMaker.Header")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(role: .close) {
-                    dismiss()
-                }
-            }
             ToolbarItem(placement: .bottomBar) {
                 Button("More.RadarMaker.Export") {
                     exportImage()
@@ -149,9 +130,8 @@ struct MoreRadarMaker: View {
                 }
             }
             .padding(.vertical, 8.0)
-            .padding(.horizontal, 8.0)
+            .padding(.horizontal, 6.0)
         }
-        .listRowInsets(EdgeInsets(top: 0.0, leading: 16.0, bottom: 10.0, trailing: 16.0))
     }
 
     @ViewBuilder
