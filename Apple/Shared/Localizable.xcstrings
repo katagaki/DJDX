@@ -7420,6 +7420,98 @@
         }
       }
     },
+    "Onboarding.After.Blurb" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import from e-amusement to review new personal bests and track your progress."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e-amusementからインポートすると、自己ベストの更新と成長の推移を確認できます。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從 e-amusement 匯入即可一覽所有個人最佳紀錄更新，並追蹤長期的進步。"
+          }
+        }
+      }
+    },
+    "Onboarding.After.Title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See how you did"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成果を振り返る"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回顧成果"
+          }
+        }
+      }
+    },
+    "Onboarding.Before.Blurb" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set goals, track your pace, and find charts closest to your next lamp, grade, or rating."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目標を立ててペースを追いながら、次のランプやスコア更新に近い譜面を探せます。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定目標並追蹤進度，找出最接近下一個燈號、評級或分數更新的譜面。"
+          }
+        }
+      }
+    },
+    "Onboarding.Before.Title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Know what to play"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次の一曲を決める"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "決定下一首曲目"
+          }
+        }
+      }
+    },
     "Onboarding.Continue" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7443,186 +7535,94 @@
         }
       }
     },
-    "Onboarding.Feature.ExternalData.Blurb" : {
+    "Onboarding.Next" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enrich your library with song details, chart info, and notes radar data from external sources."
+            "value" : "Next"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "さまざまな外部データソースの楽曲情報や譜面データを取り込んでライブラリーを充実させます。"
+            "value" : "次へ"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "從各種外部資料來源匯入樂曲資訊與譜面資料，讓你的資料庫更加充實。"
+            "value" : "下一步"
           }
         }
       }
     },
-    "Onboarding.Feature.ExternalData.Title" : {
+    "Onboarding.Share.Blurb" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "External Data Sources"
+            "value" : "Turn your scores and tier lists into clean images ready to post anywhere."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "外部データソース"
+            "value" : "スコアやマイ難易度表を画像にして、SNSなどに手軽にシェアできます。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "外部資料來源"
+            "value" : "將分數與個人難度表製成圖片，輕鬆分享到各處。"
           }
         }
       }
     },
-    "Onboarding.Feature.MultipleGames.Blurb" : {
+    "Onboarding.Share.Title" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Track beatmania IIDX, SOUND VOLTEX, ポラリスコード, and DanceDanceRevolution scores all in one place."
+            "value" : "Show it off"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "beatmania IIDX、SOUND VOLTEX、ポラリスコード、DanceDanceRevolutionのプレーデータを1つのアプリでまとめて管理できます。"
+            "value" : "記録をシェアする"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在單一 App 中統一管理 beatmania IIDX、SOUND VOLTEX、Polaris Chord 與 DanceDanceRevolution 的遊玩資料。"
+            "value" : "秀出成果"
           }
         }
       }
     },
-    "Onboarding.Feature.MultipleGames.Title" : {
+    "Onboarding.Skip" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Multiple Game Support"
+            "value" : "Skip"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "複数タイトル対応"
+            "value" : "スキップ"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "支援多款遊戲"
-          }
-        }
-      }
-    },
-    "Onboarding.Feature.Sessions.Blurb" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Capture the result screen and DJDX records your beatmania IIDX 1P scores automatically."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リザルト画面の写真を撮るだけで、beatmania IIDXの1Pプレーのスコアを自動で読み取ります。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只要拍下成績畫面，DJDX 就會自動讀取 beatmania IIDX 的 1P 遊玩分數。"
-          }
-        }
-      }
-    },
-    "Onboarding.Feature.Sessions.Title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sessions (Beta)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "セッション（ベータ）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "遊玩記錄（Beta）"
-          }
-        }
-      }
-    },
-    "Onboarding.Feature.WebImport.Blurb" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in to your KONAMI account and bring your scores in directly from e-amusement, no manual entry required."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KONAMI IDでログインすれば、e-amusementからスコアを直接取り込み。手入力は必要ありません。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登入 KONAMI ID 後，即可直接從 e-amusement 匯入成績，無需手動輸入。"
-          }
-        }
-      }
-    },
-    "Onboarding.Feature.WebImport.Title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Web Import"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Webインポート"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "網站匯入"
+            "value" : "略過"
           }
         }
       }
