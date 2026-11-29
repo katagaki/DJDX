@@ -2,8 +2,6 @@ import SwiftUI
 
 struct MoreLicensesView: View {
 
-    @Environment(\.dismiss) var dismiss
-
     var body: some View {
         List {
             ForEach(Dependency.all) { dependency in
@@ -14,16 +12,8 @@ struct MoreLicensesView: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
-        .navigationTitle("More.Attributions")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(role: .close) {
-                    dismiss()
-                }
-            }
-        }
+        .sheetList()
+        .sheetChrome("More.Attributions")
     }
 }
 
