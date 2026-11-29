@@ -82,6 +82,7 @@ struct SDVXScoreViewer: View {
             difficultySwitcher()
                 .padding(.horizontal, 20.0)
                 .padding(.bottom, 8.0)
+                .hiddenWhileKeyboardVisible()
         }
         .onAppear {
             if selectedDifficulty == .unknown {
