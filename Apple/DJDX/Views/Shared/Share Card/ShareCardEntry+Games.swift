@@ -174,7 +174,10 @@ extension ShareCardEntry {
             levelText: record.level,
             difficultyText: record.difficultyEnum.rawValue,
             difficultyColor: record.difficultyEnum.color,
-            metrics: metrics
+            metrics: metrics,
+            levelValue: record.levelValue,
+            scoreValue: record.score,
+            accuracyValue: record.achievementRateValue
         )
     }
 }
