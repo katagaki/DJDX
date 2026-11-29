@@ -135,6 +135,7 @@ struct DDRScoreViewer: View {
         HStack(spacing: 16.0) {
             if !songRecord.rankDisplay.isEmpty {
                 Text(verbatim: songRecord.rankDisplay)
+                    .font(.playline(.title))
                     .foregroundStyle(DDRSongRecord.rankColor(forStem: songRecord.rank))
                     .strokeText(color: .black, width: 0.6)
             }
