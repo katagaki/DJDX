@@ -51,14 +51,31 @@ struct SDVXScoreViewer: View {
                     SDVXNoteTypeDetailRow("PERFECT", value: songRecord.perfectCount, style: Color.yellow)
                 }
                 .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-                ScoreHistoryRows(
-                    history: scoreHistory,
-                    yDomain: ScoreHistoryChart.zoomedDomain(for: scoreHistory, step: 100_000, upperBound: 10_000_000),
-                    thresholds: Self.historyThresholds
-                )
-                chartActions()
             }
             .clearSection()
+            Section {
+                VStack(spacing: DesignMetrics.gap) {
+                    if scoreHistory.count >= 2 {
+                        IIDXChartCard(title: Text("Sessions.Score.History")) {
+                            ScoreHistoryChart(
+                                history: scoreHistory,
+                                yDomain: ScoreHistoryChart.zoomedDomain(for: scoreHistory, step: 100_000,
+                                                                        upperBound: 10_000_000),
+                                thresholds: Self.historyThresholds,
+                                height: 140.0
+                            )
+                        }
+                    }
+                    IIDXChartCard(title: Text("Scores.Viewer.Section.Reference")) {
+                        chartActions()
+                            .padding(.vertical, 6.0)
+                    }
+                }
+            } header: {
+                SectionListHeader(text: "Scores.Viewer.Section.Chart")
+            }
+            .clearSection()
+            .listRowInsets(.vertical, 2.0)
             if selectedDifficulty != .unknown {
                 ChartNotesSection(game: .soundVoltex, title: title, chart: difficulty.rawValue)
             }

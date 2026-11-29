@@ -48,13 +48,25 @@ struct DDRScoreViewer: View {
                                   style: Color.orange)
                     SDVXDetailRow("FLARE SKILL", value: songRecord.flareSkill, style: Color.orange)
                 }
-                ScoreHistoryRows(
-                    history: scoreHistory,
-                    yDomain: ScoreHistoryChart.zoomedDomain(for: scoreHistory, step: 50_000, upperBound: 1_000_000),
-                    thresholds: Self.historyThresholds
-                )
             }
             .clearSection()
+            if scoreHistory.count >= 2 {
+                Section {
+                    IIDXChartCard(title: Text("Sessions.Score.History")) {
+                        ScoreHistoryChart(
+                            history: scoreHistory,
+                            yDomain: ScoreHistoryChart.zoomedDomain(for: scoreHistory, step: 50_000,
+                                                                    upperBound: 1_000_000),
+                            thresholds: Self.historyThresholds,
+                            height: 140.0
+                        )
+                    }
+                } header: {
+                    SectionListHeader(text: "Scores.Viewer.Section.Chart")
+                }
+                .clearSection()
+                .listRowInsets(.vertical, 2.0)
+            }
             if selectedDifficulty != .unknown {
                 ChartNotesSection(game: .danceDanceRevolution, title: title,
                                   chart: songRecord.chartNoteTarget.chart)
