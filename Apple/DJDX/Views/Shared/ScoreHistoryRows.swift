@@ -52,6 +52,15 @@ struct ScoreHistoryChart: View {
     var thresholds: [ScoreHistoryThreshold] = []
     var height: CGFloat = 200.0
 
+    @ScaledMetric(relativeTo: .caption2) private var thresholdLabelHeight: CGFloat = 16.0
+
+    private struct PlacedThreshold: Identifiable {
+        let threshold: ScoreHistoryThreshold
+        let labelPosition: AnnotationPosition?
+
+        var id: String { threshold.id }
+    }
+
     var sortedHistory: [(key: Date, value: Int)] {
         history.sorted { $0.key < $1.key }
     }
@@ -64,6 +73,53 @@ struct ScoreHistoryChart: View {
             ... Calendar.current.date(byAdding: .day, value: 1, to: latest)!
     }
 
+    private var visibleThresholds: [ScoreHistoryThreshold] {
+        thresholds
+            .filter { yDomain.contains($0.value) }
+            .sorted { $0.value > $1.value }
+    }
+
+    private var estimatedPlotHeight: Double {
+        max(Double(height) - 28.0, 1.0)
+    }
+
+    private var plotYDomain: ClosedRange<Double> {
+        let span = yDomain.upperBound - yDomain.lowerBound
+        guard span > 0, let highest = visibleThresholds.first?.value else {
+            return yDomain
+        }
+        let headroomFraction = min(Double(thresholdLabelHeight + 2.0) / estimatedPlotHeight, 0.25)
+        let currentFraction = (yDomain.upperBound - highest) / span
+        guard currentFraction < headroomFraction else {
+            return yDomain
+        }
+        let paddedUpper = highest + (highest - yDomain.lowerBound) * (headroomFraction / (1.0 - headroomFraction))
+        return yDomain.lowerBound...max(yDomain.upperBound, paddedUpper)
+    }
+
+    private var placedThresholds: [PlacedThreshold] {
+        let domain = plotYDomain
+        let span = domain.upperBound - domain.lowerBound
+        guard span > 0 else {
+            return visibleThresholds.map { PlacedThreshold(threshold: $0, labelPosition: .topLeading) }
+        }
+        let minimumSpacing = Double(thresholdLabelHeight)
+        var lastLeadingY: Double?
+        var lastTrailingY: Double?
+        return visibleThresholds.map { threshold in
+            let y = estimatedPlotHeight * (domain.upperBound - threshold.value) / span
+            if lastLeadingY.map({ y - $0 >= minimumSpacing }) ?? true {
+                lastLeadingY = y
+                return PlacedThreshold(threshold: threshold, labelPosition: .topLeading)
+            } else if lastTrailingY.map({ y - $0 >= minimumSpacing }) ?? true {
+                lastTrailingY = y
+                return PlacedThreshold(threshold: threshold, labelPosition: .topTrailing)
+            } else {
+                return PlacedThreshold(threshold: threshold, labelPosition: nil)
+            }
+        }
+    }
+
     var body: some View {
         Chart {
             ForEach(sortedHistory, id: \.key) { date, score in
@@ -71,21 +127,28 @@ struct ScoreHistoryChart: View {
                          yStart: .value("Shared.Score", yDomain.lowerBound),
                          yEnd: .value("Shared.Score", Double(score)))
             }
-            ForEach(thresholds.filter { yDomain.contains($0.value) }) { threshold in
-                RuleMark(y: .value(threshold.label, threshold.value))
-                    .foregroundStyle(threshold.color)
-                    .annotation(position: .topLeading,
-                                overflowResolution: .init(x: .fit(to: .chart), y: .automatic)) {
-                        Text(verbatim: threshold.label)
-                            .foregroundStyle(threshold.color.gradient)
-                            .font(.caption2)
-                            .opacity(threshold.opacity)
-                    }
-                    .opacity(threshold.opacity)
+            ForEach(placedThresholds) { item in
+                if let labelPosition = item.labelPosition {
+                    RuleMark(y: .value(item.threshold.label, item.threshold.value))
+                        .foregroundStyle(item.threshold.color)
+                        .annotation(position: labelPosition,
+                                    spacing: 1.0,
+                                    overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .plot))) {
+                            Text(verbatim: item.threshold.label)
+                                .foregroundStyle(item.threshold.color.gradient)
+                                .font(.caption2)
+                                .opacity(item.threshold.opacity)
+                        }
+                        .opacity(item.threshold.opacity)
+                } else {
+                    RuleMark(y: .value(item.threshold.label, item.threshold.value))
+                        .foregroundStyle(item.threshold.color)
+                        .opacity(item.threshold.opacity)
+                }
             }
         }
         .chartXScale(domain: dateDomain)
-        .chartYScale(domain: yDomain)
+        .chartYScale(domain: plotYDomain)
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 3)) { value in
                 AxisGridLine()

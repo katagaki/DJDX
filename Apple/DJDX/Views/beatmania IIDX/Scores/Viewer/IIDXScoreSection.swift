@@ -65,9 +65,14 @@ struct IIDXScoreSection: View {
 
     private var historyYDomain: ClosedRange<Double> {
         if let noteCount, noteCount > 0 {
-            return 0...Double(noteCount * 2)
+            let maxScore = Double(noteCount * 2)
+            let minimum = Double(scoreHistory.values.min() ?? 0)
+            let lowerBand = min(max(floor(minimum * 9.0 / maxScore) - 1.0, 0.0), 7.0)
+            let upperBound = max(maxScore, Double(scoreHistory.values.max() ?? 0))
+            return (maxScore * lowerBand / 9.0)...upperBound
         }
-        return 0...Double(max(scoreHistory.values.max() ?? 1, 1))
+        let maxScore = max(scoreHistory.values.max() ?? 1, 1)
+        return ScoreHistoryChart.zoomedDomain(for: scoreHistory, step: max(maxScore / 9, 1), upperBound: maxScore)
     }
 
     private var historyThresholds: [ScoreHistoryThreshold] {
