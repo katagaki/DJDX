@@ -32,14 +32,11 @@ struct SDVXDetailRow: View {
             Text(verbatim: title)
             Spacer()
             Text(verbatim: value)
-                .font(isNumeric ? .scoreline(.caption) : nil)
-                .fontWidth(isNumeric ? .standard : .expanded)
+                .font(isNumeric ? .scoreline(.caption) : .playline(.caption))
                 .foregroundStyle(style)
                 .strokeText(color: outlineColor, width: outlineWidth)
         }
-        .fontWidth(.expanded)
-        .font(.caption)
-        .fontWeight(.heavy)
+        .font(.playline(.caption))
         .lineLimit(1)
         .minimumScaleFactor(0.5)
     }
@@ -59,13 +56,12 @@ struct SDVXNoteTypeDetailRow: View {
     var body: some View {
         VStack(spacing: 4.0) {
             Text(verbatim: title)
+                .font(.playline(.caption))
                 .foregroundStyle(style)
             Text(verbatim: value)
+                .font(.scoreline(.caption))
         }
         .frame(maxWidth: .infinity)
-        .fontWidth(.expanded)
-        .font(.caption)
-        .fontWeight(.heavy)
         .lineLimit(1)
         .minimumScaleFactor(0.5)
     }
