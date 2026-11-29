@@ -73,7 +73,7 @@ struct LampClearRateSection: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             IIDXMetallicText.clearType(lamp, label: IIDXClearType.abbreviation(for: lamp))
-                .font(.system(size: 10.0))
+                .playline(size: 10.0)
                 .fixedSize()
         }
         .padding(.horizontal, DesignMetrics.cardPadding)

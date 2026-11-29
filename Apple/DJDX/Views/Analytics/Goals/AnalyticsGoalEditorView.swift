@@ -162,10 +162,10 @@ struct AnalyticsGoalEditorView: View {
         switch (kind, game) {
         case (.clearCount, .iidxArcade), (.clearCount, .iidxInfinitas):
             IIDXMetallicText.clearType(option)
-                .chipFont(size: 12.0)
+                .playlineChipFont(size: 12.0)
         case (.gradeCount, .iidxArcade), (.gradeCount, .iidxInfinitas):
             IIDXMetallicText.djLevel(option)
-                .chipFont(size: 14.0)
+                .playlineChipFont(size: 14.0)
         case (.clearCount, .soundVoltex):
             Text(verbatim: SDVXClearType(rawValue: option)?.abbreviation ?? display)
                 .chipFont(size: 12.0, weight: .bold)

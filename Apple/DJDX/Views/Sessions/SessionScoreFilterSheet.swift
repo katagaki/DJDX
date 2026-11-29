@@ -128,7 +128,7 @@ struct SessionScoreFilterSheet: View {
                     toggle(clearType, in: $clearTypesToShow)
                 } label: {
                     IIDXMetallicText.clearType(clearType.rawValue)
-                        .chipFont(size: 12.0)
+                        .playlineChipFont(size: 12.0)
                 }
             }
         }
@@ -139,7 +139,7 @@ struct SessionScoreFilterSheet: View {
                     toggle(djLevel, in: $djLevelsToShow)
                 } label: {
                     IIDXMetallicText.djLevel(djLevel.rawValue)
-                        .chipFont(size: 14.0)
+                        .playlineChipFont(size: 14.0)
                 }
             }
         }

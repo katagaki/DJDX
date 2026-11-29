@@ -121,7 +121,7 @@ struct CapturedPlayDetailView: View {
                             clearType = option
                         } label: {
                             IIDXMetallicText.clearType(option.rawValue)
-                                .chipFont(size: 12.0)
+                                .playlineChipFont(size: 12.0)
                         }
                     }
                 }
@@ -132,7 +132,7 @@ struct CapturedPlayDetailView: View {
                             djLevel = option
                         } label: {
                             IIDXMetallicText.djLevel(option.rawValue)
-                                .chipFont(size: 14.0)
+                                .playlineChipFont(size: 14.0)
                         }
                     }
                 }

@@ -203,12 +203,9 @@ struct CapturedPlayScoreView: View {
                     .font(.subheadline)
                 HStack(spacing: 6.0) {
                     IIDXMetallicText.clearType(play.clearType, label: IIDXClearType.abbreviation(for: play.clearType))
-                        .font(.caption)
-                    Text(verbatim: play.djLevel)
-                        .font(.caption.weight(.black))
-                        .fontWidth(.expanded)
-                        .foregroundStyle(IIDXDJLevel.style(for: play.djLevel))
-                        .strokeText(color: .black, width: 0.3)
+                        .playline(.caption)
+                    IIDXMetallicText.djLevel(play.djLevel)
+                        .playline(.caption)
                 }
             }
             Spacer(minLength: 0.0)

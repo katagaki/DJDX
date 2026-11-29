@@ -16,7 +16,7 @@ struct IIDXClearTypeDetailRow: View {
                 .foregroundStyle(.secondary)
             Spacer()
             IIDXMetallicText.clearType(value)
-                .font(.caption)
+                .playline(.caption)
         }
     }
 }

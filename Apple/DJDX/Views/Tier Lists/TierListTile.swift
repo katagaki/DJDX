@@ -21,9 +21,7 @@ struct TierListTile: View {
                     Spacer(minLength: 0.0)
                     if !chart.grade.isEmpty {
                         Text(chart.grade)
-                            .font(.caption)
-                            .fontWidth(.expanded)
-                            .fontWeight(.black)
+                            .font(chart.iidxLevel != nil ? .iidxMetallic(.caption) : .caption.weight(.black).width(.expanded))
                             .foregroundStyle(gradeStyle)
                             .strokeText(color: .black, width: 0.3)
                             .lineLimit(1)
