@@ -40,6 +40,11 @@ struct LampIdentity: Sendable, Equatable {
         }.joined(separator: "-")
     }
 
+    var deletionCodeHash: String {
+        let normalized = deletionCode.uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        return SHA256.hash(data: Data(normalized.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
     static func base64URL<D: Sequence>(_ bytes: D) -> String where D.Element == UInt8 {
         Data(bytes).base64EncodedString()
             .replacingOccurrences(of: "+", with: "-")

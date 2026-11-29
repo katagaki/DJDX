@@ -15,7 +15,7 @@ struct MoreMenu: View {
     @State var isPresentingExternalDataSources: Bool = false
     @State var isPresentingICloudBackup: Bool = false
     @State var isPresentingRadarMaker: Bool = false
-    @State var isPresentingLampTransfer: Bool = false
+    @State var isPresentingCommunityFeatures: Bool = false
     @State var isPresentingTierList: Bool = false
     @State var isPresentingAttributions: Bool = false
     @State var isConfirmingWebDataDelete: Bool = false
@@ -56,8 +56,8 @@ struct MoreMenu: View {
                 Button("More.ManageData.Backup", systemImage: "icloud") {
                     isPresentingICloudBackup = true
                 }
-                Button("More.ManageData.LampTransfer", systemImage: "person.badge.key") {
-                    isPresentingLampTransfer = true
+                Button("More.ManageData.CommunityFeatures", systemImage: "person.3") {
+                    isPresentingCommunityFeatures = true
                 }
                 Button("More.ManageData.FreeUpSpace", systemImage: "externaldrive.badge.minus") {
                     isPresentingFreeUpSpace = true
@@ -104,9 +104,9 @@ struct MoreMenu: View {
             }
             .presentationDetents([.medium, .large])
         }
-        .sheet(isPresented: $isPresentingLampTransfer) {
+        .sheet(isPresented: $isPresentingCommunityFeatures) {
             NavigationStack {
-                MoreLampTransfer()
+                MoreCommunityFeatures()
             }
         }
         .sheet(isPresented: $isPresentingRadarMaker) {
