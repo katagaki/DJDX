@@ -5431,6 +5431,52 @@
         }
       }
     },
+    "ImportSummary.FirstImport" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First Import"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "初回のインポート"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首次匯入"
+          }
+        }
+      }
+    },
+    "ImportSummary.FirstImport.Description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New personal bests will appear here from your next import."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次回のインポートから、自己ベストの更新がここに表示されます。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從下次匯入開始，新的個人最佳紀錄將顯示於此。"
+          }
+        }
+      }
+    },
     "ImportSummary.ImportDate" : {
       "extractionState" : "manual",
       "localizations" : {
