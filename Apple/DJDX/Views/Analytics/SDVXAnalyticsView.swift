@@ -284,8 +284,12 @@ struct SDVXAnalyticsView: View {
                           contentHeight: 160.0,
                           showsHeader: false) {
             StackedBreakdownBar(items: totalClearCounts.elements.filter { $0.value > 0 }.map { element in
-                StackedBreakdownItem(label: clearLabel(element.key), value: element.value,
-                                       color: SDVXClearType(rawValue: element.key)?.color ?? .gray)
+                let color = SDVXClearType(rawValue: element.key)?.color ?? .gray
+                return StackedBreakdownItem(label: clearLabel(element.key), value: element.value, color: color) {
+                    Text(verbatim: clearLabel(element.key))
+                        .foregroundStyle(color)
+                        .font(.playline(size: 10.0, weight: .regular))
+                }
             })
         }
         .perLevelCaption("Analytics.SDVX.ClearBreakdown")
@@ -297,7 +301,11 @@ struct SDVXAnalyticsView: View {
                           showsHeader: false) {
             StackedBreakdownBar(items: totalGradeCounts.elements.filter { $0.value > 0 }.map { element in
                 StackedBreakdownItem(label: element.key, value: element.value,
-                                       color: SDVXGrade.color(for: element.key))
+                                     color: SDVXGrade.color(for: element.key)) {
+                    Text(verbatim: element.key)
+                        .font(.playline(size: 10.0))
+                        .sdvxGradeText()
+                }
             })
         }
         .perLevelCaption("Analytics.SDVX.GradeBreakdown")
