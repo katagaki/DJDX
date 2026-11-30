@@ -4,6 +4,7 @@ struct StackedBreakdownItem: Identifiable {
     let label: String
     let value: Int
     let style: AnyShapeStyle
+    var labelView: AnyView?
 
     var id: String { label }
 
@@ -17,6 +18,17 @@ struct StackedBreakdownItem: Identifiable {
         self.label = label
         self.value = value
         self.style = style
+    }
+
+    init(label: String, value: Int, style: AnyShapeStyle, @ViewBuilder labelView: () -> some View) {
+        self.label = label
+        self.value = value
+        self.style = style
+        self.labelView = AnyView(labelView())
+    }
+
+    init(label: String, value: Int, color: Color, @ViewBuilder labelView: () -> some View) {
+        self.init(label: label, value: value, style: AnyShapeStyle(color), labelView: labelView)
     }
 }
 
@@ -58,10 +70,16 @@ struct StackedBreakdownBar: View {
                             Rectangle()
                                 .fill(item.style)
                                 .frame(width: 6.0, height: 6.0)
-                            Text(verbatim: item.label)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
+                            Group {
+                                if let labelView = item.labelView {
+                                    labelView
+                                } else {
+                                    Text(verbatim: item.label)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
                             Spacer(minLength: 2.0)
                             Text(verbatim: "\(item.value)")
                                 .font(.scoreline(size: 8.0))
