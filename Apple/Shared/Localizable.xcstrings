@@ -139,29 +139,6 @@
         }
       }
     },
-    "Lamp.DeletionCode" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deletion Code"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "削除コード"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "刪除代碼"
-          }
-        }
-      }
-    },
     "Lamp.Enable" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -305,19 +282,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anonymously share your e-amusement scores to help build community clear rates and score distributions. You can change this anytime in Settings → Community Features."
+            "value" : "Anonymously share your imported score data to help calculate clear rates and score distributions.\nYou can turn this off anytime in Community Features."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "e-amusementからインポートしたスコアを匿名で共有し、コミュニティのクリアレートやスコア分布の作成に協力できます。設定 → コミュニティ機能からいつでも変更できます。"
+            "value" : "インポートしたスコアデータを匿名で共有し、クリアレートやスコア分布の計算にご協力いただけます。\nこの設定は、「コミュニティ機能」の画面でいつでもオフにできます。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "匿名分享從 e-amusement 匯入的分數，以協助建立社群通關率與分數分布。隨時可在「設定 → 社群功能」中變更。"
+            "value" : "匿名分享匯入的分數資料，以協助計算通關率與分數分布。\n隨時可在「社群功能」畫面中關閉此設定。"
           }
         }
       }
@@ -374,19 +351,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Share Scores with Community?"
+            "value" : "Share Score Data?"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "スコアをコミュニティと共有しますか？"
+            "value" : "スコアデータを共有しますか？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要與社群分享分數嗎？"
+            "value" : "要分享分數資料嗎？"
           }
         }
       }
@@ -420,19 +397,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Transfer Anonymous ID from Another Device"
+            "value" : "Transfer from Another Device"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "匿名IDを別のデバイスから転送"
+            "value" : "別のデバイスから転送"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "從其他裝置轉移匿名ID"
+            "value" : "從其他裝置轉移"
           }
         }
       }
@@ -1061,19 +1038,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Transfer Anonymous ID to Another Device"
+            "value" : "Transfer to Another Device"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "匿名IDを別のデバイスへ転送"
+            "value" : "別のデバイスに転送"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "將匿名ID轉移到其他裝置"
+            "value" : "轉移到其他裝置"
           }
         }
       }

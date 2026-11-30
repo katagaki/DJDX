@@ -47,11 +47,6 @@ struct MoreCommunityFeatures: View {
                             .font(.footnote.monospaced())
                             .textSelection(.enabled)
                     }
-                    LabeledContent("Lamp.DeletionCode") {
-                        Text(verbatim: identity.deletionCode)
-                            .font(.footnote.monospaced())
-                            .textSelection(.enabled)
-                    }
                     Button(role: .destructive) {
                         isConfirmingDelete = true
                     } label: {
