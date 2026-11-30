@@ -504,7 +504,6 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                                 },
                                 onClick = {
                                     scope.launch { context.setSetting(SettingsKeys.selectedGame, game.id) }
-                                    isGameMenuExpanded = false
                                 }
                             )
                         }
@@ -524,7 +523,7 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                         DropdownMenuItem(
                             text = { Text(versionName) },
                             leadingIcon = { Icon(Icons.Default.Check, contentDescription = null) },
-                            onClick = { isGameMenuExpanded = false }
+                            onClick = {}
                         )
                     }
                 },
