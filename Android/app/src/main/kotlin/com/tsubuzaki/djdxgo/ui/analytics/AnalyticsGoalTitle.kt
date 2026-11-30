@@ -19,7 +19,9 @@ import com.tsubuzaki.djdxgo.data.analytics.AnalyticsGoalKind
 import com.tsubuzaki.djdxgo.data.sdvx.SDVXClearType
 import com.tsubuzaki.djdxgo.ui.common.IIDXClearTypeText
 import com.tsubuzaki.djdxgo.ui.common.IIDXDJLevelText
+import com.tsubuzaki.djdxgo.ui.common.LevelNumberBadge
 import com.tsubuzaki.djdxgo.ui.common.OutlinedText
+import com.tsubuzaki.djdxgo.ui.common.PlaylineBadge
 import com.tsubuzaki.djdxgo.ui.games.MetadataDivider
 import com.tsubuzaki.djdxgo.ui.theme.DDRColors
 import com.tsubuzaki.djdxgo.ui.theme.SDVXColors
@@ -36,12 +38,11 @@ fun AnalyticsGoalTitle(goal: AnalyticsGoal, style: TextStyle, modifier: Modifier
         if (goal.kind == AnalyticsGoalKind.RATING) {
             Text(text = goal.title, style = gameStyle, fontWeight = FontWeight.Black, maxLines = 1)
         } else {
-            Text(
-                text = if (goal.level > 0) "LEVEL ${goal.level}" else stringResource(R.string.goals_level_all),
-                style = gameStyle,
-                fontWeight = FontWeight.Black,
-                maxLines = 1
-            )
+            if (goal.level > 0) {
+                LevelNumberBadge(level = goal.level.toString())
+            } else {
+                PlaylineBadge(text = stringResource(R.string.goals_level_all))
+            }
             MetadataDivider()
             GoalThresholdText(goal, style)
         }

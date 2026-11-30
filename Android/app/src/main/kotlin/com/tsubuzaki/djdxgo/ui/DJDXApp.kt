@@ -1,7 +1,5 @@
 package com.tsubuzaki.djdxgo.ui
 
-import androidx.compose.material.icons.outlined.Share
-import kotlinx.coroutines.flow.MutableSharedFlow
 import android.content.Intent
 import android.net.Uri
 import android.webkit.CookieManager
@@ -15,8 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
@@ -35,12 +31,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -48,7 +42,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -90,6 +83,9 @@ import com.tsubuzaki.djdxgo.ui.analytics.AnalyticsGoalDetailScreen
 import com.tsubuzaki.djdxgo.ui.analytics.AnalyticsGoalsSection
 import com.tsubuzaki.djdxgo.ui.analytics.ChartAnalyticsDetailScreen
 import com.tsubuzaki.djdxgo.ui.analytics.DDRAnalyticsSection
+import com.tsubuzaki.djdxgo.ui.analytics.DDRSuggestionsSection
+import com.tsubuzaki.djdxgo.ui.analytics.IIDXSuggestionsSection
+import com.tsubuzaki.djdxgo.ui.analytics.SDVXSuggestionsSection
 import com.tsubuzaki.djdxgo.ui.analytics.IIDXAnalyticsDetailScreen
 import com.tsubuzaki.djdxgo.ui.analytics.IIDXAnalyticsSection
 import com.tsubuzaki.djdxgo.ui.analytics.PolarisChordAnalyticsSection
@@ -97,6 +93,7 @@ import com.tsubuzaki.djdxgo.ui.analytics.SDVXAnalyticsSection
 import com.tsubuzaki.djdxgo.ui.analytics.TowerDetailScreen
 import com.tsubuzaki.djdxgo.ui.games.DDRScoreViewerScreen
 import com.tsubuzaki.djdxgo.ui.games.DDRScoresScreen
+import com.tsubuzaki.djdxgo.ui.games.PolarisChordScoreViewerScreen
 import com.tsubuzaki.djdxgo.ui.games.PolarisChordScoresScreen
 import com.tsubuzaki.djdxgo.ui.games.SDVXScoreViewerScreen
 import com.tsubuzaki.djdxgo.ui.games.SDVXScoresScreen
@@ -218,6 +215,23 @@ fun DJDXApp() {
                 initialDifficulty = args.getString("difficulty").orEmpty(),
                 onBack = back,
                 onOpenChart = { chart -> navigate(Routes.sdvxInViewer(chart)) }
+            )
+        }
+        composable(
+            route = Routes.POLARIS_CHORD_VIEWER,
+            arguments = listOf(
+                navArgument("title") { type = NavType.StringType; defaultValue = "" },
+                navArgument("date") { type = NavType.LongType; defaultValue = 0L },
+                navArgument("difficulty") { type = NavType.StringType; defaultValue = "" }
+            )
+        ) { entry ->
+            val args = entry.arguments!!
+            PolarisChordScoreViewerScreen(
+                container = container,
+                title = args.getString("title").orEmpty(),
+                dateEpoch = args.getLong("date"),
+                initialDifficulty = args.getString("difficulty").orEmpty(),
+                onBack = back
             )
         }
         composable(
@@ -424,7 +438,6 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
 
     val selectedGameId by context.settingFlow(SettingsKeys.selectedGame, 0).collectAsState(initial = 0)
     val selectedGame = Game.fromId(selectedGameId)
-    val showAnalytics by context.settingFlow(SettingsKeys.showAnalytics, true).collectAsState(initial = true)
     val showProfileHeader by context.settingFlow(SettingsKeys.showProfileHeader, true)
         .collectAsState(initial = true)
     val isDDRExternalDataEnabled by context.settingFlow(SettingsKeys.externalDDREnabled, false)
@@ -441,11 +454,8 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
     var isGameMenuExpanded by remember { mutableStateOf(false) }
     var isMoreMenuExpanded by remember { mutableStateOf(false) }
     var pendingDialog by remember { mutableStateOf<PendingDialog?>(null) }
-    var selectedTab by rememberSaveable(selectedGame) { mutableIntStateOf(0) }
     var isEditingAnalytics by rememberSaveable(selectedGame) { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
-    val shareRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
-    val showAnalyticsTab = showAnalytics && selectedTab == 1
 
     suspend fun refreshProfile() {
         when (selectedGame) {
@@ -533,20 +543,13 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                     }
                 },
                 actions = {
-                    if (!showAnalyticsTab) {
-                        IconButton(onClick = { shareRequests.tryEmit(Unit) }) {
-                            Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.share_card_title))
-                        }
-                    }
-                    if (showAnalyticsTab) {
-                        IconButton(onClick = { isEditingAnalytics = !isEditingAnalytics }) {
-                            Icon(
-                                if (isEditingAnalytics) Icons.Default.Check else Icons.Default.Edit,
-                                contentDescription = stringResource(
-                                    if (isEditingAnalytics) R.string.shared_done else R.string.shared_edit
-                                )
+                    IconButton(onClick = { isEditingAnalytics = !isEditingAnalytics }) {
+                        Icon(
+                            if (isEditingAnalytics) Icons.Default.Check else Icons.Default.Edit,
+                            contentDescription = stringResource(
+                                if (isEditingAnalytics) R.string.shared_done else R.string.shared_edit
                             )
-                        }
+                        )
                     }
                     IconButton(onClick = { isMoreMenuExpanded = true }) {
                         Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_title))
@@ -554,7 +557,6 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                     MoreMenu(
                         expanded = isMoreMenuExpanded,
                         showProfileHeader = showProfileHeader,
-                        showAnalytics = showAnalytics,
                         onDismiss = { isMoreMenuExpanded = false },
                         onNavigate = {
                             isMoreMenuExpanded = false
@@ -585,23 +587,6 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                 }
                 else -> Unit
             }
-            if (showAnalytics) {
-                PrimaryTabRow(selectedTabIndex = selectedTab) {
-                    Tab(
-                        selected = selectedTab == 0,
-                        onClick = {
-                            selectedTab = 0
-                            isEditingAnalytics = false
-                        },
-                        text = { Text(stringResource(R.string.tab_scores)) }
-                    )
-                    Tab(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        text = { Text(stringResource(R.string.tab_analytics)) }
-                    )
-                }
-            }
             PullToRefreshBox(
                 isRefreshing = isRefreshing,
                 onRefresh = {
@@ -615,47 +600,39 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                 modifier = Modifier.fillMaxSize()
             ) {
                 val header: @Composable () -> Unit = {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        if (selectedGame == Game.DANCE_DANCE_REVOLUTION && !isDDRExternalDataEnabled) {
-                            DDRDataSourceWarning(
-                                onOpenDataSources = { onNavigate(Routes.EXTERNAL_DATA) },
-                                modifier = Modifier.padding(top = 16.dp)
+                    Column {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (selectedGame == Game.DANCE_DANCE_REVOLUTION && !isDDRExternalDataEnabled) {
+                                DDRDataSourceWarning(
+                                    onOpenDataSources = { onNavigate(Routes.EXTERNAL_DATA) },
+                                    modifier = Modifier.padding(top = 10.dp)
+                                )
+                            }
+                            if (showProfileHeader) {
+                                val headerModifier = Modifier.padding(top = 10.dp)
+                                when (selectedGame) {
+                                    Game.IIDX_ARCADE -> IIDXProfileHeader(container, iidxPlayType, headerModifier)
+                                    Game.SOUND_VOLTEX -> SDVXProfileHeader(container, headerModifier)
+                                    Game.POLARIS_CHORD -> PolarisChordProfileHeader(container, headerModifier)
+                                    Game.DANCE_DANCE_REVOLUTION -> DDRProfileHeader(container, headerModifier)
+                                }
+                            }
+                        }
+                        when (selectedGame) {
+                            Game.IIDX_ARCADE -> IIDXAnalyticsSection(
+                                container, iidxPlayType, isEditingAnalytics, onNavigate
+                            )
+                            Game.SOUND_VOLTEX -> SDVXAnalyticsSection(container, isEditingAnalytics, onNavigate)
+                            Game.POLARIS_CHORD ->
+                                PolarisChordAnalyticsSection(container, isEditingAnalytics, onNavigate)
+                            Game.DANCE_DANCE_REVOLUTION -> DDRAnalyticsSection(
+                                container, ddrPlayStyle, isEditingAnalytics, onNavigate
                             )
                         }
-                        if (showProfileHeader) {
-                            val headerModifier = Modifier.padding(top = 16.dp)
-                            when (selectedGame) {
-                                Game.IIDX_ARCADE -> IIDXProfileHeader(container, iidxPlayType, headerModifier)
-                                Game.SOUND_VOLTEX -> SDVXProfileHeader(container, headerModifier)
-                                Game.POLARIS_CHORD -> PolarisChordProfileHeader(container, headerModifier)
-                                Game.DANCE_DANCE_REVOLUTION -> DDRProfileHeader(container, headerModifier)
-                            }
-                        }
-                    }
-                }
-                if (showAnalyticsTab) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(bottom = 24.dp)
-                    ) {
-                        header()
-                        Column(modifier = Modifier.padding(top = 20.dp)) {
-                            when (selectedGame) {
-                                Game.IIDX_ARCADE -> IIDXAnalyticsSection(
-                                    container, iidxPlayType, isEditingAnalytics, onNavigate
-                                )
-                                Game.SOUND_VOLTEX -> SDVXAnalyticsSection(container, isEditingAnalytics, onNavigate)
-                                Game.POLARIS_CHORD ->
-                                    PolarisChordAnalyticsSection(container, isEditingAnalytics, onNavigate)
-                                Game.DANCE_DANCE_REVOLUTION -> DDRAnalyticsSection(
-                                    container, ddrPlayStyle, isEditingAnalytics, onNavigate
-                                )
-                            }
+                        if (!isEditingAnalytics) {
                             AnalyticsGoalsSection(
                                 container = container,
                                 game = selectedGame,
@@ -665,44 +642,49 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                                 },
                                 onNavigate = onNavigate
                             )
+                            when (selectedGame) {
+                                Game.IIDX_ARCADE -> IIDXSuggestionsSection(container, iidxPlayType, onNavigate)
+                                Game.SOUND_VOLTEX -> SDVXSuggestionsSection(container, onNavigate)
+                                Game.DANCE_DANCE_REVOLUTION ->
+                                    DDRSuggestionsSection(container, ddrPlayStyle, onNavigate)
+                                Game.POLARIS_CHORD -> Unit
+                            }
                         }
                     }
-                } else {
-                    when (selectedGame) {
-                        Game.IIDX_ARCADE -> IIDXScoresScreen(
-                            container = container,
-                            contentPadding = PaddingValues(),
-                            analyticsContent = header,
-                            shareRequests = shareRequests,
-                            onOpenSong = { title, playType, level, date ->
-                                onNavigate(Routes.iidxViewer(title, playType, level, date))
-                            }
-                        )
-                        Game.SOUND_VOLTEX -> SDVXScoresScreen(
-                            container = container,
-                            contentPadding = PaddingValues(),
-                            analyticsContent = header,
-                            shareRequests = shareRequests,
-                            onOpenSong = { title, date, difficulty ->
-                                onNavigate(Routes.sdvxViewer(title, date, difficulty))
-                            }
-                        )
-                        Game.POLARIS_CHORD -> PolarisChordScoresScreen(
-                            container = container,
-                            contentPadding = PaddingValues(),
-                            analyticsContent = header,
-                            shareRequests = shareRequests
-                        )
-                        Game.DANCE_DANCE_REVOLUTION -> DDRScoresScreen(
-                            container = container,
-                            contentPadding = PaddingValues(),
-                            analyticsContent = header,
-                            shareRequests = shareRequests,
-                            onOpenSong = { songIndex, date, style, difficulty ->
-                                onNavigate(Routes.ddrViewer(songIndex, date, style, difficulty))
-                            }
-                        )
-                    }
+                }
+                when (selectedGame) {
+                    Game.IIDX_ARCADE -> IIDXScoresScreen(
+                        container = container,
+                        contentPadding = PaddingValues(),
+                        analyticsContent = header,
+                        onOpenSong = { title, playType, level, date ->
+                            onNavigate(Routes.iidxViewer(title, playType, level, date))
+                        }
+                    )
+                    Game.SOUND_VOLTEX -> SDVXScoresScreen(
+                        container = container,
+                        contentPadding = PaddingValues(),
+                        analyticsContent = header,
+                        onOpenSong = { title, date, difficulty ->
+                            onNavigate(Routes.sdvxViewer(title, date, difficulty))
+                        }
+                    )
+                    Game.POLARIS_CHORD -> PolarisChordScoresScreen(
+                        container = container,
+                        contentPadding = PaddingValues(),
+                        analyticsContent = header,
+                        onOpenSong = { title, date, difficulty ->
+                            onNavigate(Routes.polarisChordViewer(title, date, difficulty))
+                        }
+                    )
+                    Game.DANCE_DANCE_REVOLUTION -> DDRScoresScreen(
+                        container = container,
+                        contentPadding = PaddingValues(),
+                        analyticsContent = header,
+                        onOpenSong = { songIndex, date, style, difficulty ->
+                            onNavigate(Routes.ddrViewer(songIndex, date, style, difficulty))
+                        }
+                    )
                 }
             }
         }
@@ -784,7 +766,6 @@ private fun PlayStyleSwitcher(labels: List<String>, selectedIndex: Int, onSelect
 private fun MoreMenu(
     expanded: Boolean,
     showProfileHeader: Boolean,
-    showAnalytics: Boolean,
     onDismiss: () -> Unit,
     onNavigate: (String) -> Unit,
     onShowDialog: (PendingDialog) -> Unit
@@ -801,11 +782,6 @@ private fun MoreMenu(
             text = { Text(stringResource(R.string.more_show_profile_header)) },
             leadingIcon = { if (showProfileHeader) Icon(Icons.Default.Check, contentDescription = null) },
             onClick = { scope.launch { context.setSetting(SettingsKeys.showProfileHeader, !showProfileHeader) } }
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.more_show_analytics)) },
-            leadingIcon = { if (showAnalytics) Icon(Icons.Default.Check, contentDescription = null) },
-            onClick = { scope.launch { context.setSetting(SettingsKeys.showAnalytics, !showAnalytics) } }
         )
         DropdownMenuItem(
             text = { Text(stringResource(R.string.radar_maker_title)) },

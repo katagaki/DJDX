@@ -37,7 +37,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,9 +63,6 @@ import androidx.compose.ui.draganddrop.mimeTypes
 import androidx.compose.ui.draganddrop.toAndroidDragEvent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -74,7 +70,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tsubuzaki.djdxgo.AppContainer
+import android.graphics.Bitmap
+import android.widget.Toast
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.core.content.FileProvider
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.ui.common.BadgeFilterChip
+import com.tsubuzaki.djdxgo.ui.common.LevelBadge
+import com.tsubuzaki.djdxgo.ui.common.LevelBadgeLayout
+import com.tsubuzaki.djdxgo.ui.common.LevelNumber
+import com.tsubuzaki.djdxgo.ui.common.SectionHeader
+import com.tsubuzaki.djdxgo.ui.common.cardFillColor
+import com.tsubuzaki.djdxgo.ui.theme.LineSize
+import com.tsubuzaki.djdxgo.ui.theme.playline
+import java.io.File
+import kotlinx.coroutines.launch
 import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.data.tierlist.TierList
 import com.tsubuzaki.djdxgo.data.tierlist.TierListKey
@@ -159,6 +169,37 @@ fun TierListScreen(
         context.startActivity(Intent.createChooser(intent, null))
     }
 
+    val scope = rememberCoroutineScope()
+    val imageHeading = stringResource(R.string.tier_list_title)
+    val imageFailedMessage = stringResource(R.string.share_card_failed)
+    fun shareImage() {
+        val title = listOf(game.shortName, key.playType, "LEVEL $level").filter { it.isNotEmpty() }.joinToString(" ")
+        val tiers = TierListTier.entries.map { tier ->
+            tier to list.charts(tier).map { chartsAtLevel[it] ?: placeholderTierListChart(it, level, game) }
+        }
+        scope.launch {
+            val uri = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bitmap = TierListImage.render(imageHeading, title, tiers, ::tierColor)
+                    val directory = File(context.cacheDir, "exports").apply { mkdirs() }
+                    val file = File(directory, "TierList-${System.currentTimeMillis() / 1000}.png")
+                    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                }.getOrNull()
+            }
+            if (uri == null) {
+                Toast.makeText(context, imageFailedMessage, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(intent, null))
+        }
+    }
+
     DetailScaffold(
         title = stringResource(R.string.tier_list_title),
         onBack = onBack,
@@ -172,6 +213,11 @@ fun TierListScreen(
                         text = { Text(stringResource(R.string.tier_list_share_link)) },
                         enabled = !list.isEmpty,
                         onClick = { isMenuExpanded = false; share() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.tier_list_share_image)) },
+                        enabled = !list.isEmpty,
+                        onClick = { isMenuExpanded = false; shareImage() }
                     )
                     HorizontalDivider()
                     DropdownMenuItem(
@@ -223,11 +269,24 @@ fun TierListScreen(
             if (levels.isNotEmpty()) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(levels) { value ->
-                        FilterChip(
-                            selected = level == value,
-                            onClick = { level = value },
-                            label = { Text("LEVEL $value", fontWeight = FontWeight.Bold) }
-                        )
+                        BadgeFilterChip(
+                            isOn = level == value,
+                            isDimmed = level != value,
+                            onClick = { level = value }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text(
+                                    "LEVEL",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color.White.copy(alpha = 0.7f)
+                                )
+                                LevelNumber(level = value, size = 16.dp)
+                            }
+                        }
                     }
                 }
             }
@@ -258,10 +317,7 @@ fun TierListScreen(
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        stringResource(R.string.tier_list_unplaced, unplaced.size),
-                        style = MaterialTheme.typography.titleSmall
-                    )
+                    SectionHeader(title = stringResource(R.string.tier_list_unplaced, unplaced.size), inset = 0.dp)
                     TierRow(tier = null, charts = unplaced, onPlace = ::place)
                     Text(
                         stringResource(R.string.tier_list_hint),
@@ -371,10 +427,9 @@ private fun TierRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .clip(RoundedCornerShape(8.dp))
             .background(
                 if (isTargeted) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surfaceContainer
+                else cardFillColor()
             )
             .dragAndDropTarget(shouldStartDragAndDrop = acceptsCharts, target = rowTarget)
     ) {
@@ -460,13 +515,12 @@ private fun TierTile(
                     TierLevelLabel(chart = chart, darkTheme = darkTheme, modifier = Modifier.weight(1f))
                     if (chart.grade.isNotEmpty()) {
                         if (iidxLevel != null) {
-                            IIDXDJLevelText(djLevel = chart.grade, style = MaterialTheme.typography.labelMedium)
+                            IIDXDJLevelText(djLevel = chart.grade, style = playline(LineSize.caption))
                         } else {
                             Text(
                                 chart.grade,
                                 color = chart.gradeColor,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Black,
+                                style = playline(LineSize.caption),
                                 maxLines = 1
                             )
                         }
@@ -479,31 +533,12 @@ private fun TierTile(
 
 @Composable
 private fun TierLevelLabel(chart: TierListChart, darkTheme: Boolean, modifier: Modifier = Modifier) {
-    val baseColor = chart.iidxLevel?.let { IIDXColors.levelColor(it) } ?: chart.difficultyColor
-    val color = if (darkTheme) lerp(Color.White, baseColor, 0.2f) else baseColor
-    val glow = if (darkTheme) Shadow(color = baseColor, blurRadius = 12f) else null
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = chart.level,
-            color = color,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            fontStyle = FontStyle.Italic,
-            style = MaterialTheme.typography.titleMedium.copy(shadow = glow),
-            maxLines = 1
-        )
-        Text(
-            text = chart.iidxLevel?.name ?: chart.difficultyLabel,
-            color = color,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            style = MaterialTheme.typography.labelSmall.copy(shadow = glow),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+    Box(modifier = modifier) {
+        LevelBadge(
+            name = chart.iidxLevel?.name ?: chart.difficultyLabel,
+            level = chart.level,
+            tint = chart.iidxLevel?.let { IIDXColors.levelColor(it) } ?: chart.difficultyColor,
+            layout = LevelBadgeLayout.COMPACT
         )
     }
 }

@@ -21,10 +21,6 @@
     <string name="import_status_loading">読み込み中…</string>
     <string name="import_status_importing">インポート中…</string>
     <string name="import_summary_title">インポート結果</string>
-    <string name="import_summary_import_date">インポート日</string>
-    <string name="import_summary_compared_with">比較対象</string>
-    <string name="import_summary_no_previous_import">初回インポート</string>
-    <string name="import_summary_ratings">レーティング</string>
     <string name="import_summary_personal_bests">自己ベスト更新</string>
     <string name="import_summary_no_personal_bests">前回のインポートから自己ベストの更新はありません。</string>
     <string name="import_summary_unavailable">結果を表示できません</string>
@@ -36,4 +32,7 @@
     <string name="import_error_maintenance">e-amusementはただいまメンテナンス中のため、ご利用いただけません。</string>
     <string name="import_load_samples">サンプルデータを読み込む</string>
     <string name="import_load_samples_description">アプリの機能を試したい場合、サンプルデータを読み込んでからご利用いただけます。</string>
+    <string name="import_summary_first_import">初回のインポート</string>
+    <string name="import_summary_first_import_description">次回のインポートから、自己ベストの更新がここに表示されます。</string>
+    <string name="import_summary_play_data">プレーデータ</string>
 </resources>

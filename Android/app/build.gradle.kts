@@ -31,6 +31,10 @@ android {
         targetSdk = 37
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = "34.0"
+        val lampServerURL = System.getenv("LAMP_SERVER_URL")
+            ?: loadProperties("local.properties")["lamp.serverUrl"]
+            ?: ""
+        buildConfigField("String", "LAMP_SERVER_URL", "\"$lampServerURL\"")
     }
 
     signingConfigs {

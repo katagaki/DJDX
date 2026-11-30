@@ -1,17 +1,11 @@
 package com.tsubuzaki.djdxgo.ui.iidx
 
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.Flow
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.DatePicker
@@ -27,7 +21,6 @@ import androidx.compose.runtime.collectAsState
 import java.time.LocalDate
 import java.time.ZoneId
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tsubuzaki.djdxgo.AppContainer
 import com.tsubuzaki.djdxgo.R
@@ -53,7 +45,9 @@ import com.tsubuzaki.djdxgo.data.external.IIDXSong
 import com.tsubuzaki.djdxgo.data.iidx.IIDXPlayType
 import com.tsubuzaki.djdxgo.data.iidx.IIDXSongRecord
 import com.tsubuzaki.djdxgo.data.setSetting
+import com.tsubuzaki.djdxgo.ui.games.EmptyStateCard
 import com.tsubuzaki.djdxgo.ui.games.ScoreCountRow
+import com.tsubuzaki.djdxgo.ui.games.ScoreDataHeader
 import com.tsubuzaki.djdxgo.ui.games.ScoresToolbar
 import com.tsubuzaki.djdxgo.ui.games.SortOption
 import com.tsubuzaki.djdxgo.ui.share.ShareCardSheet
@@ -69,7 +63,6 @@ fun IIDXScoresScreen(
     container: AppContainer,
     contentPadding: PaddingValues,
     analyticsContent: (@Composable () -> Unit)? = null,
-    shareRequests: Flow<Unit> = emptyFlow(),
     onOpenSong: (title: String, playType: String, initialLevel: String, dateEpoch: Long) -> Unit
 ) {
     val context = LocalContext.current
@@ -95,6 +88,7 @@ fun IIDXScoresScreen(
     val scoreRateVisible by rememberSetting(SettingsKeys.iidxScoreRateVisible, true)
     val scoreVisible by rememberSetting(SettingsKeys.iidxScoreVisible, true)
     val lastPlayDateVisible by rememberSetting(SettingsKeys.iidxLastPlayDateVisible, false)
+    val scoreDataVisible by rememberSetting(SettingsKeys.sectionScoreDataVisible, true)
 
     var selectedDateEpoch by rememberSaveable {
         mutableLongStateOf(System.currentTimeMillis() / 1000L)
@@ -104,9 +98,6 @@ fun IIDXScoresScreen(
     var searchTerm by rememberSaveable { mutableStateOf("") }
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
     var showShareSheet by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(shareRequests) {
-        shareRequests.collect { showShareSheet = true }
-    }
 
     var records by remember { mutableStateOf<List<IIDXSongRecord>?>(null) }
     var songs by remember { mutableStateOf<Map<String, IIDXSong>>(emptyMap()) }
@@ -186,71 +177,51 @@ fun IIDXScoresScreen(
             if (analyticsContent != null) {
                 item(key = "analytics") { analyticsContent() }
             }
-            if (records != null && entries.isEmpty()) {
-                item(key = "empty") {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                        )
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = stringResource(R.string.scores_empty_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = stringResource(R.string.scores_empty_message),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp)
+            if (scoreDataVisible) {
+                item(key = "header") { ScoreDataHeader() }
+                if (records != null && entries.isEmpty()) {
+                    item(key = "empty") { EmptyStateCard() }
+                }
+                if (!records.isNullOrEmpty()) {
+                    item(key = "count") {
+                        ScoreCountRow(count = entries.size)
+                        HorizontalDivider()
+                    }
+                }
+                items(
+                    count = entries.size,
+                    key = { index ->
+                        val entry = entries[index]
+                        "${entry.record.title}_${entry.level.code}"
+                    }
+                ) { index ->
+                    val entry = entries[index]
+                    IIDXScoreRow(
+                        record = entry.record,
+                        level = entry.level,
+                        score = entry.score,
+                        scoreRate = scoreRate(
+                            entry.score.score,
+                            songs[entry.record.title.compact]?.noteCount(playType, entry.level)
+                        ),
+                        genreVisible = genreVisible,
+                        artistVisible = artistVisible,
+                        levelVisible = levelVisible,
+                        djLevelVisible = djLevelVisible,
+                        scoreRateVisible = scoreRateVisible,
+                        scoreVisible = scoreVisible,
+                        lastPlayDateVisible = lastPlayDateVisible,
+                        onClick = {
+                            onOpenSong(
+                                entry.record.title,
+                                entry.record.playType,
+                                entry.level.code,
+                                selectedDateEpoch
                             )
                         }
-                    }
-                }
-            }
-            if (!records.isNullOrEmpty()) {
-                item(key = "count") {
-                    ScoreCountRow(count = entries.size)
+                    )
                     HorizontalDivider()
                 }
-            }
-            items(
-                count = entries.size,
-                key = { index ->
-                    val entry = entries[index]
-                    "${entry.record.title}_${entry.level.code}"
-                }
-            ) { index ->
-                val entry = entries[index]
-                IIDXScoreRow(
-                    record = entry.record,
-                    level = entry.level,
-                    score = entry.score,
-                    scoreRate = scoreRate(
-                        entry.score.score,
-                        songs[entry.record.title.compact]?.noteCount(playType, entry.level)
-                    ),
-                    genreVisible = genreVisible,
-                    artistVisible = artistVisible,
-                    levelVisible = levelVisible,
-                    djLevelVisible = djLevelVisible,
-                    scoreRateVisible = scoreRateVisible,
-                    scoreVisible = scoreVisible,
-                    lastPlayDateVisible = lastPlayDateVisible,
-                    onClick = {
-                        onOpenSong(
-                            entry.record.title,
-                            entry.record.playType,
-                            entry.level.code,
-                            selectedDateEpoch
-                        )
-                    }
-                )
-                HorizontalDivider()
             }
         }
 
@@ -300,6 +271,7 @@ fun IIDXScoresScreen(
                 }
             },
             onFilterClick = { showFilterSheet = true },
+            onShareClick = { showShareSheet = true },
             leadingContent = {
                 if (isTimeTravelling) {
                     FilledIconButton(onClick = {

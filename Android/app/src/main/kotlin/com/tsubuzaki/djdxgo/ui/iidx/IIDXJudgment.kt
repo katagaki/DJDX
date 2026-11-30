@@ -65,16 +65,13 @@ fun IIDXJudgmentBreakdown(
     entries: List<Pair<IIDXJudgment, Int>>,
     modifier: Modifier = Modifier
 ) {
-    val size = 24.dp
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    val size = if (entries.size <= 3) 21.dp else 19.dp
+    Row(modifier = modifier.fillMaxWidth()) {
         entries.forEach { (judgment, value) ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 IIDXJudgmentLabel(judgment = judgment, size = size)
                 IIDXJudgmentLabel(judgment = judgment, size = size, text = value.toString())

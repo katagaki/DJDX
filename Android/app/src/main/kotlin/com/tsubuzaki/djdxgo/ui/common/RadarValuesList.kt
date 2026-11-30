@@ -16,11 +16,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.ui.theme.RadarlineFont
+import com.tsubuzaki.djdxgo.ui.theme.ScorelineFont
 import com.tsubuzaki.djdxgo.data.RadarAxis
 import com.tsubuzaki.djdxgo.data.RadarData
-import com.tsubuzaki.djdxgo.ui.theme.GameFontWidth
-import com.tsubuzaki.djdxgo.ui.theme.GameFonts
 import com.tsubuzaki.djdxgo.ui.theme.RadarColors
 import java.util.Locale
 
@@ -32,7 +35,9 @@ fun RadarValuesList(
     lineHeight: TextUnit = TextUnit.Unspecified,
     showsTotal: Boolean = false
 ) {
-    val fontFamily = GameFonts.family(GameFontWidth.EXPANDED)
+    val fontFamily = RadarlineFont.family()
+    val darkTheme = isSystemInDarkTheme()
+    val numberFamily = ScorelineFont.family()
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         RadarAxis.displayOrder.forEach { axis ->
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -42,7 +47,11 @@ fun RadarValuesList(
                     lineHeight = lineHeight,
                     fontFamily = fontFamily,
                     fontWeight = FontWeight.Bold,
-                    color = RadarColors.axisColor(axis),
+                    color = if (darkTheme) {
+                        RadarColors.axisColor(axis)
+                    } else {
+                        lerp(RadarColors.axisColor(axis), Color.Black, 0.18f)
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -51,8 +60,8 @@ fun RadarValuesList(
                     text = String.format(Locale.ROOT, "%.2f", data.value(axis)),
                     fontSize = fontSize,
                     lineHeight = lineHeight,
-                    fontFamily = fontFamily,
-                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = numberFamily,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     softWrap = false
                 )
@@ -76,7 +85,7 @@ fun RadarValuesList(
                     text = String.format(Locale.ROOT, "%.2f", data.sum()),
                     fontSize = fontSize,
                     lineHeight = lineHeight,
-                    fontFamily = fontFamily,
+                    fontFamily = numberFamily,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     softWrap = false
