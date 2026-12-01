@@ -50,7 +50,7 @@ jobs:
 
       - name: Build release AAB
         env:
-          LAMP_SERVER_URL: ${{ vars.LAMP_SERVER_URL }}
+          LAMP_SERVER_URL: ${{ secrets.LAMP_SERVER_URL }}
         run: VERSION_CODE=$((GITHUB_RUN_NUMBER + 100)) ./gradlew bundleRelease
 
       - name: Upload to Play Store (internal track)
