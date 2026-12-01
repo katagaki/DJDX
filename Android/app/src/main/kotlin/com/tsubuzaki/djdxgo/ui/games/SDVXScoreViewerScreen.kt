@@ -1,18 +1,15 @@
 package com.tsubuzaki.djdxgo.ui.games
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Article
 import androidx.compose.material.icons.outlined.SmartDisplay
-import androidx.compose.material3.Card
+import com.tsubuzaki.djdxgo.ui.common.ChartCard
+import com.tsubuzaki.djdxgo.ui.common.RailCard
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,7 +20,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tsubuzaki.djdxgo.AppContainer
 import com.tsubuzaki.djdxgo.R
@@ -37,6 +33,7 @@ import com.tsubuzaki.djdxgo.data.sdvx.SDVXGrade
 import com.tsubuzaki.djdxgo.data.sdvx.SDVXSongRecord
 import com.tsubuzaki.djdxgo.ui.common.HistoryGuide
 import com.tsubuzaki.djdxgo.ui.common.ScoreHistoryCard
+import com.tsubuzaki.djdxgo.ui.common.SectionHeader
 import com.tsubuzaki.djdxgo.ui.common.zoomedHistoryMinimum
 import com.tsubuzaki.djdxgo.ui.theme.Palette
 import com.tsubuzaki.djdxgo.ui.theme.SDVXColors
@@ -101,23 +98,11 @@ fun SDVXScoreViewerScreen(
                     selectedIndex = selectedIndex.coerceIn(0, records.size - 1),
                     onSelect = { selectedIndex = it }
                 ) { segment ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = segment.level,
-                            color = SDVXColors.difficultyColor(segment.difficulty),
-                            fontWeight = FontWeight.Bold,
-                            fontStyle = FontStyle.Italic,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = SDVXDifficulty.fromValue(segment.difficulty)?.abbreviation
-                                ?: segment.difficulty,
-                            color = SDVXColors.difficultyColor(segment.difficulty),
-                            fontWeight = FontWeight.Black,
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1
-                        )
-                    }
+                    SelectorLabel(
+                        level = segment.level,
+                        name = SDVXDifficulty.fromValue(segment.difficulty)?.abbreviation ?: segment.difficulty,
+                        color = SDVXColors.difficultyColor(segment.difficulty)
+                    )
                 }
             }
         } else {
@@ -155,11 +140,11 @@ fun SDVXScoreViewerScreen(
                         outline = SDVXColors.scoreOutlineColor
                     )
                 }
-                Card(modifier = Modifier.fillMaxWidth()) {
+                RailCard(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp)
+                            .padding(horizontal = 6.dp, vertical = 8.dp)
                     ) {
                         CountCell(
                             label = stringResource(R.string.sdvx_plays),
@@ -183,6 +168,7 @@ fun SDVXScoreViewerScreen(
                         )
                     }
                 }
+                SectionHeader(title = stringResource(R.string.scores_viewer_section_chart), inset = 0.dp)
                 ScoreHistoryCard(
                     scores = history,
                     minScore = zoomedHistoryMinimum(history, 100_000, SDVX_MAX_SCORE),
@@ -197,12 +183,8 @@ fun SDVXScoreViewerScreen(
                         HistoryGuide(value, SDVXColors.gradeColor(grade.value, darkTheme), 0.7f - index * 0.08f)
                     }
                 )
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(8.dp)
-                    ) {
+                ChartCard(title = stringResource(R.string.scores_viewer_section_reference)) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
                         val context = androidx.compose.ui.platform.LocalContext.current
                         ChartActionButton(
                             icon = Icons.Outlined.SmartDisplay,

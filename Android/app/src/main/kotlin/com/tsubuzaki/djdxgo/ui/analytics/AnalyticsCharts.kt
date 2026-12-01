@@ -7,19 +7,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,198 +28,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tsubuzaki.djdxgo.ui.theme.scoreline
 import kotlin.math.max
 import kotlin.math.min
-
-internal data class StackedSegment(val key: String, val count: Int, val color: Color)
-
-internal data class StackedRow(val label: String, val segments: List<StackedSegment>)
-
-@Composable
-internal fun AnalyticsCard(
-    title: String,
-    icon: ImageVector,
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val shape = RoundedCornerShape(16.dp)
-    if (onClick != null) {
-        ElevatedCard(onClick = onClick, modifier = modifier, shape = shape) {
-            AnalyticsCardBody(title, icon, content)
-        }
-    } else {
-        ElevatedCard(modifier = modifier, shape = shape) {
-            AnalyticsCardBody(title, icon, content)
-        }
-    }
-}
-
-@Composable
-private fun AnalyticsCardBody(
-    title: String,
-    icon: ImageVector,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-        content()
-    }
-}
-
-@Composable
-internal fun HorizontalBarChart(
-    entries: List<Pair<String, Int>>,
-    colorFor: (String) -> Color,
-    modifier: Modifier = Modifier,
-    fillsHeight: Boolean = false
-) {
-    if (entries.isEmpty()) return
-    val textMeasurer = rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.labelSmall
-        .copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-    val countStyle = MaterialTheme.typography.labelSmall
-        .copy(color = MaterialTheme.colorScheme.onSurface)
-    val rowHeight = 24.dp
-    Canvas(
-        modifier = if (fillsHeight) {
-            modifier.fillMaxSize()
-        } else {
-            modifier
-                .fillMaxWidth()
-                .height(rowHeight * entries.size)
-        }
-    ) {
-        val rowPx = min(rowHeight.toPx(), size.height / entries.size)
-        val barPx = min(14.dp.toPx(), rowPx * 0.7f)
-        val gapPx = 6.dp.toPx()
-        val maxCount = entries.maxOf { it.second }.coerceAtLeast(1)
-        val labelWidth = entries.maxOf {
-            textMeasurer.measure(it.first, labelStyle).size.width
-        } + gapPx * 2f
-        val maxCountWidth = entries.maxOf {
-            textMeasurer.measure(it.second.toString(), countStyle).size.width
-        }
-        val available = (size.width - labelWidth - maxCountWidth - gapPx).coerceAtLeast(1f)
-        entries.forEachIndexed { index, (label, count) ->
-            val top = index * rowPx
-            val labelLayout = textMeasurer.measure(label, labelStyle)
-            drawText(
-                textLayoutResult = labelLayout,
-                topLeft = Offset(0f, top + (rowPx - labelLayout.size.height) / 2f)
-            )
-            val barWidth = if (count > 0) {
-                (count.toFloat() / maxCount * available).coerceAtLeast(barPx / 2f)
-            } else {
-                0f
-            }
-            if (barWidth > 0f) {
-                drawRoundRect(
-                    color = colorFor(label),
-                    topLeft = Offset(labelWidth, top + (rowPx - barPx) / 2f),
-                    size = Size(barWidth, barPx),
-                    cornerRadius = CornerRadius(barPx / 2f)
-                )
-            }
-            val countLayout = textMeasurer.measure(count.toString(), countStyle)
-            drawText(
-                textLayoutResult = countLayout,
-                topLeft = Offset(
-                    labelWidth + barWidth + gapPx,
-                    top + (rowPx - countLayout.size.height) / 2f
-                )
-            )
-        }
-    }
-}
-
-@Composable
-internal fun StackedBarChart(
-    rows: List<StackedRow>,
-    modifier: Modifier = Modifier
-) {
-    if (rows.isEmpty()) return
-    val textMeasurer = rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.labelSmall
-        .copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-    val rowHeight = 22.dp
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(rowHeight * rows.size)
-    ) {
-        val rowPx = rowHeight.toPx()
-        val barPx = 14.dp.toPx()
-        val gapPx = 6.dp.toPx()
-        val maxTotal = rows.maxOf { row -> row.segments.sumOf { it.count } }.coerceAtLeast(1)
-        val labelWidth = rows.maxOf {
-            textMeasurer.measure(it.label, labelStyle).size.width
-        } + gapPx * 2f
-        val available = (size.width - labelWidth).coerceAtLeast(1f)
-        rows.forEachIndexed { index, row ->
-            val top = index * rowPx
-            val labelLayout = textMeasurer.measure(row.label, labelStyle)
-            drawText(
-                textLayoutResult = labelLayout,
-                topLeft = Offset(0f, top + (rowPx - labelLayout.size.height) / 2f)
-            )
-            val total = row.segments.sumOf { it.count }
-            if (total <= 0) return@forEachIndexed
-            val barTop = top + (rowPx - barPx) / 2f
-            val totalWidth = (total.toFloat() / maxTotal * available).coerceAtLeast(barPx / 2f)
-            val clip = Path().apply {
-                addRoundRect(
-                    RoundRect(
-                        left = labelWidth,
-                        top = barTop,
-                        right = labelWidth + totalWidth,
-                        bottom = barTop + barPx,
-                        cornerRadius = CornerRadius(barPx / 2f)
-                    )
-                )
-            }
-            clipPath(clip) {
-                var x = labelWidth
-                row.segments.forEach { segment ->
-                    if (segment.count <= 0) return@forEach
-                    val width = segment.count.toFloat() / total * totalWidth
-                    drawRect(
-                        color = segment.color,
-                        topLeft = Offset(x, barTop),
-                        size = Size(width, barPx)
-                    )
-                    x += width
-                }
-            }
-        }
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -290,7 +102,7 @@ internal fun GroupedBarChart(
                     color = color,
                     topLeft = Offset(x, chartHeight - barHeight),
                     size = Size(barWidth, barHeight),
-                    cornerRadius = CornerRadius(barWidth / 3f)
+                    cornerRadius = CornerRadius.Zero
                 )
             }
             drawBar(first, centerX - barWidth - gap / 2f, firstColor)
@@ -313,17 +125,18 @@ internal fun GroupedBarChart(
 internal fun BigTotalsBarChart(
     bars: List<Triple<String, Int, Color>>,
     annotationFor: (Int) -> String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showLabels: Boolean = true
 ) {
     if (bars.isEmpty()) return
     val textMeasurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelMedium
         .copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-    val annotationStyle = MaterialTheme.typography.labelMedium
+    val annotationStyle = scoreline(if (showLabels) 13.sp else 10.sp)
         .copy(color = MaterialTheme.colorScheme.onSurface)
     Canvas(modifier = modifier) {
-        val annotationArea = 22.dp.toPx()
-        val labelArea = 22.dp.toPx()
+        val annotationArea = if (showLabels) 22.dp.toPx() else 14.dp.toPx()
+        val labelArea = if (showLabels) 22.dp.toPx() else 0f
         val chartHeight = (size.height - annotationArea - labelArea).coerceAtLeast(1f)
         val maxValue = bars.maxOf { it.second }.coerceAtLeast(1)
         val groupWidth = size.width / bars.size
@@ -336,7 +149,7 @@ internal fun BigTotalsBarChart(
                     color = color,
                     topLeft = Offset(centerX - barWidth / 2f, annotationArea + chartHeight - barHeight),
                     size = Size(barWidth, barHeight),
-                    cornerRadius = CornerRadius(8.dp.toPx())
+                    cornerRadius = CornerRadius.Zero
                 )
             }
             val annotationLayout = textMeasurer.measure(annotationFor(value), annotationStyle)
@@ -348,14 +161,16 @@ internal fun BigTotalsBarChart(
                         .coerceAtLeast(0f)
                 )
             )
-            val labelLayout = textMeasurer.measure(label, labelStyle)
-            drawText(
-                textLayoutResult = labelLayout,
-                topLeft = Offset(
-                    centerX - labelLayout.size.width / 2f,
-                    annotationArea + chartHeight + (labelArea - labelLayout.size.height) / 2f
+            if (showLabels) {
+                val labelLayout = textMeasurer.measure(label, labelStyle)
+                drawText(
+                    textLayoutResult = labelLayout,
+                    topLeft = Offset(
+                        centerX - labelLayout.size.width / 2f,
+                        annotationArea + chartHeight + (labelArea - labelLayout.size.height) / 2f
+                    )
                 )
-            )
+            }
         }
     }
 }
@@ -373,7 +188,8 @@ internal fun SegmentedBar(
     segments: List<ChartSegment>,
     modifier: Modifier = Modifier,
     height: Dp = 10.dp,
-    cornerRadius: Dp = 3.dp
+    cornerRadius: Dp = 0.dp,
+    gap: Dp = 0.dp
 ) {
     val total = segments.sumOf { it.count }.coerceAtLeast(1)
     val phase = rememberFullComboPhase(segments.any { it.isFullCombo && it.count > 0 })
@@ -387,14 +203,17 @@ internal fun SegmentedBar(
         }
         clipPath(clip) {
             var x = 0f
-            segments.filter { it.count > 0 }.forEach { segment ->
-                val width = segment.count.toFloat() / total * size.width
+            val shown = segments.filter { it.count > 0 }
+            val gapPx = gap.toPx()
+            val available = size.width - gapPx * (shown.size - 1).coerceAtLeast(0)
+            shown.forEach { segment ->
+                val width = segment.count.toFloat() / total * available
                 drawRect(
                     if (segment.isFullCombo) IIDXColors.fullComboRainbowColor(phase) else segment.color,
                     topLeft = Offset(x, 0f),
                     size = Size(width, size.height)
                 )
-                x += width
+                x += width + gapPx
             }
         }
     }
@@ -402,9 +221,13 @@ internal fun SegmentedBar(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun BreakdownBar(items: List<ChartSegment>, modifier: Modifier = Modifier) {
+internal fun BreakdownBar(
+    items: List<ChartSegment>,
+    modifier: Modifier = Modifier,
+    label: (@Composable (ChartSegment) -> Unit)? = null
+) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SegmentedBar(segments = items, height = 18.dp, cornerRadius = 9.dp)
+        SegmentedBar(segments = items, height = 18.dp)
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -413,23 +236,27 @@ internal fun BreakdownBar(items: List<ChartSegment>, modifier: Modifier = Modifi
             items.forEach { item ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .background(item.color, RoundedCornerShape(2.dp))
-                    )
-                    Text(
-                        text = item.label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
+                    if (label != null) {
+                        label(item)
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .background(item.color, RoundedCornerShape(2.dp))
+                        )
+                        Text(
+                            text = item.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
                     Text(
                         text = item.count.toString(),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
+                        style = scoreline(12.sp, FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }

@@ -78,7 +78,6 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -94,7 +93,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val rowLimits = listOf(3, 5, 10, 20, 30, 50)
+private val rowLimits = listOf(3, 5, 10, 15)
 private const val TODAY_ONLY_ROW_LIMIT = 0
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -115,20 +114,35 @@ fun ShareCardSheet(
     var background by remember { mutableStateOf<ShareCardBackground>(ShareCardBackground.Gradient(ShareCardGradient.ACCENT)) }
     var photo by remember { mutableStateOf<ImageBitmap?>(null) }
     var isProfileVisible by rememberSaveable { mutableStateOf(true) }
+    var isChartsVisible by rememberSaveable { mutableStateOf(true) }
+    var isBestOrder by rememberSaveable { mutableStateOf(false) }
     var rowLimit by rememberSaveable { mutableIntStateOf(10) }
     val customColorValue by rememberSetting(SettingsKeys.shareCardCustomColor, 0x7A4DFF)
     val customColor = Color(0xFF000000.toInt() or customColorValue)
     val hasPlayDates = entries.any { it.playDateEpochSeconds != null }
     val isTodayOnly = hasPlayDates && rowLimit == TODAY_ONLY_ROW_LIMIT
-    val visibleEntries = if (isTodayOnly) {
+    val orderedEntries = remember(entries, isBestOrder) {
+        if (isBestOrder) {
+            entries.filter { it.scoreValue > 0 || it.accuracyValue > 0.0 }.sortedWith(
+                compareByDescending<ShareCardEntry> { it.levelValue }
+                    .thenByDescending { it.scoreValue }
+                    .thenByDescending { it.accuracyValue }
+            )
+        } else {
+            entries
+        }
+    }
+    val visibleEntries = if (!isChartsVisible) {
+        emptyList()
+    } else if (isTodayOnly) {
         val today = LocalDate.now()
-        entries.filter { entry ->
+        orderedEntries.filter { entry ->
             entry.playDateEpochSeconds?.takeIf { it > 0 }?.let {
                 Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault()).toLocalDate() == today
             } ?: false
         }
     } else {
-        entries.take(if (rowLimit == TODAY_ONLY_ROW_LIMIT) 10 else rowLimit)
+        orderedEntries.take(if (rowLimit == TODAY_ONLY_ROW_LIMIT) 10 else rowLimit)
     }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -202,7 +216,6 @@ fun ShareCardSheet(
                     iconRes = gameIconRes(game),
                     profile = if (isProfileVisible) profile else null,
                     entries = visibleEntries,
-                    totalCount = if (isTodayOnly) visibleEntries.size else entries.size,
                     playStyle = playStyle,
                     background = background,
                     photo = photo,
@@ -319,10 +332,40 @@ fun ShareCardSheet(
                     Switch(checked = isProfileVisible, onCheckedChange = { isProfileVisible = it })
                 }
             }
-            Column(
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.share_card_show_charts),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(checked = isChartsVisible, onCheckedChange = { isChartsVisible = it })
+            }
+            if (isChartsVisible) Column(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Text(text = stringResource(R.string.share_card_order), style = MaterialTheme.typography.bodyLarge)
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    listOf(false, true).forEachIndexed { index, best ->
+                        SegmentedButton(
+                            selected = isBestOrder == best,
+                            onClick = { isBestOrder = best },
+                            shape = SegmentedButtonDefaults.itemShape(index, 2)
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (best) R.string.share_card_order_best else R.string.share_card_order_current
+                                ),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
                 Text(
                     text = stringResource(R.string.share_card_row_limit),
                     style = MaterialTheme.typography.bodyLarge

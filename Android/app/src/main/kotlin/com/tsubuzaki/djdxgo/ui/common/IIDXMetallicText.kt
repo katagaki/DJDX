@@ -1,7 +1,7 @@
 package com.tsubuzaki.djdxgo.ui.common
 
 import com.tsubuzaki.djdxgo.ui.theme.GameFontWidth
-import com.tsubuzaki.djdxgo.ui.theme.gameFont
+import com.tsubuzaki.djdxgo.ui.theme.PlaylineFont
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -18,7 +18,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.tsubuzaki.djdxgo.data.iidx.IIDXClearType
 import com.tsubuzaki.djdxgo.ui.theme.IIDXColors
 
@@ -48,12 +47,12 @@ fun IIDXClearTypeText(
     label: String = clearType,
     outlineWidth: Dp = 0.3.dp,
     fontWidth: GameFontWidth = GameFontWidth.EXPANDED,
-    fontWeight: FontWeight = FontWeight.ExtraBold
+    fontWeight: FontWeight = FontWeight.Black
 ) {
     val phase = rememberFullComboPhase(IIDXClearType.fromValue(clearType) == IIDXClearType.FULL_COMBO_CLEAR)
     OutlinedText(
         text = label,
-        style = style.gameFont(fontWidth).merge(TextStyle(letterSpacing = (-0.3).sp)),
+        style = style.copy(fontFamily = PlaylineFont.family()),
         fill = IIDXColors.clearTypeBrush(clearType, phase),
         outline = Color.Black,
         outlineWidth = outlineWidth,
@@ -73,7 +72,7 @@ fun IIDXDJLevelText(
 ) {
     OutlinedText(
         text = djLevel,
-        style = style.gameFont(fontWidth),
+        style = style.copy(fontFamily = PlaylineFont.family()),
         fill = IIDXColors.djLevelBrush(djLevel),
         outline = Color.Black,
         outlineWidth = outlineWidth,

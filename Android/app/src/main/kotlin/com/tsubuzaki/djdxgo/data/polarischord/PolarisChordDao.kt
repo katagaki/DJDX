@@ -41,9 +41,18 @@ interface PolarisChordDao {
     @Query("SELECT * FROM PolarisChordSongRecord WHERE importGroupID = :groupID AND title = :title ORDER BY id")
     suspend fun songRecordsForTitle(groupID: String, title: String): List<PolarisChordSongRecord>
 
+    @Query(
+        "SELECT g.importDate AS date, r.achievementRate AS achievementRate FROM PolarisChordSongRecord r " +
+            "JOIN PolarisChordImportGroup g ON r.importGroupID = g.id " +
+            "WHERE r.title = :title AND r.difficulty = :difficulty AND r.achievementRate != '' ORDER BY g.importDate"
+    )
+    suspend fun achievementRateHistory(title: String, difficulty: String): List<PolarisChordRatePoint>
+
     @Query("DELETE FROM PolarisChordSongRecord")
     suspend fun deleteAllScoreData()
 
     @Query("DELETE FROM PolarisChordImportGroup")
     suspend fun deleteAllImportGroups()
 }
+
+data class PolarisChordRatePoint(val date: Long, val achievementRate: String)

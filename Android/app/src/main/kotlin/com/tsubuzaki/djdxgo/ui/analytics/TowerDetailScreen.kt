@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,11 +31,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tsubuzaki.djdxgo.AppContainer
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.ui.theme.LineSize
+import com.tsubuzaki.djdxgo.ui.theme.LineWeight
+import com.tsubuzaki.djdxgo.ui.theme.scoreline
+import com.tsubuzaki.djdxgo.ui.common.RailCard
 import com.tsubuzaki.djdxgo.data.iidx.IIDXTowerEntry
 import com.tsubuzaki.djdxgo.ui.Routes
 import com.tsubuzaki.djdxgo.ui.theme.Palette
@@ -99,8 +100,8 @@ fun TowerDetailScreen(container: AppContainer, initialMode: String, onBack: () -
                 }
             }
             item {
-                ElevatedCard(shape = RoundedCornerShape(16.dp)) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                RailCard {
+                    Column(modifier = Modifier.padding(12.dp)) {
                         if (entries.isEmpty()) {
                             Text(
                                 text = stringResource(R.string.analytics_no_data),
@@ -238,21 +239,21 @@ private fun TowerEntryRow(entry: IIDXTowerEntry) {
     ) {
         Text(
             text = date,
-            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+            style = scoreline(LineSize.subheadline, LineWeight.bold),
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
         Text(
             text = entry.keyCount.toString(),
-            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-            color = Palette.blue,
+            style = scoreline(LineSize.subheadline),
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.width(80.dp),
             textAlign = TextAlign.End
         )
         Text(
             text = entry.scratchCount.toString(),
-            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-            color = Palette.red,
+            style = scoreline(LineSize.subheadline),
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.width(80.dp),
             textAlign = TextAlign.End
         )

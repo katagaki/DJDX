@@ -8,18 +8,10 @@
     <string name="shared_ok">OK</string>
     <string name="shared_import">Import</string>
 
-    <string name="onboarding_title">Welcome to DJDX</string>
     <string name="onboarding_continue">Get Started</string>
-    <string name="onboarding_feature_web_import_title">Web Import</string>
-    <string name="onboarding_feature_web_import_description">Sign in to your KONAMI account and bring your scores in directly from e-amusement, no manual entry required.</string>
-    <string name="onboarding_feature_external_data_title">External Data Sources</string>
-    <string name="onboarding_feature_external_data_description">Enrich your library with song details, chart info, and notes radar data from external sources.</string>
-    <string name="onboarding_feature_multiple_games_title">Multiple Game Support</string>
-    <string name="onboarding_feature_multiple_games_description">Track beatmania IIDX, SOUND VOLTEX, ポラリスコード, and DanceDanceRevolution scores all in one place.</string>
 
     <string name="more_title">More</string>
     <string name="more_external_data">External Data Sources</string>
-    <string name="more_show_analytics">Show Analytics</string>
     <string name="more_delete_web_data">Delete Website Data</string>
     <string name="more_delete_web_data_done">Web data deleted.</string>
     <string name="more_delete_web_data_confirm">Delete all saved web login data (cookies and cache)?</string>
@@ -35,8 +27,6 @@
 
     <string name="game_version_sdvx">Version</string>
 
-    <string name="tab_scores">Play Data</string>
-    <string name="tab_analytics">Analytics</string>
     <string name="shared_refresh">Reload</string>
     <string name="shared_open_in_browser">Open in Browser</string>
     <string name="shared_edit">Edit</string>
@@ -73,7 +63,6 @@
     <string name="share_card_show_profile">Show Player Info</string>
     <string name="share_card_row_limit">Charts Shown</string>
     <string name="share_card_row_limit_today">Today</string>
-    <string name="share_card_more">and %1$d more</string>
     <string name="share_card_failed">The image could not be created. Please try again.</string>
     <string name="tier_list_title">Tier Lists</string>
     <string name="tier_list_share">Share</string>
@@ -89,7 +78,7 @@
     <string name="tier_list_unplaced">Unplaced (%1$d)</string>
     <string name="tier_list_hint">Touch and hold a chart, then drag it between tiers.</string>
     <string name="tier_list_cancel">Cancel</string>
-    <string name="lamp_title">Contributor ID</string>
+    <string name="lamp_title">Community Features</string>
     <string name="lamp_this_device">This Device</string>
     <string name="lamp_contributor_id">Contributor ID</string>
     <string name="lamp_deletion_code">Deletion Code</string>
@@ -113,4 +102,17 @@
     <string name="lamp_received_use">Use</string>
     <string name="lamp_received_message">Check that pairing number %1$s matches the other device.\n\nContributor ID: %2$s</string>
     <string name="lamp_received_replace">This replaces the contributor ID on this device.</string>
+    <string name="share_card_show_charts">Show Charts</string>
+    <string name="share_card_order">Order</string>
+    <string name="share_card_order_current">Current List</string>
+    <string name="share_card_order_best">Best</string>
+    <string name="tier_list_share_image">Share as Image</string>
+    <string name="onboarding_before_title">Know what to play</string>
+    <string name="onboarding_before_blurb">Set goals, track your pace, and find charts closest to your next lamp, grade, or rating.</string>
+    <string name="onboarding_after_title">See how you did</string>
+    <string name="onboarding_after_blurb">Import from e-amusement to review new personal bests and track your progress.</string>
+    <string name="onboarding_share_title">Show it off</string>
+    <string name="onboarding_share_blurb">Turn your scores and tier lists into clean images ready to post anywhere.</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Next</string>
 </resources>

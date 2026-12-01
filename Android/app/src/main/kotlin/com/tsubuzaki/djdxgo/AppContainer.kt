@@ -15,6 +15,7 @@ import com.tsubuzaki.djdxgo.data.notes.ChartNotesRepository
 import com.tsubuzaki.djdxgo.data.polarischord.PolarisChordRepository
 import com.tsubuzaki.djdxgo.data.profile.ProfileRepository
 import com.tsubuzaki.djdxgo.data.sdvx.SDVXRepository
+import com.tsubuzaki.djdxgo.data.lamp.LampSnapshotStore
 import com.tsubuzaki.djdxgo.data.tierlist.TierListStore
 import com.tsubuzaki.djdxgo.widget.WidgetDataPublisher
 import kotlinx.coroutines.channels.BufferOverflow
@@ -40,6 +41,7 @@ class AppContainer(context: Context) {
     val profileRepository = ProfileRepository(context.applicationContext)
     val chartAnalyzer = IIDXChartAnalyzer(context.applicationContext.cacheDir)
     val tierListStore = TierListStore(context.applicationContext)
+    val lampSnapshotStore = LampSnapshotStore(context.applicationContext)
     val chartNotesRepository = ChartNotesRepository(ChartNotesDatabase.get(context).chartNoteDao())
 
     private val dataVersionState = MutableStateFlow(0)

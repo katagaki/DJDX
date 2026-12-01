@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,12 +42,10 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -79,6 +79,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.Preferences
+import com.tsubuzaki.djdxgo.data.SettingsKeys
+import com.tsubuzaki.djdxgo.data.setSetting
+import com.tsubuzaki.djdxgo.ui.analytics.rememberHiddenSuggestionCards
+import com.tsubuzaki.djdxgo.ui.common.BadgeFilterChip
+import com.tsubuzaki.djdxgo.ui.common.CardLabel
+import com.tsubuzaki.djdxgo.ui.common.ChipGroup
+import com.tsubuzaki.djdxgo.ui.common.LevelNumber
+import com.tsubuzaki.djdxgo.ui.common.MetaDivider
+import com.tsubuzaki.djdxgo.ui.common.RailCard
+import com.tsubuzaki.djdxgo.ui.common.SectionHeader
+import com.tsubuzaki.djdxgo.ui.common.TextFilterChip
+import com.tsubuzaki.djdxgo.ui.iidx.rememberSetting
+import com.tsubuzaki.djdxgo.ui.theme.LineSize
+import com.tsubuzaki.djdxgo.ui.theme.LineWeight
+import com.tsubuzaki.djdxgo.ui.theme.playline
+import com.tsubuzaki.djdxgo.ui.theme.scoreline
+import kotlinx.coroutines.launch
 import com.tsubuzaki.djdxgo.R
 import com.tsubuzaki.djdxgo.ui.theme.Palette
 import java.net.URLEncoder
@@ -91,12 +113,8 @@ internal fun youTubeSearchURL(query: String): String =
 internal data class SortOption(val key: String, val label: String)
 
 @Composable
-internal fun ScoreDataHeader() {
-    Text(
-        text = stringResource(R.string.games_score_data),
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-    )
+internal fun ScoreDataHeader(actions: @Composable RowScope.() -> Unit = {}) {
+    SectionHeader(title = stringResource(R.string.games_score_data), actions = actions)
 }
 
 @Composable
@@ -111,39 +129,23 @@ internal fun ScoreLamp(color: Color) {
 
 @Composable
 internal fun MetadataDivider() {
-    Box(
-        modifier = Modifier
-            .width(1.dp)
-            .height(12.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant)
-    )
-}
-
-@Composable
-internal fun BrushedText(text: String, brush: Brush, style: TextStyle, maxLines: Int = 1) {
-    Text(
-        text = text,
-        style = style.merge(TextStyle(brush = brush)),
-        maxLines = maxLines,
-        overflow = TextOverflow.Ellipsis
-    )
+    MetaDivider()
 }
 
 @Composable
 internal fun ScoreCountRow(count: Int) {
-    Text(
+    CardLabel(
         text = pluralStringResource(R.plurals.games_chart_count, count, count),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 6.dp)
     )
 }
 
 @Composable
 internal fun EmptyStateCard() {
-    Card(
+    RailCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -151,20 +153,18 @@ internal fun EmptyStateCard() {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
                 text = stringResource(R.string.games_empty_title),
                 style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center
+                fontWeight = FontWeight.Bold
             )
             Text(
                 text = stringResource(R.string.games_empty_message),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -186,6 +186,7 @@ internal fun <T> ScoresToolbar(
     onSortChange: (String, Boolean) -> Unit,
     onFilterClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onShareClick: (() -> Unit)? = null,
     leadingContent: (@Composable () -> Unit)? = null
 ) {
     var showSortMenu by remember { mutableStateOf(false) }
@@ -261,6 +262,14 @@ internal fun <T> ScoresToolbar(
                 Icons.Outlined.Tune,
                 contentDescription = stringResource(R.string.games_filter)
             )
+        }
+        if (onShareClick != null) {
+            IconButton(onClick = onShareClick) {
+                Icon(
+                    Icons.Outlined.Share,
+                    contentDescription = stringResource(R.string.share_card_title)
+                )
+            }
         }
     }
 
@@ -355,56 +364,181 @@ internal fun FilterSheet(
     onReset: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            content()
-            TextButton(
-                onClick = onReset,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(top = 12.dp)
-            ) {
-                Text(stringResource(R.string.games_filter_reset))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.scores_customize_display),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onReset) {
+                    Text(stringResource(R.string.games_filter_reset))
+                }
             }
+            content()
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SheetSectionHeader(title: String) {
+    SectionHeader(title = title, inset = 0.dp)
+}
+
 @Composable
 internal fun FilterChipGroup(
     title: String,
     options: List<Pair<String, String>>,
     selected: Set<String>,
     onToggle: (String) -> Unit,
-    chipColor: ((String) -> Color)? = null
+    chipColor: ((String) -> Color)? = null,
+    label: (@Composable (String, String) -> Unit)? = null
 ) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
-    )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { (value, label) ->
-            FilterChip(
-                selected = value in selected,
-                onClick = { onToggle(value) },
-                label = {
+    ChipGroup(title = title) {
+        options.forEach { (value, text) ->
+            BadgeFilterChip(
+                isOn = value in selected,
+                isDimmed = selected.isNotEmpty() && value !in selected,
+                onClick = { onToggle(value) }
+            ) {
+                if (label != null) {
+                    label(value, text)
+                } else {
                     Text(
-                        text = label,
-                        color = chipColor?.invoke(value) ?: Color.Unspecified,
-                        fontWeight = FontWeight.Bold
+                        text = text,
+                        style = playline(13.sp, if (chipColor != null) LineWeight.regular else LineWeight.heavy),
+                        color = chipColor?.invoke(value) ?: Color.White,
+                        maxLines = 1
                     )
                 }
-            )
+            }
         }
     }
+}
+
+@Composable
+internal fun LevelFilterChipGroup(
+    title: String,
+    levels: List<String>,
+    selected: Set<String>,
+    onToggle: (String) -> Unit
+) {
+    ChipGroup(title = title) {
+        levels.forEach { level ->
+            BadgeFilterChip(
+                isOn = level in selected,
+                isDimmed = selected.isNotEmpty() && level !in selected,
+                onClick = { onToggle(level) }
+            ) {
+                LevelNumber(level = level, size = 16.dp)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DifficultyFilterChipGroup(
+    title: String,
+    options: List<Pair<String, String>>,
+    selected: Set<String>,
+    onToggle: (String) -> Unit,
+    tint: (String) -> Color
+) {
+    ChipGroup(title = title) {
+        options.forEach { (value, text) ->
+            val color = tint(value)
+            BadgeFilterChip(
+                isOn = value in selected,
+                isDimmed = selected.isNotEmpty() && value !in selected,
+                fill = color,
+                onClick = { onToggle(value) }
+            ) {
+                OutlinedText(
+                    text = text,
+                    style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Black),
+                    fill = Color.White,
+                    outline = androidx.compose.ui.graphics.lerp(color, Color.Black, 0.55f),
+                    outlineWidth = 0.55.dp
+                )
+            }
+        }
+    }
+}
+
+internal class ToggleChip(val label: String, val isOn: Boolean, val onClick: () -> Unit)
+
+@Composable
+internal fun ToggleChipGroup(title: String, chips: List<ToggleChip>) {
+    ChipGroup(title = title) {
+        chips.forEach { chip -> TextFilterChip(text = chip.label, isOn = chip.isOn, onClick = chip.onClick) }
+    }
+}
+
+@Composable
+internal fun SectionVisibilityChips(
+    showsLastPlay: Boolean = true,
+    showsPerLevel: Boolean = false,
+    showsGoals: Boolean = true,
+    suggestions: List<Pair<String, String>> = emptyList()
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val overview by rememberSetting(SettingsKeys.sectionOverviewVisible, true)
+    val lastPlay by rememberSetting(SettingsKeys.sectionLastPlayVisible, true)
+    val perLevel by rememberSetting(SettingsKeys.sectionPerLevelVisible, true)
+    val goals by rememberSetting(SettingsKeys.sectionGoalsVisible, true)
+    val scoreData by rememberSetting(SettingsKeys.sectionScoreDataVisible, true)
+    val hidden = rememberHiddenSuggestionCards()
+    fun toggle(key: Preferences.Key<Boolean>, current: Boolean) {
+        scope.launch { context.setSetting(key, !current) }
+    }
+    ToggleChipGroup(
+        title = stringResource(R.string.scores_display_sections),
+        chips = buildList {
+            add(ToggleChip(stringResource(R.string.analytics_section_overview), overview) {
+                toggle(SettingsKeys.sectionOverviewVisible, overview)
+            })
+            if (showsLastPlay) {
+                add(ToggleChip(stringResource(R.string.analytics_section_last_play), lastPlay) {
+                    toggle(SettingsKeys.sectionLastPlayVisible, lastPlay)
+                })
+            }
+            if (showsPerLevel) {
+                add(ToggleChip(stringResource(R.string.analytics_section_per_level), perLevel) {
+                    toggle(SettingsKeys.sectionPerLevelVisible, perLevel)
+                })
+            }
+            if (showsGoals) {
+                add(ToggleChip(stringResource(R.string.goals_title), goals) {
+                    toggle(SettingsKeys.sectionGoalsVisible, goals)
+                })
+            }
+            suggestions.forEach { (id, title) ->
+                add(ToggleChip(title, id !in hidden) {
+                    scope.launch {
+                        context.setSetting(
+                            SettingsKeys.suggestionHiddenCards,
+                            if (id in hidden) hidden - id else hidden + id
+                        )
+                    }
+                })
+            }
+            add(ToggleChip(stringResource(R.string.games_score_data), scoreData) {
+                toggle(SettingsKeys.sectionScoreDataVisible, scoreData)
+            })
+        }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -431,7 +565,7 @@ internal fun ViewerScaffold(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun ViewerWithSelector(
     onBack: () -> Unit,
@@ -468,6 +602,7 @@ internal fun ViewerWithSelector(
             }
         }
         var selectorHeight by remember { mutableStateOf(0.dp) }
+        val isKeyboardVisible = WindowInsets.isImeVisible
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             Column(
                 modifier = Modifier
@@ -475,11 +610,12 @@ internal fun ViewerWithSelector(
                     .nestedScroll(dismissKeyboardOnScroll)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
-                    .padding(bottom = if (selector != null) selectorHeight + 24.dp else 24.dp),
+                    .padding(bottom = if (selector != null && !isKeyboardVisible) selectorHeight + 24.dp else 24.dp)
+                    .imePadding(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 content = content
             )
-            if (selector != null) {
+            if (selector != null && !isKeyboardVisible) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -535,29 +671,18 @@ internal fun <T> ExpressiveLevelSelector(
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun <T> SegmentSwitcher(
-    items: List<T>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    label: @Composable (T) -> Unit
+internal fun DetailCard(
+    modifier: Modifier = Modifier,
+    railColor: Color? = null,
+    railBrush: Brush? = null,
+    content: @Composable ColumnScope.() -> Unit
 ) {
-    ExpressiveLevelSelector(
-        items = items,
-        selectedIndex = selectedIndex,
-        onSelect = onSelect,
-        label = label
-    )
-}
-
-@Composable
-internal fun DetailCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    RailCard(modifier = modifier.fillMaxWidth(), railColor = railColor, railBrush = railBrush) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             content = content
         )
@@ -577,14 +702,9 @@ internal fun DetailRow(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium.gameFont(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        CardLabel(label)
         Spacer(modifier = Modifier.weight(1f))
-        val style = (valueStyle ?: MaterialTheme.typography.titleMedium.gameFont())
-            .copy(fontWeight = FontWeight.Black)
+        val style = valueStyle ?: scoreline(LineSize.callout)
         if (brush != null && outline != null) {
             OutlinedText(text = value, style = style, fill = brush, outline = outline, outlineWidth = 0.3.dp)
         } else if (brush != null) {
@@ -602,17 +722,8 @@ internal fun RowScope.CountCell(label: String, value: String, color: Color) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Black,
-            color = color
-        )
+        CardLabel(label)
+        Text(text = value, style = scoreline(LineSize.callout), color = color)
     }
 }
 
@@ -640,5 +751,19 @@ internal fun RowScope.ChartActionButton(icon: ImageVector, label: String, onClic
                 textAlign = TextAlign.Center
             )
         }
+    }
+}
+
+@Composable
+internal fun SelectorLabel(level: String, name: String, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        LevelNumber(level = level, size = 18.dp, tint = color, isColored = true)
+        Text(
+            text = name,
+            style = TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Black),
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

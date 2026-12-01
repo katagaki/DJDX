@@ -21,10 +21,6 @@
     <string name="import_status_loading">Loading…</string>
     <string name="import_status_importing">Importing…</string>
     <string name="import_summary_title">Import Summary</string>
-    <string name="import_summary_import_date">Imported</string>
-    <string name="import_summary_compared_with">Compared With</string>
-    <string name="import_summary_no_previous_import">First Import</string>
-    <string name="import_summary_ratings">Ratings</string>
     <string name="import_summary_personal_bests">New Personal Bests</string>
     <string name="import_summary_no_personal_bests">No new personal bests since the previous import.</string>
     <string name="import_summary_unavailable">Summary Unavailable</string>
@@ -36,4 +32,7 @@
     <string name="import_error_maintenance">The import could not be completed as the e-amusement service is currently under maintenance.</string>
     <string name="import_load_samples">Load Sample Data</string>
     <string name="import_load_samples_description">If you would like to try out the app, you can also load a set of sample data.</string>
+    <string name="import_summary_first_import">First Import</string>
+    <string name="import_summary_first_import_description">New personal bests will appear here from your next import.</string>
+    <string name="import_summary_play_data">Play Data</string>
 </resources>
