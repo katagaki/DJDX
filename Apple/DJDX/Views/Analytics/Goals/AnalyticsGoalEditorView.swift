@@ -178,13 +178,11 @@ struct AnalyticsGoalEditorView: View {
                 .sdvxGradeText()
         case (.clearCount, .danceDanceRevolution):
             Text(verbatim: display)
-                .chipFont(size: 12.0, weight: .heavy)
-                .fontWidth(.expanded)
+                .chipFont(size: 12.0) { .playline(size: $0, weight: .bold) }
                 .foregroundStyle(DDRSongRecord.clearColor(for: option))
         case (.gradeCount, .danceDanceRevolution):
             Text(verbatim: display)
-                .chipFont(size: 13.0, weight: .black)
-                .fontWidth(.expanded)
+                .chipFont(size: 13.0) { .playline(size: $0) }
                 .foregroundStyle(DDRSongRecord.rankColor(forStem: option))
         default:
             Text(verbatim: display)
