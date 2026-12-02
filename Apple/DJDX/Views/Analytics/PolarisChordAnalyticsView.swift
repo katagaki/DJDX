@@ -293,7 +293,7 @@ struct PolarisChordAnalyticsView: View {
                 return StackedBreakdownItem(label: clearLabel(element.key), value: element.value, color: color) {
                     Text(verbatim: clearLabel(element.key))
                         .foregroundStyle(color)
-                        .font(.playline(size: 10.0, weight: .regular))
+                        .font(.playline(size: 10.0, weight: .medium))
                 }
             })
         }
