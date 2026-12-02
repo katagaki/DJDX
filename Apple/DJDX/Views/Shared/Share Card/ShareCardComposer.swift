@@ -10,6 +10,7 @@ struct ShareCardComposer: View {
     @AppStorage(wrappedValue: PolarisChordVersion.polarisChord, "Global.PolarisChord.Version")
     var polarisChordVersion: PolarisChordVersion
     @AppStorage(wrappedValue: DDRVersion.world, "Global.DDR.Version") var ddrVersion: DDRVersion
+    @AppStorage(wrappedValue: PopnVersion.highCheers, "Global.Popn.Version") var popnVersion: PopnVersion
     @AppStorage(wrappedValue: true, "ShareCard.ProfileVisible") var isProfileVisible: Bool
     @AppStorage(wrappedValue: true, "ShareCard.ChartsVisible") var isChartsVisible: Bool
     @AppStorage(wrappedValue: ShareCardOrder.current, "ShareCard.Order") var order: ShareCardOrder
@@ -78,7 +79,8 @@ struct ShareCardComposer: View {
             iidxVersion: iidxVersion,
             sdvxVersion: sdvxVersion,
             polarisChordVersion: polarisChordVersion,
-            ddrVersion: ddrVersion
+            ddrVersion: ddrVersion,
+            popnVersion: popnVersion
         )
     }
 
