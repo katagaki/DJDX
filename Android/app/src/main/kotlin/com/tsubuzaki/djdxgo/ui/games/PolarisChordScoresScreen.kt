@@ -1,38 +1,17 @@
 package com.tsubuzaki.djdxgo.ui.games
 
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.Flow
 import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.ui.share.ShareCardSheet
 import com.tsubuzaki.djdxgo.ui.share.toShareCardEntry
 import com.tsubuzaki.djdxgo.ui.share.toShareCardProfile
-import androidx.compose.foundation.clickable
-import com.tsubuzaki.djdxgo.data.notes.ChartNoteTarget
-import com.tsubuzaki.djdxgo.ui.common.ChartNotesSheet
-import com.tsubuzaki.djdxgo.ui.theme.GameFontWidth
-import com.tsubuzaki.djdxgo.ui.theme.GameFonts
-import com.tsubuzaki.djdxgo.ui.theme.gameFont
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -45,11 +24,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
@@ -79,7 +55,7 @@ fun PolarisChordScoresScreen(
     container: AppContainer,
     contentPadding: PaddingValues,
     analyticsContent: (@Composable () -> Unit)? = null,
-    shareRequests: Flow<Unit> = emptyFlow(),
+    onOpenSong: (title: String, dateEpoch: Long, difficulty: String) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -110,13 +86,12 @@ fun PolarisChordScoresScreen(
     val gradeFilters by context.settingFlow(SettingsKeys.polarisChordGradeFilters, emptySet())
         .collectAsState(emptySet())
 
+    val scoreDataVisible by context.settingFlow(SettingsKeys.sectionScoreDataVisible, true)
+        .collectAsState(true)
+
     var query by rememberSaveable { mutableStateOf("") }
     var showFilterSheet by remember { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
-    LaunchedEffect(shareRequests) {
-        shareRequests.collect { showShareSheet = true }
-    }
-    var noteTarget by remember { mutableStateOf<ChartNoteTarget?>(null) }
 
     val displayed = remember(
         records, sortMode, sortDescending,
@@ -159,18 +134,21 @@ fun PolarisChordScoresScreen(
             analyticsContent?.let { content ->
                 item(key = "analytics") { content() }
             }
-            if (isLoaded && displayed.isEmpty()) {
-                item(key = "empty") { EmptyStateCard() }
-            }
-            if (records.isNotEmpty()) {
-                item(key = "count") {
-                    ScoreCountRow(count = displayed.size)
+            if (scoreDataVisible) {
+                item(key = "header") { ScoreDataHeader() }
+                if (isLoaded && displayed.isEmpty()) {
+                    item(key = "empty") { EmptyStateCard() }
+                }
+                if (records.isNotEmpty()) {
+                    item(key = "count") {
+                        ScoreCountRow(count = displayed.size)
+                        HorizontalDivider()
+                    }
+                }
+                items(displayed, key = { it.id }) { record ->
+                    PolarisChordScoreRow(record = record, onClick = { onOpenSong(record.title, selectedDateEpoch, record.difficulty) })
                     HorizontalDivider()
                 }
-            }
-            items(displayed, key = { it.id }) { record ->
-                PolarisChordScoreRow(record = record, onClick = { noteTarget = record.chartNoteTarget() })
-                HorizontalDivider()
             }
         }
         ScoresToolbar(
@@ -182,7 +160,7 @@ fun PolarisChordScoresScreen(
             onQueryChange = { query = it },
             searchResults = searchResults,
             searchResultContent = { record ->
-                PolarisChordScoreRow(record = record, onClick = { noteTarget = record.chartNoteTarget() })
+                PolarisChordScoreRow(record = record, onClick = { onOpenSong(record.title, selectedDateEpoch, record.difficulty) })
             },
             sortOptions = listOf(
                 SortOption(SORT_TITLE, stringResource(R.string.games_sort_title)),
@@ -198,7 +176,8 @@ fun PolarisChordScoresScreen(
                     context.setSetting(SettingsKeys.polarisChordSortDescending, descending)
                 }
             },
-            onFilterClick = { showFilterSheet = true }
+            onFilterClick = { showFilterSheet = true },
+            onShareClick = { showShareSheet = true }
         )
     }
 
@@ -209,14 +188,6 @@ fun PolarisChordScoresScreen(
             profile = profile.toShareCardProfile(),
             entries = (if (query.isEmpty()) displayed else searchResults).map { it.toShareCardEntry() },
             onDismiss = { showShareSheet = false }
-        )
-    }
-
-    noteTarget?.let { target ->
-        ChartNotesSheet(
-            repository = container.chartNotesRepository,
-            target = target,
-            onDismiss = { noteTarget = null }
         )
     }
 
@@ -232,18 +203,19 @@ fun PolarisChordScoresScreen(
                 }
             }
         ) {
-            FilterChipGroup(
+            SheetSectionHeader(stringResource(R.string.games_filter))
+            DifficultyFilterChipGroup(
                 title = stringResource(R.string.games_filter_difficulty),
                 options = PolarisChordDifficulty.entries.map { it.value to it.value },
                 selected = difficultyFilters,
                 onToggle = {
                     toggleFilter(SettingsKeys.polarisChordDifficultyFilters, difficultyFilters, it)
                 },
-                chipColor = { PolarisChordColors.difficultyColor(it) }
+                tint = { PolarisChordColors.difficultyColor(it) }
             )
-            FilterChipGroup(
+            LevelFilterChipGroup(
                 title = stringResource(R.string.games_filter_level),
-                options = (1..15).map { it.toString() to it.toString() },
+                levels = (1..15).map { it.toString() },
                 selected = levelFilters,
                 onToggle = { toggleFilter(SettingsKeys.polarisChordLevelFilters, levelFilters, it) }
             )
@@ -260,8 +232,11 @@ fun PolarisChordScoresScreen(
                 title = stringResource(R.string.games_filter_grade),
                 options = PolarisChordGrade.entries.map { it.value to it.value },
                 selected = gradeFilters,
-                onToggle = { toggleFilter(SettingsKeys.polarisChordGradeFilters, gradeFilters, it) }
+                onToggle = { toggleFilter(SettingsKeys.polarisChordGradeFilters, gradeFilters, it) },
+                label = { _, text -> PolarisChordGradeText(text, 13.sp) }
             )
+            SheetSectionHeader(stringResource(R.string.scores_display_header))
+            SectionVisibilityChips(showsGoals = false)
         }
     }
 }
@@ -300,118 +275,3 @@ private fun polarisChordDisplayRecords(
     val (cleared, uncleared) = sorted.partition { PolarisChordClearType.sortIndex(it.clearType) < PolarisChordClearType.sorted.size - 1 }
     return cleared + uncleared
 }
-
-@Composable
-private fun PolarisChordScoreRow(record: PolarisChordSongRecord, onClick: () -> Unit) {
-    val darkTheme = isSystemInDarkTheme()
-    val clearType = PolarisChordClearType.fromValue(record.clearType)
-    Row(
-        modifier = Modifier
-            .clickable(onClick = onClick)
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .padding(end = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        ScoreLamp(
-            color = if (clearType == null || clearType == PolarisChordClearType.NO_PLAY) {
-                Color.Transparent
-            } else {
-                PolarisChordColors.clearTypeColor(record.clearType)
-            }
-        )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = record.title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (record.score != 0) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (record.achievementRate.isNotEmpty()) {
-                        BrushedText(
-                            text = "${record.achievementRate}%",
-                            brush = scoreGradientBrush,
-                            style = MaterialTheme.typography.labelSmall.gameFont()
-                                .copy(fontWeight = FontWeight.ExtraBold)
-                        )
-                        MetadataDivider()
-                    }
-                    val grade = PolarisChordGrade.fromValue(record.grade)
-                    if (grade != null && grade != PolarisChordGrade.NONE) {
-                        BrushedText(
-                            text = record.grade,
-                            brush = PolarisChordColors.gradeBrush(record.grade, darkTheme),
-                            style = MaterialTheme.typography.labelSmall.gameFont()
-                                .copy(fontWeight = FontWeight.Black)
-                        )
-                        MetadataDivider()
-                    }
-                    Text(
-                        text = clearType?.abbreviation ?: record.clearType,
-                        style = MaterialTheme.typography.labelSmall.gameFont(),
-                        fontWeight = FontWeight.Bold,
-                        color = PolarisChordColors.clearTypeColor(record.clearType)
-                    )
-                    MetadataDivider()
-                    Text(
-                        text = record.score.toString(),
-                        style = MaterialTheme.typography.labelSmall.gameFont(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-        Card(
-            modifier = Modifier
-                .padding(vertical = 8.dp)
-                .width(78.dp),
-            shape = RoundedCornerShape(6.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-            )
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(1.dp)
-            ) {
-                Text(
-                    text = record.level,
-                    fontSize = 18.sp,
-                    fontFamily = GameFonts.family(GameFontWidth.CONDENSED),
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1
-                )
-                Text(
-                    text = record.difficulty,
-                    fontSize = 10.sp,
-                    fontFamily = GameFonts.family(GameFontWidth.CONDENSED),
-                    fontWeight = FontWeight.Black,
-                    color = PolarisChordColors.difficultyColor(record.difficulty),
-                    maxLines = 1
-                )
-            }
-        }
-    }
-}
-
-private fun PolarisChordSongRecord.chartNoteTarget() = ChartNoteTarget(
-    game = Game.POLARIS_CHORD,
-    title = title,
-    chart = difficulty,
-    chartLabel = "$difficulty $level"
-)

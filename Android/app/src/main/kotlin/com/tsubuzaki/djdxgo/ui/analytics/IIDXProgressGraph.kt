@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,6 +57,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.ui.common.cardFillColor
+import com.tsubuzaki.djdxgo.ui.theme.LineSize
+import com.tsubuzaki.djdxgo.ui.theme.playline
+import com.tsubuzaki.djdxgo.ui.theme.scoreline
 import com.tsubuzaki.djdxgo.data.SettingsKeys
 import com.tsubuzaki.djdxgo.data.analytics.IIDXProgressKind
 import com.tsubuzaki.djdxgo.data.analytics.IIDXProgressPoint
@@ -416,33 +421,45 @@ internal fun IIDXProgressDetail(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                val count = visibleSeries.size.coerceAtLeast(1)
+                val rows = (count + 3) / 4
+                val columns = (count + rows - 1) / rows
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(cardFillColor())
+                        .padding(vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    visibleSeries.forEach { series ->
-                        val count = point.count(series, kind)
-                        Row(
-                            modifier = Modifier.width(96.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            SeriesLabel(kind, series, MaterialTheme.typography.labelMedium)
-                            Text(
-                                text = count.toString(),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (count > 0) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
+                    visibleSeries.chunked(columns).forEach { row ->
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            row.forEach { series ->
+                                val value = point.count(series, kind)
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    SeriesLabel(kind, series, playline(LineSize.caption2))
+                                    Text(
+                                        text = value.toString(),
+                                        style = scoreline(LineSize.title2),
+                                        color = if (value > 0) {
+                                            MaterialTheme.colorScheme.onSurface
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        maxLines = 1
+                                    )
                                 }
-                            )
+                            }
+                            repeat(columns - row.size) { Spacer(modifier = Modifier.weight(1f)) }
                         }
                     }
                 }
             }
-            HorizontalDivider()
         }
     }
 }

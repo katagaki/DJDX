@@ -4,56 +4,27 @@ struct OnboardingView: View {
 
     var onContinue: () -> Void
 
-    private let appName = "DJDX"
+    private let pages = OnboardingPage.allCases
+    @State private var currentPage: OnboardingPage?
 
-    private var welcomeTitle: Text {
-        let format = String(localized: "Onboarding.Title")
-        let accent = Text(appName).foregroundStyle(.accent)
-        let parts = format.components(separatedBy: "%@")
-        guard parts.count == 2 else { return accent }
-        return Text("\(parts[0])\(accent)\(parts[1])")
-    }
+    private var current: OnboardingPage { currentPage ?? pages[0] }
+    private var isLastPage: Bool { current == pages.last }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16.0) {
-                welcomeTitle
-                    .fontWeight(.black)
-                    .font(.largeTitle)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 24.0)
-                Spacer()
-                VStack(alignment: .leading, spacing: 32.0) {
-                    FeatureRow(
-                        symbol: "arrow.down.circle.dotted",
-                        tint: .red,
-                        title: "Onboarding.Feature.WebImport.Title",
-                        blurb: "Onboarding.Feature.WebImport.Blurb"
-                    )
-                    FeatureRow(
-                        symbol: "externaldrive.connected.to.line.below.fill",
-                        tint: .yellow,
-                        title: "Onboarding.Feature.ExternalData.Title",
-                        blurb: "Onboarding.Feature.ExternalData.Blurb"
-                    )
-                    FeatureRow(
-                        symbol: "gamecontroller.fill",
-                        tint: Color(red: 1.0, green: 0.35, blue: 0.7),
-                        title: "Onboarding.Feature.MultipleGames.Title",
-                        blurb: "Onboarding.Feature.MultipleGames.Blurb"
-                    )
-                    FeatureRow(
-                        symbol: "camera.fill",
-                        tint: .accent,
-                        title: "Onboarding.Feature.Sessions.Title",
-                        blurb: "Onboarding.Feature.Sessions.Blurb"
-                    )
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 0.0) {
+                ForEach(pages) { page in
+                    OnboardingPageView(page: page)
+                        .containerRelativeFrame(.horizontal)
+                        .id(page)
                 }
-                Spacer()
             }
-            .padding(18.0)
+            .scrollTargetLayout()
         }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $currentPage)
+        .scrollIndicators(.hidden)
+        .clipped()
         .background {
             LinearGradient(
                 colors: [.accent.opacity(0.12), .clear],
@@ -62,50 +33,57 @@ struct OnboardingView: View {
             )
             .ignoresSafeArea()
         }
+        .safeAreaInset(edge: .top, spacing: 0.0) {
+            HStack {
+                Spacer()
+                Button("Onboarding.Skip", action: onContinue)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .opacity(isLastPage ? 0.0 : 1.0)
+                    .disabled(isLastPage)
+            }
+            .padding(.horizontal, 18.0)
+            .padding(.top, 16.0)
+        }
         .safeAreaInset(edge: .bottom, spacing: 0.0) {
-            VStack(spacing: 12.0) {
+            VStack(spacing: 16.0) {
+                pageIndicator
                 continueButton
             }
             .padding()
         }
+        .animation(.smooth.speed(2.0), value: current)
         .interactiveDismissDisabled()
         .presentationDragIndicator(.hidden)
     }
 
-    @ViewBuilder
-    private var continueButton: some View {
-        let label = Text("Onboarding.Continue")
-            .fontWeight(.bold)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 6.0)
-        Button(action: onContinue) { label }
-            .clipShape(.capsule)
-            .tint(.accent)
-            .buttonStyle(.glassProminent)
-    }
-}
-
-private struct FeatureRow: View {
-
-    var symbol: String
-    var tint: Color
-    var title: LocalizedStringKey
-    var blurb: LocalizedStringKey
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 16.0) {
-            Image(systemName: symbol)
-                .font(.system(size: 40.0))
-                .foregroundStyle(tint)
-                .frame(width: 56.0, height: 56.0)
-            VStack(alignment: .leading, spacing: 6.0) {
-                Text(title)
-                    .fontWeight(.bold)
-                Text(blurb)
-                    .foregroundStyle(.secondary)
+    private var pageIndicator: some View {
+        HStack(spacing: 4.0) {
+            ForEach(pages) { page in
+                Rectangle()
+                    .fill(page == current ? AnyShapeStyle(.accent) : AnyShapeStyle(Color.hairline))
+                    .frame(width: page == current ? 24.0 : 10.0, height: 3.0)
             }
-            Spacer(minLength: 0.0)
         }
+        .accessibilityHidden(true)
+    }
+
+    private var continueButton: some View {
+        Button {
+            if isLastPage {
+                onContinue()
+            } else if let index = pages.firstIndex(of: current) {
+                withAnimation(.smooth) { currentPage = pages[index + 1] }
+            }
+        } label: {
+            Text(isLastPage ? "Onboarding.Continue" : "Onboarding.Next")
+                .fontWeight(.bold)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6.0)
+        }
+        .clipShape(.capsule)
+        .tint(.accent)
+        .buttonStyle(.glassProminent)
     }
 }
 

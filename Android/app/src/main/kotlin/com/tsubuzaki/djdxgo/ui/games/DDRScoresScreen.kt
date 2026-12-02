@@ -1,37 +1,17 @@
 package com.tsubuzaki.djdxgo.ui.games
 
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.Flow
 import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.ui.share.ShareCardSheet
 import com.tsubuzaki.djdxgo.ui.share.toShareCardEntry
 import com.tsubuzaki.djdxgo.ui.share.toShareCardProfile
-import androidx.compose.foundation.clickable
-import com.tsubuzaki.djdxgo.ui.theme.GameFontWidth
-import com.tsubuzaki.djdxgo.ui.theme.GameFonts
-import com.tsubuzaki.djdxgo.ui.theme.gameFont
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,16 +25,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
 import com.tsubuzaki.djdxgo.AppContainer
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.ui.analytics.SuggestionCards
+import com.tsubuzaki.djdxgo.ui.theme.playline
 import com.tsubuzaki.djdxgo.data.SettingsKeys
 import com.tsubuzaki.djdxgo.data.compact
 import com.tsubuzaki.djdxgo.data.ddr.DDRClearLamp
@@ -80,7 +59,6 @@ fun DDRScoresScreen(
     container: AppContainer,
     contentPadding: PaddingValues,
     analyticsContent: (@Composable () -> Unit)? = null,
-    shareRequests: Flow<Unit> = emptyFlow(),
     onOpenSong: (songIndex: String, dateEpoch: Long, style: String, difficulty: String) -> Unit
 ) {
     val context = LocalContext.current
@@ -117,12 +95,12 @@ fun DDRScoresScreen(
     val scoreAvailableOnly by context.settingFlow(SettingsKeys.ddrScoreAvailableOnly, true)
         .collectAsState(true)
 
+    val scoreDataVisible by context.settingFlow(SettingsKeys.sectionScoreDataVisible, true)
+        .collectAsState(true)
+
     var query by rememberSaveable { mutableStateOf("") }
     var showFilterSheet by remember { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
-    LaunchedEffect(shareRequests) {
-        shareRequests.collect { showShareSheet = true }
-    }
 
     val displayed = remember(
         records, sortMode, sortDescending,
@@ -165,20 +143,23 @@ fun DDRScoresScreen(
             analyticsContent?.let { content ->
                 item(key = "analytics") { content() }
             }
-            if (isLoaded && displayed.isEmpty()) {
-                item(key = "empty") { EmptyStateCard() }
-            }
-            if (records.isNotEmpty()) {
-                item(key = "count") {
-                    ScoreCountRow(count = displayed.size)
+            if (scoreDataVisible) {
+                item(key = "header") { ScoreDataHeader() }
+                if (isLoaded && displayed.isEmpty()) {
+                    item(key = "empty") { EmptyStateCard() }
+                }
+                if (records.isNotEmpty()) {
+                    item(key = "count") {
+                        ScoreCountRow(count = displayed.size)
+                        HorizontalDivider()
+                    }
+                }
+                items(displayed, key = { it.id }) { record ->
+                    DDRScoreRow(record = record) {
+                        onOpenSong(record.songIndex, selectedDateEpoch, record.style, record.difficulty)
+                    }
                     HorizontalDivider()
                 }
-            }
-            items(displayed, key = { it.id }) { record ->
-                DDRScoreRow(record = record) {
-                    onOpenSong(record.songIndex, selectedDateEpoch, record.style, record.difficulty)
-                }
-                HorizontalDivider()
             }
         }
         ScoresToolbar(
@@ -208,7 +189,8 @@ fun DDRScoresScreen(
                     context.setSetting(SettingsKeys.ddrSortDescending, descending)
                 }
             },
-            onFilterClick = { showFilterSheet = true }
+            onFilterClick = { showFilterSheet = true },
+            onShareClick = { showShareSheet = true }
         )
     }
 
@@ -236,37 +218,17 @@ fun DDRScoresScreen(
                 }
             }
         ) {
-            Text(
-                text = stringResource(R.string.ddr_play_style),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
-            )
-            val styles = DDRPlayStyle.entries.toList()
-            SegmentSwitcher(
-                items = styles,
-                selectedIndex = styles.indexOf(playStyle).coerceAtLeast(0),
-                onSelect = { index ->
-                    scope.launch {
-                        context.setSetting(SettingsKeys.ddrPlayStyle, styles[index].value)
-                    }
-                }
-            ) { style ->
-                Text(
-                    text = style.displayName,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
-            }
-            FilterChipGroup(
+            SheetSectionHeader(stringResource(R.string.games_filter))
+            DifficultyFilterChipGroup(
                 title = stringResource(R.string.games_filter_difficulty),
                 options = DDRDifficulty.entries.map { it.value to it.value },
                 selected = difficultyFilters,
                 onToggle = { toggleFilter(SettingsKeys.ddrDifficultyFilters, difficultyFilters, it) },
-                chipColor = { DDRColors.difficultyColor(it) }
+                tint = { DDRColors.difficultyColor(it) }
             )
-            FilterChipGroup(
+            LevelFilterChipGroup(
                 title = stringResource(R.string.games_filter_level),
-                options = (1..19).map { it.toString() to it.toString() },
+                levels = (1..19).map { it.toString() },
                 selected = levelFilters,
                 onToggle = { toggleFilter(SettingsKeys.ddrLevelFilters, levelFilters, it) }
             )
@@ -274,34 +236,33 @@ fun DDRScoresScreen(
                 title = stringResource(R.string.ddr_clear_lamp),
                 options = DDRClearLamp.order.map { it to DDRClearLamp.display(it) },
                 selected = clearLampFilters,
-                onToggle = { toggleFilter(SettingsKeys.ddrClearLampFilters, clearLampFilters, it) }
+                onToggle = { toggleFilter(SettingsKeys.ddrClearLampFilters, clearLampFilters, it) },
+                chipColor = { DDRColors.clearColor(it, true) }
             )
             FilterChipGroup(
                 title = stringResource(R.string.ddr_rank),
                 options = DDRRank.order.map { it to DDRRank.display(it) },
                 selected = rankFilters,
-                onToggle = { toggleFilter(SettingsKeys.ddrRankFilters, rankFilters, it) }
+                onToggle = { toggleFilter(SettingsKeys.ddrRankFilters, rankFilters, it) },
+                label = { value, text ->
+                    Text(text = text, style = playline(13.sp), color = DDRColors.rankColor(value, true), maxLines = 1)
+                }
             )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.ddr_only_played),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                Switch(
-                    checked = scoreAvailableOnly,
-                    onCheckedChange = { checked ->
+            SheetSectionHeader(stringResource(R.string.scores_display_header))
+            ToggleChipGroup(
+                title = stringResource(R.string.games_filter),
+                chips = listOf(
+                    ToggleChip(stringResource(R.string.ddr_only_played), scoreAvailableOnly) {
                         scope.launch {
-                            context.setSetting(SettingsKeys.ddrScoreAvailableOnly, checked)
+                            context.setSetting(SettingsKeys.ddrScoreAvailableOnly, !scoreAvailableOnly)
                         }
                     }
                 )
-            }
+            )
+            SectionVisibilityChips(
+                showsLastPlay = false,
+                suggestions = listOf(SuggestionCards.DDR_FLARE_SKILL to "FLARE SKILL")
+            )
         }
     }
 }
@@ -341,105 +302,5 @@ private fun ddrDisplayRecords(
     if (sortMode != SORT_CLEAR_LAMP) return sorted
     val (cleared, uncleared) = sorted.partition { DDRClearLamp.sortIndex(it.clearKind) < DDRClearLamp.order.size }
     return cleared + uncleared
-}
-
-@Composable
-private fun DDRScoreRow(record: DDRSongRecord, onClick: () -> Unit) {
-    val darkTheme = isSystemInDarkTheme()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .height(IntrinsicSize.Min)
-            .padding(end = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        ScoreLamp(
-            color = if (record.clearKind.isEmpty()) {
-                Color.Transparent
-            } else {
-                DDRColors.clearColor(record.clearKind, darkTheme)
-            }
-        )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = record.title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (record.score != 0) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    BrushedText(
-                        text = record.score.toString(),
-                        brush = scoreGradientBrush,
-                        style = MaterialTheme.typography.labelSmall.gameFont()
-                            .copy(fontWeight = FontWeight.ExtraBold)
-                    )
-                    if (record.rank.isNotEmpty()) {
-                        MetadataDivider()
-                        Text(
-                            text = DDRRank.display(record.rank),
-                            style = MaterialTheme.typography.labelSmall.gameFont(),
-                            fontWeight = FontWeight.Black,
-                            color = DDRColors.rankColor(record.rank, darkTheme)
-                        )
-                    }
-                    if (record.clearKind.isNotEmpty()) {
-                        MetadataDivider()
-                        Text(
-                            text = DDRClearLamp.display(record.clearKind),
-                            style = MaterialTheme.typography.labelSmall.gameFont(),
-                            fontWeight = FontWeight.Bold,
-                            color = DDRColors.clearColor(record.clearKind, darkTheme)
-                        )
-                    }
-                }
-            }
-        }
-        Card(
-            modifier = Modifier
-                .padding(vertical = 8.dp)
-                .width(78.dp),
-            shape = RoundedCornerShape(6.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-            )
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(1.dp)
-            ) {
-                Text(
-                    text = record.difficulty,
-                    fontSize = 10.sp,
-                    fontFamily = GameFonts.family(GameFontWidth.CONDENSED),
-                    fontWeight = FontWeight.Black,
-                    color = DDRColors.difficultyColor(record.difficulty),
-                    maxLines = 1
-                )
-                Text(
-                    text = if (record.level > 0) record.level.toString() else "-",
-                    fontSize = 18.sp,
-                    fontFamily = GameFonts.family(GameFontWidth.CONDENSED),
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1
-                )
-            }
-        }
-    }
 }
 

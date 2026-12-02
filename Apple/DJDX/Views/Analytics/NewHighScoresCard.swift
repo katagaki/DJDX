@@ -14,14 +14,16 @@ struct NewHighScoresCard: View {
         VStack(alignment: .leading, spacing: 4.0) {
             if newHighScores.isEmpty {
                 Text(verbatim: "0")
-                    .font(.scoreline(size: 20.0))
                     .fontWidth(.standard)
                     .foregroundStyle(.secondary)
+                    .scaledFont(size: 20.0, relativeTo: .title3) { .scoreline(size: $0) }
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             } else {
                 Text("\(newHighScores.count)")
-                    .font(.scoreline(size: 20.0))
                     .fontWidth(.standard)
                     .foregroundStyle(.primary)
+                    .scaledFont(size: 20.0, relativeTo: .title3) { .scoreline(size: $0) }
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
             Spacer(minLength: 0)
         }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AnalyticsGoalTitle: View {
     let goal: AnalyticsGoal
+    var thresholdTextStyle: Font.TextStyle = .caption
 
     var body: some View {
         HStack(alignment: .center, spacing: 6.0) {
@@ -32,8 +33,10 @@ struct AnalyticsGoalTitle: View {
         switch (goal.kind, goal.game) {
         case (.clearCount, .iidxArcade), (.clearCount, .iidxInfinitas):
             IIDXMetallicText.clearType(goal.threshold)
+                .playline(thresholdTextStyle)
         case (.gradeCount, .iidxArcade), (.gradeCount, .iidxInfinitas):
             IIDXMetallicText.djLevel(goal.threshold)
+                .playline(thresholdTextStyle)
         case (.gradeCount, .soundVoltex):
             Text(verbatim: display)
                 .fontWeight(.black)

@@ -117,8 +117,10 @@ struct ImportSummaryEntryRow: View {
         switch change.style {
         case .iidxClearType:
             IIDXMetallicText.clearType(change.current, label: IIDXClearType.abbreviation(for: change.current))
+                .playline(.caption)
         case .iidxDJLevel:
             IIDXMetallicText.djLevel(change.current)
+                .playline(.caption)
         case .sdvxGrade:
             Text(verbatim: change.current)
                 .sdvxGradeText()

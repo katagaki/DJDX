@@ -10,14 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +32,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tsubuzaki.djdxgo.AppContainer
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.ui.common.LevelBadge
+import com.tsubuzaki.djdxgo.ui.common.LevelBadgeLayout
+import com.tsubuzaki.djdxgo.ui.common.PlaylineBadge
+import com.tsubuzaki.djdxgo.ui.common.SectionHeader
+import com.tsubuzaki.djdxgo.ui.theme.LineSize
+import com.tsubuzaki.djdxgo.ui.theme.LineWeight
+import com.tsubuzaki.djdxgo.ui.theme.playline
+import com.tsubuzaki.djdxgo.ui.theme.scoreline
 import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.data.analytics.ChartAnalyticsData
 import com.tsubuzaki.djdxgo.data.analytics.ChartNewEntry
@@ -67,7 +71,6 @@ fun ChartAnalyticsDetailScreen(
         Routes.CHART_DETAIL_GRADE_BREAKDOWN -> stringResource(spec.gradeCaptionRes)
         Routes.CHART_DETAIL_NEW_HIGH_SCORES -> stringResource(R.string.analytics_new_record)
         Routes.CHART_DETAIL_NEW_CLEARS -> spec.clearLabel(param)
-        Routes.CHART_DETAIL_SUGGESTIONS -> spec.suggestionTitle.orEmpty()
         Routes.CHART_DETAIL_TREND -> spec.trendCaptionRes?.let { stringResource(it) }.orEmpty()
         else -> param
     }
@@ -107,22 +110,6 @@ fun ChartAnalyticsDetailScreen(
                     currentColor = spec.clearColor(entry.newValue, isSystemInDarkTheme())
                 )
             }
-            Routes.CHART_DETAIL_SUGGESTIONS -> SuggestionList(modifier, analytics.suggestions.isEmpty()) {
-                items(analytics.suggestions) { suggestion ->
-                    SuggestionRow(
-                        title = suggestion.title,
-                        current = suggestion.current,
-                        target = suggestion.target,
-                        gain = suggestion.gainText,
-                        detail = suggestion.pointsNeeded?.let {
-                            stringResource(R.string.analytics_suggestions_points_needed, it)
-                        } ?: "${spec.suggestionTitle} ${suggestion.currentValue} → ${suggestion.targetValue}",
-                        difficulty = spec.difficultyLabel(suggestion.difficulty),
-                        difficultyColor = spec.difficultyColor(suggestion.difficulty),
-                        level = suggestion.level
-                    )
-                }
-            }
             else -> NewEntriesList(spec, analytics.newGrades[param].orEmpty(), modifier) { entry ->
                 ChangeRow(
                     previous = spec.gradeLabel(entry.previousValue),
@@ -153,14 +140,14 @@ private fun LevelBreakdownDetail(
             item { NoData() }
         } else {
             item {
-                ChartLegend(items = keys.map {
-                    (if (isClear) spec.clearLabel(it) else spec.gradeLabel(it)) to
-                        (if (isClear) spec.clearColor(it, darkTheme) else spec.gradeColor(it, darkTheme))
-                })
+                ChartLegend(
+                    items = keys.map {
+                        it to (if (isClear) spec.clearColor(it, darkTheme) else spec.gradeColor(it, darkTheme))
+                    },
+                    label = { key -> if (isClear) spec.ClearLabel(key, 11.sp) else spec.GradeLabel(key, 11.sp) }
+                )
             }
-            item {
-                Text(text = stringResource(R.string.analytics_level), style = MaterialTheme.typography.titleMedium)
-            }
+            item { SectionHeader(title = stringResource(R.string.analytics_level), inset = 0.dp) }
         }
         items(populated) { level ->
             val counts = perLevel[level].orEmpty()
@@ -194,10 +181,8 @@ private fun DifficultyBreakdownDetail(spec: ChartGameSpec, analytics: ChartAnaly
         items(populated) { difficulty ->
             val counts = analytics.gradePerDifficulty[difficulty].orEmpty()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
+                PlaylineBadge(
                     text = spec.difficultyLabel(difficulty),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Black,
                     color = spec.difficultyColor(difficulty)
                 )
                 VerticalStackedBarChart(
@@ -269,7 +254,7 @@ private fun ChangeRow(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = previous,
-            style = MaterialTheme.typography.labelMedium,
+            style = playline(LineSize.caption, LineWeight.regular),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textDecoration = TextDecoration.LineThrough
         )
@@ -281,32 +266,17 @@ private fun ChangeRow(
         )
         Text(
             text = current,
-            style = MaterialTheme.typography.labelMedium.merge(
+            style = playline(LineSize.caption).merge(
                 if (currentBrush != null) TextStyle(brush = currentBrush) else TextStyle(color = currentColor)
-            ),
-            fontWeight = FontWeight.Black
+            )
         )
         if (suffix != null) {
-            Text(text = suffix, style = MaterialTheme.typography.labelSmall, color = Palette.orange.copy(alpha = 0.8f))
+            Text(text = suffix, style = scoreline(LineSize.caption), color = Palette.orange)
         }
     }
 }
 
 @Composable
 private fun ChartLevelLabel(difficulty: String, color: Color, level: String) {
-    Card(
-        modifier = Modifier.width(78.dp),
-        shape = RoundedCornerShape(6.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(text = difficulty, fontSize = 10.sp, fontWeight = FontWeight.Black, color = color, maxLines = 1)
-            Text(text = level, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-        }
-    }
+    LevelBadge(name = difficulty, level = level, tint = color, layout = LevelBadgeLayout.HORIZONTAL)
 }

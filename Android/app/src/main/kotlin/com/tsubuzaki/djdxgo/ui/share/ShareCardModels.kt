@@ -7,7 +7,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import com.tsubuzaki.djdxgo.data.RadarData
 
-data class ShareCardMetric(val text: String, val brush: Brush)
+enum class ShareCardTypeface { SCORE, GRADE, CLEAR_TYPE }
+
+data class ShareCardMetric(val text: String, val brush: Brush, val typeface: ShareCardTypeface)
 
 data class ShareCardEntry(
     val title: String,
@@ -19,7 +21,10 @@ data class ShareCardEntry(
     val metrics: List<ShareCardMetric>,
     val titleBrush: Brush = SolidColor(Color.White),
     val titleStrokeColor: Color? = null,
-    val playDateEpochSeconds: Long? = null
+    val playDateEpochSeconds: Long? = null,
+    val levelValue: Double = 0.0,
+    val scoreValue: Int = 0,
+    val accuracyValue: Double = 0.0
 )
 
 data class ShareCardRating(val label: String, val value: String)

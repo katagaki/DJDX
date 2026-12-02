@@ -1,29 +1,13 @@
 package com.tsubuzaki.djdxgo.ui.games
 
-import com.tsubuzaki.djdxgo.ui.theme.GameFontWidth
-import com.tsubuzaki.djdxgo.ui.theme.GameFonts
-import com.tsubuzaki.djdxgo.ui.theme.gameFont
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -36,13 +20,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
 import com.tsubuzaki.djdxgo.AppContainer
 import com.tsubuzaki.djdxgo.R
@@ -262,111 +242,4 @@ private fun popnDisplayRecords(
     if (sortMode != SORT_MEDAL) return sorted
     val (played, unplayed) = sorted.partition { it.medalEnum != PopnMedal.NO_PLAY }
     return played + unplayed
-}
-
-@Composable
-private fun PopnScoreRow(record: PopnSongRecord) {
-    val darkTheme = isSystemInDarkTheme()
-    val medal = record.medalEnum
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .padding(end = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        ScoreLamp(
-            color = if (medal == PopnMedal.NO_PLAY) {
-                Color.Transparent
-            } else {
-                PopnColors.clearTypeColor(record.clearType)
-            }
-        )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            if (record.genre.isNotEmpty()) {
-                Text(
-                    text = record.genre,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Text(
-                text = record.title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (medal != PopnMedal.NO_PLAY) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    BrushedText(
-                        text = record.score.toString(),
-                        brush = scoreGradientBrush,
-                        style = MaterialTheme.typography.labelSmall.gameFont()
-                            .copy(fontWeight = FontWeight.ExtraBold)
-                    )
-                    if (record.rank != PopnRank.NONE.value) {
-                        MetadataDivider()
-                        BrushedText(
-                            text = record.rank,
-                            brush = PopnColors.rankBrush(record.rank, darkTheme),
-                            style = MaterialTheme.typography.labelSmall.gameFont()
-                                .copy(fontWeight = FontWeight.Black)
-                        )
-                    }
-                    MetadataDivider()
-                    Text(
-                        text = medal.abbreviation,
-                        style = MaterialTheme.typography.labelSmall.gameFont(),
-                        fontWeight = FontWeight.Bold,
-                        color = PopnColors.clearTypeColor(record.clearType)
-                    )
-                }
-            }
-        }
-        Card(
-            modifier = Modifier
-                .padding(vertical = 8.dp)
-                .width(78.dp),
-            shape = RoundedCornerShape(6.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-            )
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(1.dp)
-            ) {
-                Text(
-                    text = if (record.level > 0) record.level.toString() else "-",
-                    fontSize = 18.sp,
-                    fontFamily = GameFonts.family(GameFontWidth.CONDENSED),
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1
-                )
-                Text(
-                    text = record.difficulty,
-                    fontSize = 10.sp,
-                    fontFamily = GameFonts.family(GameFontWidth.CONDENSED),
-                    fontWeight = FontWeight.Black,
-                    color = PopnColors.difficultyColor(record.difficulty),
-                    maxLines = 1
-                )
-            }
-        }
-    }
 }

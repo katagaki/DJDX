@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -31,6 +30,34 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import com.tsubuzaki.djdxgo.ui.common.IIDXClearTypeText
+import com.tsubuzaki.djdxgo.ui.common.IIDXDJLevelText
+import com.tsubuzaki.djdxgo.ui.common.LevelBadge
+import com.tsubuzaki.djdxgo.ui.common.LevelBadgeLayout
+import com.tsubuzaki.djdxgo.ui.common.MetaDivider
+import com.tsubuzaki.djdxgo.ui.common.OutlinedText
+import com.tsubuzaki.djdxgo.ui.common.SectionHeader
+import com.tsubuzaki.djdxgo.ui.common.cardFillColor
+import com.tsubuzaki.djdxgo.ui.games.ClearTypeLabel
+import com.tsubuzaki.djdxgo.ui.games.GradientScoreText
+import com.tsubuzaki.djdxgo.ui.games.PolarisChordGradeText
+import com.tsubuzaki.djdxgo.ui.games.SDVXGradeText
+import com.tsubuzaki.djdxgo.ui.theme.GameFontWidth
+import com.tsubuzaki.djdxgo.ui.theme.LineSize
+import com.tsubuzaki.djdxgo.ui.theme.gameFont
+import com.tsubuzaki.djdxgo.ui.theme.playline
+import com.tsubuzaki.djdxgo.ui.theme.scoreline
 import com.tsubuzaki.djdxgo.R
 import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.data.ddr.DDRClearLamp
@@ -71,12 +98,12 @@ fun ImportSummarySheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
+        val loaded = summary
         Text(
-            text = stringResource(R.string.import_summary_title),
+            text = loaded?.let { formatDate(it.importDate) } ?: stringResource(R.string.import_summary_title),
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
-        val loaded = summary
         when {
             isLoading -> Box(
                 modifier = Modifier
@@ -86,162 +113,299 @@ fun ImportSummarySheet(
             ) {
                 CircularProgressIndicator()
             }
-            loaded == null -> Text(
-                text = stringResource(R.string.import_summary_unavailable),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp)
+            loaded == null -> SummaryMessage(stringResource(R.string.import_summary_unavailable), null)
+            loaded.previousImportDate == null && loaded.ratings.isEmpty() -> SummaryMessage(
+                stringResource(R.string.import_summary_first_import),
+                stringResource(R.string.import_summary_first_import_description)
             )
-            else -> ImportSummaryContent(loaded, formatDate)
+            else -> ImportSummaryContent(loaded)
         }
     }
 }
 
 @Composable
-private fun ImportSummaryContent(summary: ImportSummary, formatDate: (Long) -> String) {
-    val darkTheme = isSystemInDarkTheme()
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+private fun SummaryMessage(title: String, description: String?) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LabeledRow(stringResource(R.string.import_summary_import_date), formatDate(summary.importDate))
-                    LabeledRow(
-                        stringResource(R.string.import_summary_compared_with),
-                        summary.previousImportDate?.let(formatDate)
-                            ?: stringResource(R.string.import_summary_no_previous_import)
-                    )
-                }
-            }
+        Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        description?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
         }
+    }
+}
+
+@Composable
+private fun ImportSummaryContent(summary: ImportSummary) {
+    val darkTheme = isSystemInDarkTheme()
+    LazyColumn(contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp)) {
         if (summary.ratings.isNotEmpty()) {
-            item { SectionHeader(stringResource(R.string.import_summary_ratings)) }
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        summary.ratings.forEach { RatingRow(it) }
-                    }
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    summary.ratings.forEach { RatingCard(it, summary.game) }
                 }
             }
         }
         if (summary.previousImportDate != null) {
             item {
-                SectionHeader(
-                    "${stringResource(R.string.import_summary_personal_bests)} (${summary.personalBests.size})"
-                )
+                SectionHeader(title = stringResource(R.string.import_summary_personal_bests))
+                Row(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 6.dp, bottom = 24.dp)
+                        .fillMaxWidth()
+                        .background(cardFillColor())
+                        .padding(vertical = 12.dp)
+                ) {
+                    CountColumn("SCORE", summary.personalBests.count { it.score != null }, Palette.cyan)
+                    CountColumn("CLEAR TYPE", summary.personalBests.count { it.lamp != null }, Palette.green)
+                    CountColumn(gradeTitle(summary.game), summary.personalBests.count { it.grade != null }, Palette.yellow)
+                }
+                SectionHeader(title = stringResource(R.string.import_summary_play_data))
+                HorizontalDivider(modifier = Modifier.padding(top = 6.dp))
             }
             if (summary.personalBests.isEmpty()) {
                 item {
                     Text(
                         text = stringResource(R.string.import_summary_no_personal_bests),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp)
                     )
                 }
             } else {
                 items(summary.personalBests) { entry ->
-                    EntryCard(summary.game, entry, darkTheme)
+                    ImportSummaryEntryRow(summary.game, entry, darkTheme)
+                    HorizontalDivider()
                 }
             }
         }
     }
 }
 
-@Composable
-private fun SectionHeader(text: String) {
-    Text(text = text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
+private fun gradeTitle(game: Game): String = when (game) {
+    Game.IIDX_ARCADE -> "DJ LEVEL"
+    Game.DANCE_DANCE_REVOLUTION, Game.POPN -> "RANK"
+    else -> "GRADE"
 }
 
 @Composable
-private fun LabeledRow(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth()) {
-        Text(text = label, modifier = Modifier.weight(1f))
-        Text(text = value, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun RowScope.CountColumn(title: String, count: Int, color: Color) {
+    Column(
+        modifier = Modifier.weight(1f),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(text = title, fontSize = 11.sp, fontWeight = FontWeight.Black, color = color, maxLines = 1)
+        Text(text = count.toString(), style = scoreline(LineSize.title2), maxLines = 1)
     }
 }
 
 @Composable
-private fun RatingRow(rating: ImportSummaryRating) {
+private fun RatingCard(rating: ImportSummaryRating, game: Game) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(cardFillColor())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = rating.name,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier.weight(1f)
+            )
+            rating.delta?.let { delta ->
+                Text(
+                    text = (if (delta >= 0) "+" else "") + format(delta, rating.fractionDigits),
+                    style = scoreline(LineSize.caption),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+            val value = format(rating.value, rating.fractionDigits)
+            if (game == Game.SOUND_VOLTEX) {
+                OutlinedText(
+                    text = value,
+                    style = scoreline(LineSize.largeTitle),
+                    fill = SDVXColors.gradeBrush,
+                    outline = SDVXColors.gradeOutlineColor,
+                    outlineWidth = 0.6.dp
+                )
+            } else {
+                Text(
+                    text = value,
+                    style = scoreline(LineSize.largeTitle).merge(
+                        TextStyle(brush = Brush.verticalGradient(listOf(Palette.cyan, Palette.blue)))
+                    ),
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ImportSummaryEntryRow(game: Game, entry: ImportSummaryEntry, darkTheme: Boolean) {
+    val tint = difficultyColor(game, entry.difficulty)
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .padding(end = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = rating.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        rating.previousValue?.let {
-            Text(text = format(it, rating.fractionDigits), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(text = "→", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Text(text = format(rating.value, rating.fractionDigits), fontWeight = FontWeight.Bold)
-        rating.delta?.let { delta ->
-            Text(
-                text = (if (delta >= 0) "+" else "") + format(delta, rating.fractionDigits),
-                style = MaterialTheme.typography.labelMedium,
-                color = when {
-                    delta > 0 -> Palette.green
-                    delta < 0 -> Palette.red
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
-        }
-    }
-}
-
-@Composable
-private fun EntryCard(game: Game, entry: ImportSummaryEntry, darkTheme: Boolean) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = entry.chart,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = difficultyColor(game, entry.difficulty)
+        Box(
+            modifier = Modifier
+                .width(10.dp)
+                .fillMaxHeight()
+                .background(entry.lamp?.let { lampColor(game, it.current, darkTheme) } ?: Color.Transparent)
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            if (game == Game.IIDX_ARCADE) {
+                OutlinedText(
+                    text = entry.title,
+                    style = MaterialTheme.typography.bodyLarge.gameFont(GameFontWidth.COMPRESSED),
+                    fontWeight = FontWeight.Black,
+                    fill = SolidColor(MaterialTheme.colorScheme.onSurface),
+                    outline = Color.Transparent,
+                    outlineWidth = 0.dp,
+                    squashed = true
                 )
+            } else {
                 Text(
                     text = entry.title,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            HorizontalDivider()
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                entry.grade?.let { GradeValue(game, it.current, darkTheme) }
                 entry.score?.let { score ->
-                    ChangeLabel(
-                        previous = entry.previousScore?.toString(),
-                        current = ChangeStyle(score.toString(), MaterialTheme.colorScheme.onSurface),
-                        delta = entry.previousScore?.let { score - it }
-                    )
+                    if (entry.grade != null) MetaDivider()
+                    ScoreValue(game, score)
+                    entry.previousScore?.let { previous ->
+                        Text(
+                            text = "(+${scoreString(game, score - previous)})",
+                            style = scoreline(LineSize.caption),
+                            color = Palette.orange,
+                            maxLines = 1
+                        )
+                    }
                 }
                 entry.lamp?.let { lamp ->
-                    ChangeLabel(
-                        previous = lamp.previous?.let { lampStyle(game, it, darkTheme).text },
-                        current = lampStyle(game, lamp.current, darkTheme)
-                    )
-                }
-                entry.grade?.let { grade ->
-                    ChangeLabel(
-                        previous = grade.previous?.let { gradeStyle(game, it, darkTheme).text },
-                        current = gradeStyle(game, grade.current, darkTheme)
-                    )
+                    if (entry.grade != null || entry.score != null) MetaDivider()
+                    LampValue(game, lamp.current, darkTheme)
                 }
             }
         }
+        LevelBadge(
+            name = if (game == Game.IIDX_ARCADE) {
+                IIDXLevel.fromCode(entry.difficulty)?.name ?: entry.difficulty
+            } else {
+                entry.difficulty
+            },
+            level = entry.chart.substringAfterLast(' '),
+            tint = tint,
+            layout = LevelBadgeLayout.HORIZONTAL,
+            modifier = Modifier.padding(vertical = 8.dp)
+        )
+    }
+}
+
+private fun scoreString(game: Game, value: Int): String = when (game) {
+    Game.SOUND_VOLTEX, Game.POLARIS_CHORD -> String.format(Locale.getDefault(), "%,d", value)
+    else -> value.toString()
+}
+
+@Composable
+private fun ScoreValue(game: Game, score: Int) {
+    val text = scoreString(game, score)
+    when (game) {
+        Game.IIDX_ARCADE -> OutlinedText(
+            text = text,
+            style = scoreline(LineSize.caption),
+            fill = IIDXColors.scoreColor,
+            outline = IIDXColors.scoreOutlineColor,
+            outlineWidth = 0.3.dp
+        )
+        Game.SOUND_VOLTEX -> OutlinedText(
+            text = text,
+            style = scoreline(LineSize.caption),
+            fill = SDVXColors.scoreBrush,
+            outline = SDVXColors.scoreOutlineColor,
+            outlineWidth = 0.3.dp
+        )
+        Game.POLARIS_CHORD -> Text(
+            text = text,
+            style = scoreline(LineSize.caption),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Game.DANCE_DANCE_REVOLUTION, Game.POPN -> GradientScoreText(text)
     }
 }
 
 @Composable
-private fun ChangeLabel(previous: String?, current: ChangeStyle, delta: Int? = null) {
-    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        val style = MaterialTheme.typography.labelMedium
-        previous?.let {
-            Text(text = it, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(text = "→", style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Text(text = current.text, style = style, fontWeight = FontWeight.Bold, color = current.color)
-        delta?.let { Text(text = "+$it", style = style, color = Palette.green) }
+private fun GradeValue(game: Game, value: String, darkTheme: Boolean) {
+    when (game) {
+        Game.IIDX_ARCADE -> IIDXDJLevelText(value, playline(LineSize.caption))
+        Game.SOUND_VOLTEX -> SDVXGradeText(value)
+        Game.POLARIS_CHORD -> PolarisChordGradeText(value)
+        Game.DANCE_DANCE_REVOLUTION -> Text(
+            text = DDRRank.display(value),
+            style = playline(LineSize.caption),
+            color = DDRColors.rankColor(value, darkTheme)
+        )
+        Game.POPN -> Text(
+            text = value,
+            style = playline(LineSize.caption).merge(TextStyle(brush = PopnColors.rankBrush(value, darkTheme))),
+            maxLines = 1
+        )
     }
+}
+
+@Composable
+private fun LampValue(game: Game, value: String, darkTheme: Boolean) {
+    if (game == Game.IIDX_ARCADE) {
+        IIDXClearTypeText(
+            clearType = value,
+            label = IIDXClearType.fromValue(value)?.abbreviation ?: value,
+            style = playline(LineSize.caption)
+        )
+    } else {
+        val style = lampStyle(game, value, darkTheme)
+        ClearTypeLabel(style.text, style.color)
+    }
+}
+
+private fun lampColor(game: Game, value: String, darkTheme: Boolean): Color = when (game) {
+    Game.IIDX_ARCADE -> IIDXColors.lampColor(value, darkTheme)
+    else -> lampStyle(game, value, darkTheme).color
 }
 
 private fun format(value: Double, fractionDigits: Int): String =
@@ -276,12 +440,4 @@ private fun lampStyle(game: Game, value: String, darkTheme: Boolean): ChangeStyl
         PopnClearType.fromValue(value)?.abbreviation ?: value,
         PopnColors.clearTypeColor(value)
     )
-}
-
-private fun gradeStyle(game: Game, value: String, darkTheme: Boolean): ChangeStyle = when (game) {
-    Game.IIDX_ARCADE -> ChangeStyle(value, IIDXColors.djLevelColor(value))
-    Game.SOUND_VOLTEX -> ChangeStyle(value, SDVXColors.gradeColor(value, darkTheme))
-    Game.POLARIS_CHORD -> ChangeStyle(value, PolarisChordColors.gradeColor(value))
-    Game.DANCE_DANCE_REVOLUTION -> ChangeStyle(DDRRank.display(value), DDRColors.rankColor(value, darkTheme))
-    Game.POPN -> ChangeStyle(value, PopnColors.rankColor(value))
 }

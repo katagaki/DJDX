@@ -224,8 +224,12 @@ struct DDRAnalyticsView: View {
                           contentHeight: 160.0,
                           showsHeader: false) {
             StackedBreakdownBar(items: totalClearCounts.elements.filter { $0.value > 0 }.map { element in
-                StackedBreakdownItem(label: clearLabel(element.key), value: element.value,
-                                       color: DDRSongRecord.clearColor(for: element.key))
+                let color = DDRSongRecord.clearColor(for: element.key)
+                return StackedBreakdownItem(label: clearLabel(element.key), value: element.value, color: color) {
+                    Text(verbatim: clearLabel(element.key))
+                        .foregroundStyle(color)
+                        .font(.playline(size: 10.0, weight: .regular))
+                }
             })
         }
         .perLevelCaption("Analytics.DDR.ClearBreakdown")
@@ -236,8 +240,13 @@ struct DDRAnalyticsView: View {
                           contentHeight: 160.0,
                           showsHeader: false) {
             StackedBreakdownBar(items: totalRankCounts.elements.filter { $0.value > 0 }.map { element in
-                StackedBreakdownItem(label: DDRSongRecord.rankDisplay(forStem: element.key), value: element.value,
-                                       color: DDRSongRecord.rankColor(forStem: element.key))
+                let label = DDRSongRecord.rankDisplay(forStem: element.key)
+                let color = DDRSongRecord.rankColor(forStem: element.key)
+                return StackedBreakdownItem(label: label, value: element.value, color: color) {
+                    Text(verbatim: label)
+                        .foregroundStyle(color)
+                        .font(.playline(size: 10.0))
+                }
             })
         }
         .perLevelCaption("Analytics.DDR.RankBreakdown")

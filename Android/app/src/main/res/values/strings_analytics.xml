@@ -51,13 +51,9 @@
     <string name="analytics_progress_style_bars">Bars</string>
     <string name="analytics_progress_style_stacked">Stacked</string>
     <string name="analytics_card_items">Shown on Card (Up to 3)</string>
-    <string name="analytics_section_suggestions">Suggestions</string>
     <string name="analytics_suggestions_empty">No charts to suggest</string>
     <string name="analytics_suggestions_next_dj_level">Next DJ Level</string>
-    <string name="analytics_suggestions_next_clear_lamp">One Lamp Away</string>
-    <string name="analytics_suggestions_next_clear_lamp_target">One Lamp from %1$s</string>
-    <string name="analytics_suggestions_points_needed">%1$d points to go</string>
-    <string name="analytics_suggestions_target_clear_type">Target Clear Lamp</string>
+    <string name="analytics_suggestions_next_clear_lamp_target">ALMOST %1$s</string>
 
     <string name="goals_title">Goals</string>
     <string name="goals_add">Add Goal</string>
@@ -88,8 +84,6 @@
     <string name="goals_status_missed">Missed</string>
     <string name="goals_status_not_started">Not Started</string>
     <string name="goals_days_left">%1$d days left</string>
-    <string name="goals_pace">Pace: %1$s</string>
-    <string name="goals_due">Due %1$s</string>
     <string name="goals_chart_progress">Progress</string>
     <string name="goals_chart_pace">Pace</string>
     <string name="goals_start">Starting Value</string>
@@ -97,4 +91,6 @@
     <string name="goals_remaining">Remaining</string>
     <string name="goals_start_date">Start Date</string>
     <string name="goals_time_left">Time Left</string>
+    <string name="analytics_suggestions_not_played_recently">Not Played Recently</string>
+    <string name="goals_days">%1$d days</string>
 </resources>

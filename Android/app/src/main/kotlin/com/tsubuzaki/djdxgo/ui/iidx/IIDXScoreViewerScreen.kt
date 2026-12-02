@@ -1,16 +1,13 @@
 package com.tsubuzaki.djdxgo.ui.iidx
 
 import com.tsubuzaki.djdxgo.ui.theme.GameFontWidth
-import com.tsubuzaki.djdxgo.ui.theme.GameFonts
 import com.tsubuzaki.djdxgo.ui.theme.gameFont
 import com.tsubuzaki.djdxgo.ui.common.HistoryGuide
 import com.tsubuzaki.djdxgo.ui.common.ScoreHistoryCard
-import com.tsubuzaki.djdxgo.ui.common.OutlinedText
 import com.tsubuzaki.djdxgo.ui.common.IIDXDJLevelText
 import com.tsubuzaki.djdxgo.ui.common.IIDXClearTypeText
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,12 +15,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Article
 import androidx.compose.material.icons.outlined.SmartDisplay
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -38,14 +32,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.tsubuzaki.djdxgo.AppContainer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.ui.common.CardLabel
+import com.tsubuzaki.djdxgo.ui.common.PlaylineBadge
+import com.tsubuzaki.djdxgo.ui.common.ChartCard
+import com.tsubuzaki.djdxgo.ui.common.DesignMetrics
+import com.tsubuzaki.djdxgo.ui.common.SectionHeader
+import com.tsubuzaki.djdxgo.ui.theme.LineSize
+import com.tsubuzaki.djdxgo.ui.theme.playline
+import com.tsubuzaki.djdxgo.ui.theme.scoreline
 import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.data.SettingsKeys
 import com.tsubuzaki.djdxgo.data.notes.ChartNote
@@ -72,6 +74,7 @@ import com.tsubuzaki.djdxgo.data.iidx.IIDXPlayType
 import com.tsubuzaki.djdxgo.data.iidx.IIDXSongRecord
 import com.tsubuzaki.djdxgo.ui.games.ChartActionButton
 import com.tsubuzaki.djdxgo.ui.games.ExpressiveLevelSelector
+import com.tsubuzaki.djdxgo.ui.games.SelectorLabel
 import com.tsubuzaki.djdxgo.ui.games.ViewerWithSelector
 import com.tsubuzaki.djdxgo.ui.theme.IIDXColors
 import com.tsubuzaki.djdxgo.ui.theme.Palette
@@ -166,13 +169,9 @@ fun IIDXScoreViewerScreen(
         topBarActions = {
             val songVersion = record?.version.orEmpty()
             if (songVersion.isNotEmpty()) {
-                Text(
+                PlaylineBadge(
                     text = songVersion,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontStyle = FontStyle.Italic,
-                    color = IIDXColors.versionColor(songVersion, darkTheme)
-                        ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = IIDXColors.versionColor(songVersion, true) ?: Color.White,
                     modifier = Modifier.padding(end = 16.dp)
                 )
             }
@@ -185,27 +184,11 @@ fun IIDXScoreViewerScreen(
                     selectedIndex = selectedIndex,
                     onSelect = { index -> selectedLevelCode = availableLevels[index].first.code }
                 ) { (level, score) ->
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(1.dp)
-                    ) {
-                        Text(
-                            text = score.difficulty.toString(),
-                            color = IIDXColors.levelColor(level),
-                            fontWeight = FontWeight.Bold,
-                            fontStyle = FontStyle.Italic
-                        )
-                        Text(
-                            text = level.csvPrefix,
-                            color = IIDXColors.levelColor(level),
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            autoSize = TextAutoSize.StepBased(
-                                minFontSize = 6.sp,
-                                maxFontSize = 10.sp
-                            )
-                        )
-                    }
+                    SelectorLabel(
+                        level = score.difficulty.toString(),
+                        name = level.csvPrefix,
+                        color = IIDXColors.levelColor(level)
+                    )
                 }
             }
         } else {
@@ -236,6 +219,17 @@ fun IIDXScoreViewerScreen(
                     legacyTextageChart = legacyTextageChart,
                     chartAnalyzer = container.chartAnalyzer,
                     isChartViewerEnabled = isChartViewerEnabled,
+                    communityContent = {
+                        LampCommunitySections(
+                            store = container.lampSnapshotStore,
+                            title = title,
+                            level = level,
+                            playType = if (level == IIDXLevel.BEGINNER) IIDXPlayType.SINGLE else playTypeEnum,
+                            noteCount = noteCount,
+                            clearType = score.clearType,
+                            score = score.score
+                        )
+                    },
                     onOpenTextage = onOpenTextage
                 )
                 ChartNotesCard(
@@ -359,6 +353,7 @@ private fun ScoreSection(
     legacyTextageChart: TextageChart?,
     chartAnalyzer: IIDXChartAnalyzer,
     isChartViewerEnabled: Boolean,
+    communityContent: @Composable () -> Unit = {},
     onOpenTextage: (String?, String?) -> Unit
 ) {
     val hasDJLevel = IIDXDJLevel.fromValue(score.djLevel)
@@ -366,122 +361,62 @@ private fun ScoreSection(
 
     if (hasDJLevel) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(modifier = Modifier.weight(1f)) {
-                IIDXDJLevelText(
-                    djLevel = score.djLevel,
-                    style = TextStyle(fontSize = 40.sp),
-                    outlineWidth = 0.6.dp,
-                    fontWidth = GameFontWidth.EXTRA_EXPANDED,
-                    fontWeight = GameFonts.maximumWeight
-                )
-            }
-            val rate = scoreRate(score.score, noteCount)
-            if (rate != null) {
-                Text(
-                    text = String.format(Locale.ROOT, "%.1f%%", rate * 100f),
-                    style = TextStyle().gameFont(GameFontWidth.EXTRA_EXPANDED),
-                    fontSize = 32.sp,
-                    fontWeight = GameFonts.maximumWeight,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-            )
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                DetailRow(
-                    label = stringResource(R.string.scores_viewer_clear_type)
-                ) {
-                    IIDXClearTypeText(
-                        clearType = score.clearType,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWidth = GameFontWidth.EXTRA_EXPANDED,
-                        fontWeight = GameFonts.maximumWeight
+            IIDXDJLevelText(djLevel = score.djLevel, style = playline(LineSize.largeTitle), outlineWidth = 0.6.dp)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                IIDXClearTypeText(clearType = score.clearType, style = playline(LineSize.caption))
+                scoreRate(score.score, noteCount)?.let { rate ->
+                    Text(
+                        text = String.format(Locale.ROOT, "%.1f%%", rate * 100f),
+                        style = scoreline(LineSize.caption),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                DetailRow(label = stringResource(R.string.scores_viewer_score)) {
-                    OutlinedText(
-                        text = score.score.toString(),
-                        style = MaterialTheme.typography.bodyLarge.gameFont(GameFontWidth.EXTRA_EXPANDED),
-                        fontWeight = GameFonts.maximumWeight,
-                        fill = IIDXColors.scoreColor,
-                        outline = IIDXColors.scoreOutlineColor,
-                        outlineWidth = 0.3.dp
-                    )
-                }
-                DetailRow(label = stringResource(R.string.scores_viewer_miss_count)) {
-                    OutlinedText(
-                        text = score.missCount.toString(),
-                        style = MaterialTheme.typography.bodyLarge.gameFont(GameFontWidth.EXTRA_EXPANDED),
-                        fontWeight = GameFonts.maximumWeight,
-                        fill = IIDXColors.scoreColor,
-                        outline = IIDXColors.scoreOutlineColor,
-                        outlineWidth = 0.3.dp
-                    )
-                }
-                HorizontalDivider()
-                IIDXJudgmentBreakdown(
-                    entries = listOf(
-                        IIDXJudgment.PERFECT_GREAT to score.perfectGreatCount,
-                        IIDXJudgment.GREAT to score.greatCount,
-                        IIDXJudgment.MISS to score.missCount
-                    )
-                )
             }
+            IIDXScoreText(score.score, size = LineSize.title)
         }
+        IIDXJudgmentBreakdown(
+            entries = if (score.perfectGreatCount + score.greatCount > 0) {
+                listOf(
+                    IIDXJudgment.PERFECT_GREAT to score.perfectGreatCount,
+                    IIDXJudgment.GREAT to score.greatCount,
+                    IIDXJudgment.MISS to score.missCount
+                )
+            } else {
+                listOf(IIDXJudgment.MISS to score.missCount)
+            }
+        )
     } else {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-            )
-        ) {
-            Text(
-                text = stringResource(R.string.scores_viewer_no_data),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp)
-            )
-        }
+        Text(
+            text = stringResource(R.string.scores_viewer_no_data),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         if (score.clearType != IIDXClearType.NO_PLAY.value) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                )
-            ) {
-                DetailRow(
-                    label = stringResource(R.string.scores_viewer_clear_type),
-                    modifier = Modifier.padding(16.dp)
-                ) {
-                    IIDXClearTypeText(
-                        clearType = score.clearType,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWidth = GameFontWidth.EXTRA_EXPANDED,
-                        fontWeight = GameFonts.maximumWeight
-                    )
-                }
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                CardLabel(stringResource(R.string.scores_viewer_clear_type), modifier = Modifier.weight(1f))
+                IIDXClearTypeText(clearType = score.clearType, style = playline(LineSize.caption))
             }
         }
     }
 
+    communityContent()
+
+    SectionHeader(title = stringResource(R.string.scores_viewer_section_chart), inset = 0.dp)
+
     if (hasDJLevel) {
         val maxScore = noteCount?.takeIf { it > 0 }?.let { it * 2 } ?: (history.maxOrNull() ?: 0)
+        val lowerBand = if (maxScore > 0) {
+            ((history.minOrNull() ?: 0) * 9 / maxScore - 1).coerceIn(0, 7)
+        } else {
+            0
+        }
         ScoreHistoryCard(
             scores = history,
-            minScore = 0,
+            minScore = maxScore * lowerBand / 9,
             maxScore = maxScore,
             guides = if (noteCount != null && noteCount > 0) {
                 listOf(
@@ -498,32 +433,21 @@ private fun ScoreSection(
     val traitsChart = textageChart?.takeIf {
         isChartViewerEnabled && level != IIDXLevel.BEGINNER && it.textageScoreURL(level, playTypeEnum) != null
     }
-    if (traitsChart != null) {
-        var traits by remember(traitsChart, level, playTypeEnum) { mutableStateOf<List<IIDXChartTrait>?>(null) }
-        LaunchedEffect(traitsChart, level, playTypeEnum) {
-            traits = chartAnalyzer.profile(traitsChart, level, playTypeEnum)?.traits.orEmpty()
-        }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-            )
-        ) {
-            IIDXChartTraitsRow(traits = traits, modifier = Modifier.padding(16.dp))
-        }
-    }
-
-    if (radarEntry != null) {
-        var showRadarValues by rememberSaveable { mutableStateOf(false) }
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { showRadarValues = !showRadarValues },
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-            )
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(DesignMetrics.gap)
+    ) {
+        if (radarEntry != null) {
+            var showRadarValues by rememberSaveable { mutableStateOf(false) }
+            ChartCard(
+                title = stringResource(R.string.radar_notes_radar),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                onClick = { showRadarValues = !showRadarValues }
+            ) {
                 val radar = radarEntry.toRadarData()
                 if (showRadarValues) {
                     RadarValuesList(data = radar, modifier = Modifier.padding(vertical = 4.dp))
@@ -531,22 +455,33 @@ private fun ScoreSection(
                     RadarChart(
                         data = radar,
                         color = RadarColors.chartColor(radar),
+                        labelSize = 7.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(220.dp)
+                            .height(120.dp)
                     )
                 }
+            }
+        }
+        if (traitsChart != null) {
+            var traits by remember(traitsChart, level, playTypeEnum) { mutableStateOf<List<IIDXChartTrait>?>(null) }
+            LaunchedEffect(traitsChart, level, playTypeEnum) {
+                traits = chartAnalyzer.profile(traitsChart, level, playTypeEnum)?.traits.orEmpty()
+            }
+            ChartCard(
+                title = stringResource(R.string.scores_viewer_characteristics),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                IIDXChartTraitsRow(traits = traits)
             }
         }
     }
 
     val context = androidx.compose.ui.platform.LocalContext.current
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp)
-        ) {
+    ChartCard(title = stringResource(R.string.scores_viewer_section_reference)) {
+        Row(modifier = Modifier.fillMaxWidth()) {
             ChartActionButton(
                 icon = Icons.Outlined.SmartDisplay,
                 label = stringResource(R.string.scores_viewer_youtube)
@@ -582,26 +517,5 @@ private fun ScoreSection(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun DetailRow(
-    label: String,
-    modifier: Modifier = Modifier,
-    value: @Composable () -> Unit
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge.gameFont(GameFontWidth.EXTRA_EXPANDED),
-            fontWeight = GameFonts.maximumWeight,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
-        value()
     }
 }

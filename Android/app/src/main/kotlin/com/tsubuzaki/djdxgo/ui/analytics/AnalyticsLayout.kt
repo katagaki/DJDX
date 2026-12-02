@@ -1,7 +1,5 @@
 package com.tsubuzaki.djdxgo.ui.analytics
 
-import com.tsubuzaki.djdxgo.ui.theme.gameFont
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,21 +7,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -34,12 +29,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.tsubuzaki.djdxgo.ui.common.CardLabel
+import com.tsubuzaki.djdxgo.ui.common.CountTile
+import com.tsubuzaki.djdxgo.ui.common.DesignMetrics
+import com.tsubuzaki.djdxgo.ui.common.RailCard
+import com.tsubuzaki.djdxgo.ui.common.SectionHeader
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
@@ -157,34 +155,17 @@ internal fun AnalyticsSectionHeader(
     isCollapsible: Boolean,
     isExpanded: Boolean,
     onToggle: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    actions: @Composable RowScope.() -> Unit = {}
 ) {
-    val rotation by animateFloatAsState(if (isExpanded) 0f else -90f, label = "chevron")
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(enabled = isCollapsible, onClick = onToggle)
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold
-        )
-        if (isCollapsible) {
-            Icon(
-                imageVector = Icons.Default.KeyboardArrowDown,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .size(20.dp)
-                    .rotate(rotation)
-            )
-        }
-    }
+    SectionHeader(
+        title = title,
+        modifier = modifier,
+        isCollapsible = isCollapsible,
+        isExpanded = isExpanded,
+        onToggle = onToggle,
+        actions = actions
+    )
 }
 
 @Composable
@@ -207,7 +188,7 @@ internal fun EditableCard(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(16.dp))
+                    
                     .clickable(onClick = onToggle)
             )
             if (!isVisible) {
@@ -256,39 +237,25 @@ private fun MoveButton(icon: ImageVector, enabled: Boolean, onClick: () -> Unit)
 internal fun OverviewCard(
     caption: String,
     modifier: Modifier = Modifier,
-    contentHeight: Dp = 120.dp,
+    contentHeight: Dp = 52.dp,
     onClick: (() -> Unit)?,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    val body: @Composable ColumnScope.() -> Unit = {
+    RailCard(modifier = modifier.fillMaxWidth(), onClick = onClick) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(DesignMetrics.cardPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            CardLabel(caption)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(contentHeight),
                 content = content
             )
-            Text(
-                text = caption,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
         }
-    }
-    if (onClick != null) {
-        ElevatedCard(onClick = onClick, modifier = modifier, shape = shape, content = body)
-    } else {
-        ElevatedCard(modifier = modifier, shape = shape, content = body)
     }
 }
 
@@ -296,53 +263,19 @@ internal fun OverviewCard(
 internal fun CountCard(
     count: Int,
     title: String,
-    icon: ImageVector,
-    iconColor: Color,
+    railColor: Color?,
     modifier: Modifier = Modifier,
+    railBrush: Brush? = null,
+    titleContent: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)?
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    val body: @Composable ColumnScope.() -> Unit = {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.headlineSmall.gameFont(),
-                fontWeight = FontWeight.Black,
-                color = if (count > 0) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconColor,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-    if (onClick != null) {
-        ElevatedCard(onClick = onClick, modifier = modifier, shape = shape, content = body)
-    } else {
-        ElevatedCard(modifier = modifier, shape = shape, content = body)
-    }
+    CountTile(
+        count = count,
+        title = title,
+        railColor = railColor,
+        railBrush = railBrush,
+        modifier = modifier,
+        onClick = onClick,
+        titleContent = titleContent
+    )
 }

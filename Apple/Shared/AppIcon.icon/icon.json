@@ -27,6 +27,13 @@
         }
       ],
       "name": "Spindle Dot",
+      "position": {
+        "scale": 0.9,
+        "translation-in-points": [
+          0,
+          0
+        ]
+      },
       "shadow": {
         "kind": "neutral",
         "opacity": 0.6
@@ -73,6 +80,13 @@
         }
       ],
       "name": "Purple Label",
+      "position": {
+        "scale": 0.9,
+        "translation-in-points": [
+          0,
+          0
+        ]
+      },
       "shadow": {
         "kind": "layer-color",
         "opacity": 0.75
@@ -102,6 +116,13 @@
         }
       ],
       "name": "Rainbow Halo",
+      "position": {
+        "scale": 0.9,
+        "translation-in-points": [
+          0,
+          0
+        ]
+      },
       "shadow": {
         "kind": "layer-color",
         "opacity": 0.8
@@ -155,6 +176,13 @@
         }
       ],
       "name": "Vinyl",
+      "position": {
+        "scale": 0.9,
+        "translation-in-points": [
+          0,
+          0
+        ]
+      },
       "shadow": {
         "kind": "neutral",
         "opacity": 0.7

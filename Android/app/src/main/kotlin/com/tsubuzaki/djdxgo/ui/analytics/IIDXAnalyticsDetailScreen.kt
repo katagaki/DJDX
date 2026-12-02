@@ -3,14 +3,6 @@ package com.tsubuzaki.djdxgo.ui.analytics
 import com.tsubuzaki.djdxgo.data.analytics.IIDXProgressKind
 import com.tsubuzaki.djdxgo.ui.common.IIDXDJLevelText
 import com.tsubuzaki.djdxgo.ui.common.IIDXClearTypeText
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalContext
-import com.tsubuzaki.djdxgo.data.setSetting
-import com.tsubuzaki.djdxgo.data.analytics.IIDXSuggestions
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,10 +33,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tsubuzaki.djdxgo.AppContainer
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.ui.theme.LineSize
+import com.tsubuzaki.djdxgo.ui.theme.playline
+import com.tsubuzaki.djdxgo.ui.common.CardLabel
+import com.tsubuzaki.djdxgo.ui.common.LevelNumberBadge
+import com.tsubuzaki.djdxgo.ui.common.SectionHeader
 import com.tsubuzaki.djdxgo.data.SettingsKeys
 import com.tsubuzaki.djdxgo.data.analytics.IIDXAnalyticsData
 import com.tsubuzaki.djdxgo.data.analytics.IIDXNewEntry
@@ -86,8 +86,6 @@ fun IIDXAnalyticsDetailScreen(
         Routes.IIDX_DETAIL_DJ_LEVEL_LEVEL ->
             "LEVEL $difficulty$separator${stringResource(R.string.analytics_dj_level)}"
         Routes.IIDX_DETAIL_PROGRESS -> stringResource(progressKind.titleRes)
-        Routes.IIDX_DETAIL_DJ_LEVEL_SUGGESTIONS -> stringResource(R.string.analytics_suggestions_next_dj_level)
-        Routes.IIDX_DETAIL_CLEAR_LAMP_SUGGESTIONS -> stringResource(R.string.analytics_suggestions_next_clear_lamp)
         else -> IIDXNewEntryKind.fromKey(param)?.let { newEntryTitle(it) }.orEmpty()
     }
     DetailScaffold(
@@ -137,8 +135,6 @@ fun IIDXAnalyticsDetailScreen(
                 showsPieChart = showsPieChart,
                 modifier = modifier
             )
-            Routes.IIDX_DETAIL_DJ_LEVEL_SUGGESTIONS -> DJLevelSuggestionsDetail(analytics, modifier)
-            Routes.IIDX_DETAIL_CLEAR_LAMP_SUGGESTIONS -> ClearLampSuggestionsDetail(analytics, modifier)
             else -> IIDXAnalyticsDetailNewEntries(
                 container = container,
                 kind = IIDXNewEntryKind.fromKey(param) ?: IIDXNewEntryKind.HIGH_SCORES,
@@ -205,13 +201,7 @@ private fun ClearTypeOverviewDetail(analytics: IIDXAnalyticsData, modifier: Modi
             )
         }
         item { ClearTypeLegend() }
-        item {
-            Text(
-                text = stringResource(R.string.analytics_level),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-        }
+        item { SectionHeader(title = stringResource(R.string.analytics_level), inset = 0.dp) }
         items(populated) { difficulty ->
             val counts = analytics.clearTypePerDifficulty[difficulty].orEmpty()
             LevelBreakdownRow(
@@ -227,7 +217,11 @@ private fun ClearTypeOverviewDetail(analytics: IIDXAnalyticsData, modifier: Modi
 internal fun LevelBreakdownRow(label: String, total: Int, segments: List<ChartSegment>) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            if (label.startsWith("LEVEL ")) {
+                LevelNumberBadge(level = label.removePrefix("LEVEL "))
+            } else {
+                CardLabel(label)
+            }
             Spacer(modifier = Modifier.weight(1f))
             Text(
                 text = pluralStringResource(R.plurals.analytics_song_count, total, total),
@@ -235,7 +229,7 @@ internal fun LevelBreakdownRow(label: String, total: Int, segments: List<ChartSe
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        SegmentedBar(segments = segments, height = 16.dp, cornerRadius = 4.dp)
+        SegmentedBar(segments = segments, height = 16.dp)
     }
 }
 
@@ -253,7 +247,7 @@ private fun GradeBreakdownDetail(analytics: IIDXAnalyticsData, modifier: Modifie
         items(populated) { difficulty ->
             val counts = analytics.djLevelPerDifficulty[difficulty].orEmpty()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text = "LEVEL $difficulty", style = MaterialTheme.typography.titleSmall)
+                LevelNumberBadge(level = difficulty.toString())
                 VerticalStackedBarChart(
                     columns = IIDXDJLevel.sorted.reversed().map { djLevel ->
                         BarColumn(
@@ -353,12 +347,7 @@ private fun PerLevelDetail(
 @Composable
 internal fun DetailSection(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        SectionHeader(title = title, inset = 0.dp)
         content()
     }
 }
@@ -389,11 +378,23 @@ private fun IIDXAnalyticsDetailNewEntries(
     var isClearTypeBreakdownExpanded by rememberSaveable { mutableStateOf(true) }
     val levelItems = (1..12).mapNotNull { difficulty ->
         val count = entries.count { it.score.difficulty == difficulty }
-        if (count > 0) ChartSegment("LEVEL $difficulty", count, IIDXColors.difficultyLevelColor(difficulty)) else null
+        if (count > 0) {
+            ChartSegment("LEVEL $difficulty", count, IIDXColors.difficultyLevelColor(difficulty), key = "$difficulty")
+        } else {
+            null
+        }
     }
     val clearTypeItems = IIDXClearType.sortedWithoutNoPlay.mapNotNull { clearType ->
         val count = entries.count { it.score.clearType == clearType.value }
-        if (count > 0) ChartSegment(clearType.abbreviation, count, IIDXColors.clearTypeColor(clearType.value)) else null
+        if (count > 0) {
+            ChartSegment(
+                clearType.abbreviation, count, IIDXColors.clearTypeColor(clearType.value),
+                key = clearType.value,
+                isFullCombo = clearType == IIDXClearType.FULL_COMBO_CLEAR
+            )
+        } else {
+            null
+        }
     }
     val nowEpoch = System.currentTimeMillis() / 1000L
     LazyColumn(modifier = modifier, contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -409,14 +410,16 @@ private fun IIDXAnalyticsDetailNewEntries(
                         title = stringResource(R.string.analytics_breakdown_level),
                         isExpanded = isLevelBreakdownExpanded,
                         onToggle = { isLevelBreakdownExpanded = !isLevelBreakdownExpanded },
-                        items = levelItems
+                        items = levelItems,
+                        isLevel = true
                     )
                     if (kind == IIDXNewEntryKind.HIGH_SCORES || kind == IIDXNewEntryKind.SCORE_UPDATES) {
                         BreakdownSection(
                             title = stringResource(R.string.analytics_breakdown_clear_type),
                             isExpanded = isClearTypeBreakdownExpanded,
                             onToggle = { isClearTypeBreakdownExpanded = !isClearTypeBreakdownExpanded },
-                            items = clearTypeItems
+                            items = clearTypeItems,
+                            isLevel = false
                         )
                     }
                 }
@@ -460,87 +463,25 @@ private fun BreakdownSection(
     title: String,
     isExpanded: Boolean,
     onToggle: () -> Unit,
-    items: List<ChartSegment>
+    items: List<ChartSegment>,
+    isLevel: Boolean
 ) {
     if (items.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AnalyticsSectionHeader(title = title, isCollapsible = true, isExpanded = isExpanded, onToggle = onToggle)
         if (isExpanded) {
-            BreakdownBar(items = items, modifier = Modifier.padding(horizontal = 16.dp))
-        }
-    }
-}
-
-@Composable
-private fun DJLevelSuggestionsDetail(analytics: IIDXAnalyticsData, modifier: Modifier) {
-    SuggestionList(modifier, analytics.djLevelSuggestions.isEmpty()) {
-        items(analytics.djLevelSuggestions) { suggestion ->
-            SuggestionRow(
-                title = suggestion.title,
-                current = suggestion.currentDJLevel,
-                target = suggestion.targetDJLevel,
-                gain = "+${suggestion.pointsNeeded}",
-                detail = "EX SCORE ${suggestion.score} → ${suggestion.targetScore}",
-                difficulty = suggestion.level.csvPrefix,
-                difficultyColor = IIDXColors.levelColor(suggestion.level),
-                level = suggestion.difficulty.toString()
-            )
-        }
-    }
-}
-
-@Composable
-private fun ClearLampSuggestionsDetail(analytics: IIDXAnalyticsData, modifier: Modifier) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val targetValue by rememberSetting(SettingsKeys.iidxSuggestionTargetClearType, IIDXClearType.HARD_CLEAR.value)
-    val target = IIDXClearType.fromValue(targetValue) ?: IIDXClearType.HARD_CLEAR
-    val suggestions = IIDXSuggestions.clearLampSuggestions(analytics.clearLampSuggestionCandidates, target)
-    SuggestionList(
-        modifier = modifier,
-        isEmpty = suggestions.isEmpty(),
-        header = {
-            item {
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.analytics_suggestions_target_clear_type),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+            BreakdownBar(items = items, modifier = Modifier.padding(horizontal = 16.dp)) { item ->
+                if (isLevel) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .background(item.color, RoundedCornerShape(2.dp))
                     )
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        IIDXSuggestions.targetClearTypes.forEach { clearType ->
-                            FilterChip(
-                                selected = clearType == target,
-                                onClick = {
-                                    scope.launch {
-                                        context.setSetting(SettingsKeys.iidxSuggestionTargetClearType, clearType.value)
-                                    }
-                                },
-                                label = { Text(clearType.value) }
-                            )
-                        }
-                    }
+                    LevelNumberBadge(level = item.key)
+                } else {
+                    IIDXClearTypeText(clearType = item.key, label = item.label, style = playline(LineSize.caption))
                 }
             }
-        }
-    ) {
-        items(suggestions) { suggestion ->
-            SuggestionRow(
-                title = suggestion.title,
-                current = suggestion.clearType,
-                target = target.value,
-                gain = "",
-                detail = "EX SCORE ${suggestion.score}",
-                difficulty = suggestion.level.csvPrefix,
-                difficultyColor = IIDXColors.levelColor(suggestion.level),
-                level = suggestion.difficulty.toString()
-            )
         }
     }
 }

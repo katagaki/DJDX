@@ -17,20 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowCircleUp
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.Report
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.Verified
-import androidx.compose.material.icons.outlined.VerifiedUser
-import androidx.compose.material.icons.outlined.Whatshot
-import androidx.compose.material.icons.outlined.WorkspacePremium
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,10 +27,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.sp
+import com.tsubuzaki.djdxgo.data.Game
+import com.tsubuzaki.djdxgo.data.analytics.IIDXClearLampSuggestion
+import com.tsubuzaki.djdxgo.data.iidx.IIDXLevel
+import com.tsubuzaki.djdxgo.data.iidx.IIDXSongRecord
+import com.tsubuzaki.djdxgo.ui.common.CardLabel
+import com.tsubuzaki.djdxgo.ui.common.DesignMetrics
+import com.tsubuzaki.djdxgo.ui.common.EmptyLabel
+import com.tsubuzaki.djdxgo.ui.common.LevelNumber
+import com.tsubuzaki.djdxgo.ui.common.LevelNumberBadge
+import com.tsubuzaki.djdxgo.ui.common.RailCard
+import com.tsubuzaki.djdxgo.ui.common.SquashedHorizontally
+import com.tsubuzaki.djdxgo.ui.iidx.IIDXScoreRow
+import com.tsubuzaki.djdxgo.ui.share.ShareCardEntry
+import com.tsubuzaki.djdxgo.ui.share.ShareCardSheet
+import com.tsubuzaki.djdxgo.ui.share.iidxShareCardEntry
+import com.tsubuzaki.djdxgo.ui.share.toShareCardProfile
+import com.tsubuzaki.djdxgo.ui.theme.LineSize
+import com.tsubuzaki.djdxgo.ui.theme.LineWeight
+import com.tsubuzaki.djdxgo.ui.theme.LineWidth
+import com.tsubuzaki.djdxgo.ui.theme.playline
+import com.tsubuzaki.djdxgo.ui.theme.scoreline
 import com.tsubuzaki.djdxgo.AppContainer
 import com.tsubuzaki.djdxgo.R
 import com.tsubuzaki.djdxgo.data.SettingsKeys
@@ -145,9 +156,15 @@ fun IIDXAnalyticsSection(
         SettingsKeys.iidxPerLevelCardOrder, SettingsKeys.iidxVisiblePerLevelCards,
         SettingsKeys.iidxCollapsedSections, defaultPerLevelOrder, defaultVisiblePerLevelCards
     )
+    val isOverviewVisible by rememberSetting(SettingsKeys.sectionOverviewVisible, true)
+    val isLastPlayVisible by rememberSetting(SettingsKeys.sectionLastPlayVisible, true)
+    val isPerLevelVisible by rememberSetting(SettingsKeys.sectionPerLevelVisible, true)
 
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        val shownOverview = layout.shown(overviewCards, isEditing)
+    Column(
+        modifier = Modifier.padding(top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(DesignMetrics.sectionGap)
+    ) {
+        val shownOverview = if (isOverviewVisible) layout.shown(overviewCards, isEditing) else emptyList()
         if (shownOverview.isNotEmpty()) {
             AnalyticsSection(
                 title = stringResource(R.string.analytics_section_overview),
@@ -172,7 +189,13 @@ fun IIDXAnalyticsSection(
         }
 
         val summaryIDs = summaryCards.map { it.key }
-        val shownSummary = layout.shown(summaryIDs, isEditing)
+        val shownSummary = if (isLastPlayVisible) {
+            layout.shown(summaryIDs, isEditing).filter { id ->
+                isEditing || IIDXNewEntryKind.fromKey(id)?.let { analytics.newEntries(it).isNotEmpty() } == true
+            }
+        } else {
+            emptyList()
+        }
         if (shownSummary.isNotEmpty()) {
             AnalyticsSection(
                 title = stringResource(R.string.analytics_section_last_play),
@@ -184,14 +207,12 @@ fun IIDXAnalyticsSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = DesignMetrics.horizontalInset)
                         .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(DesignMetrics.gap)
                 ) {
                     shownSummary.forEach { id ->
                         val kind = IIDXNewEntryKind.fromKey(id) ?: return@forEach
-                        val isGradeCard = kind == IIDXNewEntryKind.AAA ||
-                            kind == IIDXNewEntryKind.AA || kind == IIDXNewEntryKind.A
                         EditableCard(
                             isEditing = isEditing,
                             isVisible = layout.isVisible(id),
@@ -201,15 +222,19 @@ fun IIDXAnalyticsSection(
                             onMoveBackward = { layout.move(id, -1) { it in summaryIDs } },
                             onMoveForward = { layout.move(id, 1) { it in summaryIDs } },
                             modifier = Modifier
-                                .width(if (isGradeCard) 96.dp else 150.dp)
+                                .then(if (isEditing) Modifier.widthIn(min = 96.dp) else Modifier)
                                 .fillMaxHeight()
                         ) {
                             CountCard(
                                 count = analytics.newEntries(kind).size,
                                 title = newEntryTitle(kind),
-                                icon = newEntryIcon(kind),
-                                iconColor = newEntryColor(kind),
-                                modifier = Modifier.fillMaxSize(),
+                                railColor = newEntryColor(kind),
+                                railBrush = if (kind == IIDXNewEntryKind.FULL_COMBO_CLEAR) {
+                                    IIDXColors.fullComboLampBrush
+                                } else {
+                                    null
+                                },
+                                modifier = Modifier.fillMaxHeight(),
                                 onClick = if (isEditing) {
                                     null
                                 } else {
@@ -222,7 +247,11 @@ fun IIDXAnalyticsSection(
             }
         }
 
-        val shownPerLevel = perLevelLayout.shown(defaultPerLevelOrder, isEditing)
+        val shownPerLevel = if (isPerLevelVisible) {
+            perLevelLayout.shown(defaultPerLevelOrder, isEditing)
+        } else {
+            emptyList()
+        }
         if (shownPerLevel.isNotEmpty()) {
             AnalyticsSection(
                 title = stringResource(R.string.analytics_section_per_level),
@@ -231,8 +260,8 @@ fun IIDXAnalyticsSection(
                 isEditing = isEditing
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(horizontal = DesignMetrics.horizontalInset),
+                    verticalArrangement = Arrangement.spacedBy(DesignMetrics.gap)
                 ) {
                     shownPerLevel.forEach { id ->
                         val difficulty = id.substringBefore("_").toIntOrNull() ?: return@forEach
@@ -273,42 +302,134 @@ fun IIDXAnalyticsSection(
                 }
             }
         }
+    }
+}
 
-        val targetValue by rememberSetting(
-            SettingsKeys.iidxSuggestionTargetClearType, IIDXClearType.HARD_CLEAR.value
-        )
-        val target = IIDXClearType.fromValue(targetValue) ?: IIDXClearType.HARD_CLEAR
-        SuggestionSection(layout, isEditing) {
-            SuggestionCard(
+@Composable
+fun IIDXSuggestionsSection(container: AppContainer, playType: IIDXPlayType, onNavigate: (String) -> Unit) {
+    val data by container.analyticsStore.iidx.collectAsState()
+    val analytics = data ?: IIDXAnalyticsData()
+    val artistVisible by rememberSetting(SettingsKeys.iidxArtistVisible, true)
+    val levelVisible by rememberSetting(SettingsKeys.iidxLevelVisible, true)
+    val djLevelVisible by rememberSetting(SettingsKeys.iidxDJLevelVisible, true)
+    val scoreRateVisible by rememberSetting(SettingsKeys.iidxScoreRateVisible, true)
+    var shareEntries by remember { mutableStateOf<List<ShareCardEntry>?>(null) }
+    val nowEpoch = System.currentTimeMillis() / 1000L
+
+    fun open(record: IIDXSongRecord, level: IIDXLevel) {
+        onNavigate(Routes.iidxViewer(record.title, record.playType, level.code, nowEpoch))
+    }
+
+    fun shareClearLamps(items: List<IIDXClearLampSuggestion>) {
+        shareEntries = items.take(SuggestionCards.SECTION_LIMIT).map {
+            iidxShareCardEntry(it.record, it.level, it.record.slot(it.level), it.scoreRate)
+        }
+    }
+
+    val sections = buildList {
+        add(
+            SuggestionSectionSpec(
+                id = SuggestionCards.IIDX_DJ_LEVEL,
                 title = stringResource(R.string.analytics_suggestions_next_dj_level),
-                icon = Icons.Outlined.WorkspacePremium,
-                iconColor = Palette.orange,
-                count = analytics.djLevelSuggestions.size,
-                previews = analytics.djLevelSuggestions.take(3).map {
-                    SuggestionPreview(
-                        title = it.title,
-                        detail = "${it.level.csvPrefix} ${it.difficulty} · ${it.targetDJLevel}",
-                        value = "+${it.pointsNeeded}"
+                canShare = analytics.djLevelSuggestions.isNotEmpty(),
+                onShare = {
+                    shareEntries = analytics.djLevelSuggestions.take(SuggestionCards.SECTION_LIMIT).map {
+                        iidxShareCardEntry(it.record, it.level, it.record.slot(it.level), it.scoreRate)
+                    }
+                }
+            ) {
+                SuggestionRows(analytics.djLevelSuggestions) { suggestion ->
+                    IIDXScoreRow(
+                        record = suggestion.record,
+                        level = suggestion.level,
+                        score = suggestion.record.slot(suggestion.level),
+                        scoreRate = suggestion.scoreRate,
+                        genreVisible = false,
+                        artistVisible = artistVisible,
+                        levelVisible = levelVisible,
+                        djLevelVisible = djLevelVisible,
+                        scoreRateVisible = scoreRateVisible,
+                        scoreVisible = false,
+                        lastPlayDateVisible = false,
+                        verticalPadding = 5.dp,
+                        inlineAccessory = {
+                            SuggestionTarget(gain = "-${suggestion.pointsNeeded}") {
+                                IIDXDJLevelText(suggestion.targetDJLevel, playline(LineSize.caption))
+                            }
+                        },
+                        onClick = { open(suggestion.record, suggestion.level) }
                     )
-                },
-                onClick = { onNavigate(Routes.iidxAnalytics(Routes.IIDX_DETAIL_DJ_LEVEL_SUGGESTIONS)) }
-            )
-            val clearLamps = IIDXSuggestions.clearLampSuggestions(analytics.clearLampSuggestionCandidates, target)
-            SuggestionCard(
-                title = stringResource(R.string.analytics_suggestions_next_clear_lamp_target, target.value),
-                icon = Icons.Outlined.Verified,
-                iconColor = IIDXColors.clearTypeColor(target.value),
-                count = clearLamps.size,
-                previews = clearLamps.take(3).map {
-                    SuggestionPreview(
-                        title = it.title,
-                        detail = "${it.level.csvPrefix} · ${it.clearType}",
-                        value = "LEVEL ${it.difficulty}"
-                    )
-                },
-                onClick = { onNavigate(Routes.iidxAnalytics(Routes.IIDX_DETAIL_CLEAR_LAMP_SUGGESTIONS)) }
+                }
+            }
+        )
+        SuggestionCards.iidxClearLampCards.forEach { (id, target) ->
+            val suggestions = IIDXSuggestions.clearLampSuggestions(analytics.clearLampSuggestionCandidates, target)
+            add(
+                SuggestionSectionSpec(
+                    id = id,
+                    title = stringResource(R.string.analytics_suggestions_next_clear_lamp_target, target.value),
+                    canShare = suggestions.isNotEmpty(),
+                    onShare = { shareClearLamps(suggestions) }
+                ) {
+                    SuggestionRows(suggestions) { suggestion ->
+                        IIDXScoreRow(
+                            record = suggestion.record,
+                            level = suggestion.level,
+                            score = suggestion.record.slot(suggestion.level),
+                            scoreRate = suggestion.scoreRate,
+                            genreVisible = false,
+                            artistVisible = artistVisible,
+                            levelVisible = levelVisible,
+                            djLevelVisible = false,
+                            scoreRateVisible = false,
+                            scoreVisible = false,
+                            lastPlayDateVisible = false,
+                            showsMetadata = false,
+                            verticalPadding = 5.dp,
+                            onClick = { open(suggestion.record, suggestion.level) }
+                        )
+                    }
+                }
             )
         }
+        add(
+            SuggestionSectionSpec(
+                id = SuggestionCards.IIDX_NOT_PLAYED_RECENTLY,
+                title = stringResource(R.string.analytics_suggestions_not_played_recently),
+                canShare = analytics.longUnplayedSuggestions.isNotEmpty(),
+                onShare = { shareClearLamps(analytics.longUnplayedSuggestions) }
+            ) {
+                SuggestionRows(analytics.longUnplayedSuggestions) { suggestion ->
+                    IIDXScoreRow(
+                        record = suggestion.record,
+                        level = suggestion.level,
+                        score = suggestion.record.slot(suggestion.level),
+                        scoreRate = suggestion.scoreRate,
+                        genreVisible = false,
+                        artistVisible = artistVisible,
+                        levelVisible = levelVisible,
+                        djLevelVisible = djLevelVisible,
+                        scoreRateVisible = scoreRateVisible,
+                        scoreVisible = false,
+                        lastPlayDateVisible = false,
+                        verticalPadding = 5.dp,
+                        onClick = { open(suggestion.record, suggestion.level) }
+                    )
+                }
+            }
+        )
+    }
+    SuggestionSections(sections)
+
+    shareEntries?.let { entries ->
+        val profile by container.profileRepository.iidx.collectAsState()
+        ShareCardSheet(
+            game = Game.IIDX_ARCADE,
+            profile = profile.toShareCardProfile(playType),
+            playStyle = playType.displayName,
+            entries = entries,
+            onDismiss = { shareEntries = null }
+        )
     }
 }
 
@@ -321,7 +442,7 @@ internal fun AnalyticsSection(
     content: @Composable () -> Unit
 ) {
     val isExpanded = layout.isExpanded(section, isEditing)
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(DesignMetrics.gap)) {
         AnalyticsSectionHeader(
             title = title,
             isCollapsible = !isEditing,
@@ -335,18 +456,63 @@ internal fun AnalyticsSection(
 @Composable
 internal fun CardGrid(ids: List<String>, card: @Composable (String) -> Unit) {
     Column(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.padding(horizontal = DesignMetrics.horizontalInset),
+        verticalArrangement = Arrangement.spacedBy(DesignMetrics.gap)
     ) {
         ids.chunked(2).forEach { row ->
             Row(
                 modifier = Modifier.height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(DesignMetrics.gap)
             ) {
                 row.forEach { id ->
                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) { card(id) }
                 }
                 if (row.size == 1) Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun NoDataOverlay() {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        EmptyLabel(stringResource(R.string.analytics_no_data))
+    }
+}
+
+@Composable
+private fun LabeledBarRows(
+    rows: List<Pair<@Composable () -> Unit, List<ChartSegment>>>,
+    proportionalToMax: Boolean
+) {
+    if (rows.isEmpty()) {
+        NoDataOverlay()
+        return
+    }
+    val maxTotal = rows.maxOf { row -> row.second.sumOf { it.count } }.coerceAtLeast(1)
+    Column(modifier = Modifier.fillMaxSize()) {
+        rows.forEach { (label, segments) ->
+            val total = segments.sumOf { it.count }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(modifier = Modifier.width(30.dp), contentAlignment = Alignment.CenterEnd) { label() }
+                Row(modifier = Modifier.weight(1f)) {
+                    val fraction = if (proportionalToMax) total.toFloat() / maxTotal else 1f
+                    if (fraction > 0f) {
+                        SegmentedBar(
+                            segments = segments,
+                            modifier = Modifier.weight(fraction),
+                            height = DesignMetrics.barHeight,
+                            cornerRadius = 0.dp
+                        )
+                    }
+                    if (fraction < 1f) Spacer(modifier = Modifier.weight(1f - fraction))
+                }
             }
         }
     }
@@ -380,19 +546,21 @@ private fun OverviewCardContent(
                     .filter { (_, counts) -> counts.values.any { it > 0 } }
                     .keys.sorted().takeLast(3)
             }
-            StackedBarChart(
+            LabeledBarRows(
                 rows = populated.map { difficulty ->
-                    StackedRow(
-                        label = difficulty.toString(),
-                        segments = IIDXClearType.sortedWithoutNoPlay.map { clearType ->
-                            StackedSegment(
-                                clearType.value,
-                                analytics.clearTypePerDifficulty[difficulty]?.get(clearType.value) ?: 0,
-                                IIDXColors.clearTypeColor(clearType.value)
-                            )
-                        }
-                    )
-                }
+                    val label: @Composable () -> Unit = {
+                        LevelNumber(level = difficulty.toString(), size = 11.dp)
+                    }
+                    label to IIDXClearType.sortedWithoutNoPlay.map { clearType ->
+                        ChartSegment(
+                            clearType.value,
+                            analytics.clearTypePerDifficulty[difficulty]?.get(clearType.value) ?: 0,
+                            IIDXColors.clearTypeColor(clearType.value),
+                            isFullCombo = clearType == IIDXClearType.FULL_COMBO_CLEAR
+                        )
+                    }
+                },
+                proportionalToMax = true
             )
         }
         CARD_GRADE_BREAKDOWN -> OverviewCard(
@@ -403,13 +571,19 @@ private fun OverviewCardContent(
                 { onNavigate(Routes.iidxAnalytics(Routes.IIDX_DETAIL_GRADE_BREAKDOWN)) }
             }
         ) {
-            HorizontalBarChart(
-                entries = if (djLevelCardLevels.isEmpty()) {
-                    analytics.totalDJLevelCounts.filter { it.second > 0 }.take(3)
-                } else {
-                    analytics.totalDJLevelCounts.filter { it.first in djLevelCardLevels }
+            val counts = if (djLevelCardLevels.isEmpty()) {
+                analytics.totalDJLevelCounts.filter { it.second > 0 }.take(3)
+            } else {
+                analytics.totalDJLevelCounts.filter { it.first in djLevelCardLevels }
+            }
+            LabeledBarRows(
+                rows = counts.map { (djLevel, count) ->
+                    val label: @Composable () -> Unit = {
+                        IIDXDJLevelText(djLevel, playline(LineSize.caption2))
+                    }
+                    label to listOf(ChartSegment(djLevel, count, IIDXColors.djLevelColor(djLevel)))
                 },
-                colorFor = { IIDXColors.djLevelColor(it) }
+                proportionalToMax = true
             )
         }
         CARD_PROGRESS, CARD_SCORE_PROGRESS -> {
@@ -430,14 +604,7 @@ private fun OverviewCardContent(
                             .fillMaxSize()
                             .alpha(if (analytics.progress.isEmpty()) 0.25f else 1f)
                     )
-                    if (analytics.progress.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.analytics_no_data),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    if (analytics.progress.isEmpty()) NoDataOverlay()
                 }
             }
         }
@@ -473,18 +640,14 @@ private fun OverviewCardContent(
                                 Triple(stringResource(R.string.tower_keys), analytics.towerTotalKeyCount / 7, Palette.blue),
                                 Triple(stringResource(R.string.tower_scratch), analytics.towerTotalScratchCount, Palette.red)
                             ),
-                            annotationFor = { String.format(heightFormat, it) },
-                            modifier = chartModifier
+                            annotationFor = {
+                                if (analytics.towerEntries.isEmpty()) "" else String.format(heightFormat, it)
+                            },
+                            modifier = chartModifier,
+                            showLabels = false
                         )
                     }
-                    if (analytics.towerEntries.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.analytics_no_data),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    if (analytics.towerEntries.isEmpty()) NoDataOverlay()
                 }
             }
         }
@@ -517,95 +680,86 @@ private fun PerLevelCard(
             )
         }
     }
-    val trend = if (category.isClearType) {
-        trendPoints(analytics.clearTypeTrends.map { it.date to it.counts[difficulty].orEmpty() }) {
-            IIDXColors.clearTypeColor(it)
-        }
-    } else {
-        trendPoints(analytics.djLevelTrends.map { it.date to it.counts[difficulty].orEmpty() }) {
-            IIDXColors.djLevelColor(it)
-        }
-    }
-    val shape = RoundedCornerShape(16.dp)
-    val body: @Composable () -> Unit = {
+    RailCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(72.dp)
+                .defaultMinSize(minHeight = DesignMetrics.perLevelHeight)
         ) {
-            StackedAreaChart(
-                points = trend,
-                showAxes = false,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = 20.dp)
-                    .alpha(if (category.showsBar) 0.2f else 1f)
-            )
+            if (!category.showsBar) {
+                val trend = if (category.isClearType) {
+                    trendPoints(analytics.clearTypeTrends.map { it.date to it.counts[difficulty].orEmpty() }) {
+                        IIDXColors.clearTypeColor(it)
+                    }
+                } else {
+                    trendPoints(analytics.djLevelTrends.map { it.date to it.counts[difficulty].orEmpty() }) {
+                        IIDXColors.djLevelColor(it)
+                    }
+                }
+                StackedAreaChart(
+                    points = trend,
+                    showAxes = false,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .padding(start = 120.dp)
+                )
+            }
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(12.dp)
+                    .fillMaxWidth()
+                    .padding(DesignMetrics.cardPadding),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = "LEVEL $difficulty",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = "|",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    Text(
-                        text = stringResource(
+                    LevelNumberBadge(level = difficulty.toString())
+                    CardLabel(
+                        stringResource(
                             if (category.isClearType) R.string.analytics_clear_type else R.string.analytics_dj_level
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     )
+                    if (category.showsBar) {
+                        SegmentedBar(
+                            segments = segments,
+                            modifier = Modifier.weight(1f),
+                            height = DesignMetrics.barHeight,
+                            cornerRadius = 0.dp,
+                            gap = DesignMetrics.barSegmentGap
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.weight(1f))
                 if (category.showsBar) {
-                    SegmentedBar(segments = segments)
-                    Row(
-                        modifier = Modifier.padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        segments.filter { it.count > 0 }.take(4).forEach { segment ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                if (category.isClearType) {
-                                    IIDXClearTypeText(
-                                        clearType = segment.key,
-                                        label = segment.label,
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                } else {
-                                    IIDXDJLevelText(
-                                        djLevel = segment.key,
-                                        style = MaterialTheme.typography.labelSmall
+                    SquashedHorizontally(modifier = Modifier.fillMaxWidth()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            segments.filter { it.count > 0 }.take(4).forEach { segment ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    if (category.isClearType) {
+                                        IIDXClearTypeText(
+                                            clearType = segment.key,
+                                            label = segment.label,
+                                            style = playline(LineSize.caption2)
+                                        )
+                                    } else {
+                                        IIDXDJLevelText(djLevel = segment.key, style = playline(LineSize.caption2))
+                                    }
+                                    Text(
+                                        text = segment.count.toString(),
+                                        style = scoreline(10.sp, LineWeight.bold, LineWidth.CONDENSED),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1
                                     )
                                 }
-                                Text(
-                                    text = segment.count.toString(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold
-                                )
                             }
                         }
                     }
                 }
             }
         }
-    }
-    if (onClick != null) {
-        ElevatedCard(onClick = onClick, shape = shape) { body() }
-    } else {
-        ElevatedCard(shape = shape) { body() }
     }
 }
 
@@ -631,20 +785,6 @@ internal fun newEntryTitle(kind: IIDXNewEntryKind): String = when (kind) {
     IIDXNewEntryKind.HARD_CLEAR -> IIDXClearType.HARD_CLEAR.value
     IIDXNewEntryKind.EX_HARD_CLEAR -> IIDXClearType.EX_HARD_CLEAR.value
     IIDXNewEntryKind.FAILED -> IIDXClearType.FAILED.value
-}
-
-private fun newEntryIcon(kind: IIDXNewEntryKind): ImageVector = when (kind) {
-    IIDXNewEntryKind.HIGH_SCORES -> Icons.Outlined.EmojiEvents
-    IIDXNewEntryKind.CLEAR_LAMPS -> Icons.Outlined.Verified
-    IIDXNewEntryKind.SCORE_UPDATES -> Icons.Outlined.ArrowCircleUp
-    IIDXNewEntryKind.AAA, IIDXNewEntryKind.AA, IIDXNewEntryKind.A -> Icons.Outlined.WorkspacePremium
-    IIDXNewEntryKind.FULL_COMBO_CLEAR -> Icons.Outlined.StarOutline
-    IIDXNewEntryKind.CLEAR -> Icons.Outlined.CheckCircle
-    IIDXNewEntryKind.EASY_CLEAR -> Icons.Outlined.VerifiedUser
-    IIDXNewEntryKind.ASSIST_CLEAR -> Icons.Outlined.Bolt
-    IIDXNewEntryKind.HARD_CLEAR -> Icons.Outlined.Speed
-    IIDXNewEntryKind.EX_HARD_CLEAR -> Icons.Outlined.Whatshot
-    IIDXNewEntryKind.FAILED -> Icons.Outlined.Report
 }
 
 @Composable

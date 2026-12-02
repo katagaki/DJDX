@@ -29,8 +29,7 @@ struct SDVXScoreRow<Accessory: View>: View {
                 HStack(alignment: .center, spacing: 6.0) {
                     if record.gradeEnum != .none && record.gradeEnum != .unknown {
                         Text(verbatim: record.grade)
-                            .fontWidth(.expanded)
-                            .fontWeight(.black)
+                            .font(.playline(.caption))
                             .sdvxGradeText()
                             .fixedSize()
                     }
@@ -49,6 +48,7 @@ struct SDVXScoreRow<Accessory: View>: View {
                         .fixedSize()
                 }
                 .font(.caption)
+                .squashedHorizontally()
                 accessory
                     .font(.caption)
             }

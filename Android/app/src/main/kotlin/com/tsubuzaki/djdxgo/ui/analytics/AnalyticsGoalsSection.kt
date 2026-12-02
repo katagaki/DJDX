@@ -30,13 +30,11 @@ import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -74,7 +72,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.tsubuzaki.djdxgo.AppContainer
+import androidx.compose.foundation.border
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.sp
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.ui.common.DesignMetrics
+import com.tsubuzaki.djdxgo.ui.common.RailCard
+import com.tsubuzaki.djdxgo.ui.theme.LineSize
+import com.tsubuzaki.djdxgo.ui.theme.playline
+import com.tsubuzaki.djdxgo.ui.theme.scoreline
 import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.data.SettingsKeys
 import com.tsubuzaki.djdxgo.data.analytics.AnalyticsGoal
@@ -115,26 +123,30 @@ fun AnalyticsGoalsSection(
     }
     var isAddingGoal by remember { mutableStateOf(false) }
 
+    val isVisible by rememberSetting(SettingsKeys.sectionGoalsVisible, true)
+    if (!isVisible) return
     Column(
-        modifier = Modifier.padding(top = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.padding(top = DesignMetrics.sectionGap),
+        verticalArrangement = Arrangement.spacedBy(DesignMetrics.gap)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AnalyticsSectionHeader(
-                title = stringResource(R.string.goals_title),
-                isCollapsible = true,
-                isExpanded = !isCollapsed,
-                onToggle = { scope.launch { context.setSetting(SettingsKeys.analyticsGoalsCollapsed, !isCollapsed) } },
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = { isAddingGoal = true }, modifier = Modifier.padding(end = 8.dp)) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.goals_add))
+        AnalyticsSectionHeader(
+            title = stringResource(R.string.goals_title),
+            isCollapsible = true,
+            isExpanded = !isCollapsed,
+            onToggle = { scope.launch { context.setSetting(SettingsKeys.analyticsGoalsCollapsed, !isCollapsed) } },
+            actions = {
+                IconButton(
+                    onClick = { isAddingGoal = true },
+                    modifier = Modifier.size(DesignMetrics.sectionHeaderIconSize)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.goals_add))
+                }
             }
-        }
+        )
         if (!isCollapsed) {
             Column(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.padding(horizontal = DesignMetrics.horizontalInset),
+                verticalArrangement = Arrangement.spacedBy(DesignMetrics.gap)
             ) {
                 if (gameGoals.isEmpty()) {
                     EmptyGoalCard(onClick = { isAddingGoal = true })
@@ -162,7 +174,7 @@ fun AnalyticsGoalsSection(
 
 @Composable
 private fun EmptyGoalCard(onClick: () -> Unit) {
-    ElevatedCard(onClick = onClick, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+    RailCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -170,7 +182,6 @@ private fun EmptyGoalCard(onClick: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Icon(Icons.Outlined.Flag, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(
                 text = stringResource(R.string.goals_empty_title),
                 style = MaterialTheme.typography.titleSmall,
@@ -222,47 +233,54 @@ private fun AnalyticsGoalStatus.icon(): ImageVector = when (this) {
 
 @Composable
 private fun StatusBadge(status: AnalyticsGoalStatus, isLarge: Boolean = false) {
-    val contentColor = if (status == AnalyticsGoalStatus.ACHIEVED) Color.Black else Color.White
-    val style = if (isLarge) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelSmall
+    val isNeutral = status == AnalyticsGoalStatus.NOT_STARTED
+    val color = status.color()
+    val top = Color(0xFF2A2D33)
+    val bottom = Color(0xFF111215)
+    val fill = if (isNeutral) {
+        Brush.verticalGradient(listOf(top, bottom))
+    } else {
+        Brush.verticalGradient(listOf(lerp(color, top, 0.72f), lerp(color, bottom, 0.82f)))
+    }
+    val foreground = if (isNeutral) Color.White.copy(alpha = 0.75f) else lerp(color, Color.White, 0.35f)
+    val shape = RoundedCornerShape(if (isLarge) 6.dp else 4.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (isLarge) 5.dp else 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (isLarge) 5.dp else 3.5.dp),
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(status.color())
-            .padding(horizontal = if (isLarge) 12.dp else 8.dp, vertical = if (isLarge) 6.dp else 4.dp)
+            .clip(shape)
+            .background(fill)
+            .border(1.dp, if (isNeutral) Color.White.copy(alpha = 0.25f) else color.copy(alpha = 0.6f), shape)
+            .height(if (isLarge) 32.dp else 20.dp)
+            .padding(horizontal = if (isLarge) 10.dp else 6.dp)
     ) {
         Icon(
             imageVector = status.icon(),
             contentDescription = null,
-            tint = contentColor,
+            tint = foreground,
             modifier = Modifier.size(if (isLarge) 16.dp else 12.dp)
         )
         Text(
             text = status.label(),
-            style = style.gameFont(),
+            style = (if (isLarge) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelSmall)
+                .gameFont(),
             fontWeight = FontWeight.ExtraBold,
-            color = contentColor,
+            color = foreground,
             maxLines = 1
         )
     }
 }
 
 @Composable
-private fun GoalProgressBar(progress: Double, pace: Double, color: Color) {
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+private fun GoalProgressBar(progress: Double, pace: Double, color: Color, modifier: Modifier = Modifier) {
+    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     val markerColor = MaterialTheme.colorScheme.onSurface
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(14.dp)
-    ) {
-        val barHeight = 8.dp.toPx()
-        val y = size.height / 2f
-        drawLine(trackColor, Offset(barHeight / 2f, y), Offset(size.width - barHeight / 2f, y), barHeight, StrokeCap.Round)
+    Canvas(modifier = modifier.height(15.dp)) {
+        val barHeight = 11.dp.toPx()
+        val top = (size.height - barHeight) / 2f
+        drawRect(trackColor, Offset(0f, top), Size(size.width, barHeight))
         if (progress > 0) {
-            val end = (size.width * progress.toFloat()).coerceAtLeast(barHeight)
-            drawLine(color, Offset(barHeight / 2f, y), Offset(end - barHeight / 2f, y), barHeight, StrokeCap.Round)
+            drawRect(color, Offset(0f, top), Size(size.width * progress.toFloat().coerceIn(0f, 1f), barHeight))
         }
         val x = (size.width * pace.toFloat()).coerceIn(1f, size.width - 1f)
         drawLine(markerColor, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
@@ -270,57 +288,47 @@ private fun GoalProgressBar(progress: Double, pace: Double, color: Color) {
 }
 
 @Composable
-private fun AnalyticsGoalCard(progress: AnalyticsGoalProgress, onClick: () -> Unit) {
+internal fun AnalyticsGoalCard(progress: AnalyticsGoalProgress, onClick: (() -> Unit)?) {
     val goal = progress.goal
-    ElevatedCard(onClick = onClick, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+    RailCard(
+        modifier = Modifier.fillMaxWidth(),
+        railColor = if (progress.status == AnalyticsGoalStatus.NOT_STARTED) null else progress.status.color(),
+        onClick = onClick
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 AnalyticsGoalTitle(
                     goal = goal,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = playline(LineSize.caption),
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 StatusBadge(progress.status)
             }
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = goal.formatted(progress.current),
-                    style = MaterialTheme.typography.headlineSmall.gameFont(),
-                    fontWeight = FontWeight.Black
-                )
-                Text(
-                    text = "/ ${goal.formatted(goal.target)}",
-                    style = MaterialTheme.typography.bodyMedium.gameFont(),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 2.dp)
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                Text(
-                    text = stringResource(R.string.goals_days_left, progress.daysLeft),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 2.dp)
-                )
-            }
-            GoalProgressBar(progress.progressFraction, progress.timeFraction, progress.status.color())
-            Row {
-                Text(
-                    text = stringResource(R.string.goals_pace, goal.formatted(progress.expected)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(text = goal.formatted(progress.current), style = scoreline(13.sp), maxLines = 1)
+                    Text(
+                        text = "/ ${goal.formatted(goal.target)}",
+                        style = scoreline(13.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+                GoalProgressBar(
+                    progress.progressFraction, progress.timeFraction, progress.status.color(),
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = stringResource(R.string.goals_due, goal.deadline.toLocalDate().format(shortDateFormatter)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = stringResource(R.string.goals_days, progress.daysLeft),
+                    style = scoreline(13.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
                 )
             }
         }

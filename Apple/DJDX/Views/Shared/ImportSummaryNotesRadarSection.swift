@@ -8,7 +8,7 @@ struct ImportSummaryNotesRadarSection: View {
         VStack(spacing: 12.0) {
             VStack(alignment: .leading, spacing: 4.0) {
                 HStack {
-                    Text(verbatim: "NOTES RADAR (\(notesRadar.playType))")
+                    Text(verbatim: "\(String(localized: "Shared.IIDX.NotesRadar")) (\(notesRadar.playType))")
                         .font(.radarline(.caption))
                     Spacer()
                     if let previousRadar = notesRadar.previousRadar {

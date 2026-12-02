@@ -17,12 +17,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.ui.common.EmptyLabel
+import com.tsubuzaki.djdxgo.ui.theme.LineSize
+import com.tsubuzaki.djdxgo.ui.theme.scoreline
 import com.tsubuzaki.djdxgo.data.TrendPoint
 import com.tsubuzaki.djdxgo.ui.common.HistoryLineChart
 import com.tsubuzaki.djdxgo.ui.theme.Palette
@@ -43,8 +45,7 @@ private fun trendBounds(points: List<TrendPoint>): Pair<Float, Float> {
 internal fun ColumnScope.TrendCardContent(points: List<TrendPoint>, color: Color, format: (Double) -> String) {
     Text(
         text = points.lastOrNull()?.let { format(it.value) } ?: "-",
-        style = MaterialTheme.typography.titleLarge.gameFont(GameFontWidth.EXPANDED),
-        fontWeight = FontWeight.Black,
+        style = scoreline(LineSize.title3),
         color = if (points.isEmpty()) {
             MaterialTheme.colorScheme.onSurfaceVariant
         } else {
@@ -69,13 +70,7 @@ internal fun ColumnScope.TrendCardContent(points: List<TrendPoint>, color: Color
                 .padding(top = 4.dp)
         )
         if (points.isEmpty()) {
-            Text(
-                text = stringResource(R.string.analytics_no_data),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.alpha(0.8f)
-            )
+            EmptyLabel(stringResource(R.string.analytics_no_data))
         }
     }
 }

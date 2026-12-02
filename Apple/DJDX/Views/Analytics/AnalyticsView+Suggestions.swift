@@ -123,6 +123,7 @@ struct IIDXDJLevelSuggestionRow: View {
                                score: suggestion.score, scoreRate: suggestion.scoreRate) {
             AnalyticsSuggestionTarget(isInline: true) {
                 IIDXMetallicText.djLevel(suggestion.targetDJLevel)
+                    .playline(.caption)
                 AnalyticsSuggestionGain(text: "-\(suggestion.pointsNeeded)")
             }
         }

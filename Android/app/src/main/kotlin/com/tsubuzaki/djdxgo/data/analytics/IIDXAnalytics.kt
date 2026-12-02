@@ -120,7 +120,8 @@ data class IIDXAnalyticsData(
     val progress: List<IIDXProgressPoint> = emptyList(),
     val towerEntries: List<IIDXTowerEntry> = emptyList(),
     val djLevelSuggestions: List<IIDXDJLevelSuggestion> = emptyList(),
-    val clearLampSuggestionCandidates: List<IIDXClearLampSuggestion> = emptyList()
+    val clearLampSuggestionCandidates: List<IIDXClearLampSuggestion> = emptyList(),
+    val longUnplayedSuggestions: List<IIDXClearLampSuggestion> = emptyList()
 ) {
     fun newEntries(kind: IIDXNewEntryKind): List<IIDXNewEntry> = newEntries[kind].orEmpty()
 
@@ -162,8 +163,9 @@ object IIDXAnalytics {
         return levelCounts(dao, groups, playType, filters).copy(
             newEntries = newEntries(dao, groups, playType, filters),
             progress = progress(dao, groups, playType, filters),
-            djLevelSuggestions = suggestions?.first.orEmpty(),
-            clearLampSuggestionCandidates = suggestions?.second.orEmpty()
+            djLevelSuggestions = suggestions?.djLevels.orEmpty(),
+            clearLampSuggestionCandidates = suggestions?.clearLamps.orEmpty(),
+            longUnplayedSuggestions = suggestions?.longUnplayed.orEmpty()
         )
     }
 

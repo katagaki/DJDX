@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.compose.foundation.isSystemInDarkTheme
+import com.tsubuzaki.djdxgo.ui.theme.RadarlineFont
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -20,8 +22,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tsubuzaki.djdxgo.data.RadarAxis
 import com.tsubuzaki.djdxgo.data.RadarData
-import com.tsubuzaki.djdxgo.ui.theme.GameFontWidth
-import com.tsubuzaki.djdxgo.ui.theme.GameFonts
 import com.tsubuzaki.djdxgo.ui.theme.RadarColors
 import kotlin.math.PI
 import kotlin.math.cos
@@ -38,7 +38,7 @@ private fun angle(axis: RadarAxis): Double =
 fun rememberRadarLabelTypeface(): Typeface {
     val resolver = LocalFontFamilyResolver.current
     return remember(resolver) {
-        resolver.resolve(GameFonts.family(GameFontWidth.EXPANDED), FontWeight.Black).value as Typeface
+        resolver.resolve(RadarlineFont.family(), FontWeight.Black).value as Typeface
     }
 }
 
@@ -48,12 +48,14 @@ fun RadarChart(
     color: Color,
     modifier: Modifier = Modifier,
     labelSize: Dp = 12.dp,
-    lineWidth: Dp = 2.dp
+    lineWidth: Dp = 2.dp,
+    inset: Dp = 30.dp,
+    darkLabels: Boolean = isSystemInDarkTheme()
 ) {
     val density = LocalDensity.current
     val labelSizePx = with(density) { labelSize.toPx() }
     val lineWidthPx = with(density) { lineWidth.toPx() }
-    val insetPx = with(density) { 30.dp.toPx() }
+    val insetPx = with(density) { inset.toPx() }
     val labelTypeface = rememberRadarLabelTypeface()
     Canvas(modifier = modifier) {
         drawIntoCanvas { canvas ->
@@ -66,7 +68,8 @@ fun RadarChart(
                 labelSizePx = labelSizePx,
                 labelTypeface = labelTypeface,
                 lineWidthPx = lineWidthPx,
-                insetPx = insetPx
+                insetPx = insetPx,
+                darkLabels = darkLabels
             )
         }
     }
@@ -81,7 +84,8 @@ fun drawRadar(
     labelSizePx: Float,
     labelTypeface: Typeface,
     lineWidthPx: Float,
-    insetPx: Float
+    insetPx: Float,
+    darkLabels: Boolean = true
 ) {
     val chartSize = min(width - insetPx, height - insetPx).coerceAtLeast(1f)
     val centerX = width / 2f
@@ -123,8 +127,13 @@ fun drawRadar(
         val tipX = centerX + radius * cos(theta).toFloat()
         val tipY = centerY + radius * sin(theta).toFloat()
         val axisColor = RadarColors.axisColor(axis)
-        textPaint.color = lerp(axisColor, Color.White, 0.6f).toArgb()
-        textPaint.setShadowLayer(labelSizePx / 3f, 0f, 0f, axisColor.toArgb())
+        if (darkLabels) {
+            textPaint.color = lerp(axisColor, Color.White, 0.6f).toArgb()
+            textPaint.setShadowLayer(labelSizePx / 3f, 0f, 0f, axisColor.toArgb())
+        } else {
+            textPaint.color = lerp(axisColor, Color.Black, 0.18f).toArgb()
+            textPaint.setShadowLayer(labelSizePx / 4f, 0f, 0f, axisColor.copy(alpha = 0.35f).toArgb())
+        }
         val textWidth = textPaint.measureText(axis.label)
         val horizontalCos = cos(theta)
         val anchoredX = when {

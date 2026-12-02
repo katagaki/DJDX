@@ -10,41 +10,6 @@ struct ScoreHistoryThreshold: Identifiable {
     var id: String { label }
 }
 
-struct ScoreHistoryRows: View {
-
-    var history: [Date: Int]
-    var yDomain: ClosedRange<Double>
-    var thresholds: [ScoreHistoryThreshold] = []
-
-    @State private var isShowingHistory: Bool = false
-
-    var body: some View {
-        if history.count >= 2 {
-            Button {
-                withAnimation(.smooth.speed(2.0)) {
-                    isShowingHistory.toggle()
-                }
-            } label: {
-                HStack {
-                    Image(systemName: "clock.arrow.trianglehead.counterclockwise.rotate.90")
-                    Text("Scores.Viewer.ShowHistory")
-                        .foregroundStyle(.primary)
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .rotationEffect(.degrees(isShowingHistory ? 90.0 : 0.0))
-                        .foregroundStyle(.secondary)
-                }
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            if isShowingHistory {
-                ScoreHistoryChart(history: history, yDomain: yDomain, thresholds: thresholds)
-                    .listRowInsets(.init(top: 18.0, leading: 20.0, bottom: 18.0, trailing: 20.0))
-            }
-        }
-    }
-}
-
 struct ScoreHistoryChart: View {
 
     var history: [Date: Int]
@@ -52,6 +17,7 @@ struct ScoreHistoryChart: View {
     var thresholds: [ScoreHistoryThreshold] = []
     var height: CGFloat = 200.0
     var tint: Color = .accentColor
+    var valueLabel: (Int) -> String = { String($0) }
 
     @ScaledMetric(relativeTo: .caption2) private var thresholdLabelHeight: CGFloat = 16.0
 
@@ -141,9 +107,11 @@ struct ScoreHistoryChart: View {
                     .interpolationMethod(.stepEnd)
                     .foregroundStyle(tint)
                     .lineStyle(StrokeStyle(lineWidth: 1.5))
-                PointMark(x: .value("Shared.Date", date), y: .value("Shared.Score", Double(score)))
-                    .foregroundStyle(tint)
-                    .symbolSize(18.0)
+                if sortedHistory.count == 1 {
+                    PointMark(x: .value("Shared.Date", date), y: .value("Shared.Score", Double(score)))
+                        .foregroundStyle(tint)
+                        .symbolSize(18.0)
+                }
             }
             ForEach(placedThresholds) { item in
                 RuleMark(y: .value(item.threshold.label, item.threshold.value))
@@ -184,7 +152,7 @@ struct ScoreHistoryChart: View {
                 AxisGridLine().foregroundStyle(Color.hairline)
                 AxisValueLabel {
                     if let score = value.as(Int.self) {
-                        Text(verbatim: String(score))
+                        Text(verbatim: valueLabel(score))
                             .font(.scoreline(size: 9.0, weight: .bold))
                     }
                 }

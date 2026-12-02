@@ -1,9 +1,6 @@
 package com.tsubuzaki.djdxgo.ui.games
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,10 +9,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import com.tsubuzaki.djdxgo.AppContainer
+import androidx.compose.ui.unit.dp
 import com.tsubuzaki.djdxgo.R
 import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.data.ddr.DDRClearLamp
@@ -25,6 +21,7 @@ import com.tsubuzaki.djdxgo.data.ddr.DDRSongRecord
 import com.tsubuzaki.djdxgo.ui.common.ChartNotesCard
 import com.tsubuzaki.djdxgo.ui.common.HistoryGuide
 import com.tsubuzaki.djdxgo.ui.common.ScoreHistoryCard
+import com.tsubuzaki.djdxgo.ui.common.SectionHeader
 import com.tsubuzaki.djdxgo.ui.common.zoomedHistoryMinimum
 import com.tsubuzaki.djdxgo.ui.theme.DDRColors
 import com.tsubuzaki.djdxgo.ui.theme.Palette
@@ -78,21 +75,11 @@ fun DDRScoreViewerScreen(
                     selectedIndex = selectedIndex.coerceIn(0, records.size - 1),
                     onSelect = { selectedIndex = it }
                 ) { segment ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = if (segment.level > 0) segment.level.toString() else "-",
-                            color = DDRColors.difficultyColor(segment.difficulty),
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = segment.difficulty,
-                            color = DDRColors.difficultyColor(segment.difficulty),
-                            fontWeight = FontWeight.Black,
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1
-                        )
-                    }
+                    SelectorLabel(
+                        level = if (segment.level > 0) segment.level.toString() else "-",
+                        name = segment.difficulty,
+                        color = DDRColors.difficultyColor(segment.difficulty)
+                    )
                 }
             }
         } else {
@@ -128,6 +115,7 @@ fun DDRScoreViewerScreen(
                     color = Palette.orange
                 )
             }
+            SectionHeader(title = stringResource(R.string.scores_viewer_section_chart), inset = 0.dp)
             ScoreHistoryCard(
                 scores = history,
                 minScore = zoomedHistoryMinimum(history, 50_000, DDR_MAX_SCORE),

@@ -15,6 +15,7 @@ object Routes {
 
     const val IIDX_VIEWER = "viewer/iidx?title={title}&playType={playType}&level={level}&date={date}"
     const val SDVX_VIEWER = "viewer/sdvx?title={title}&date={date}&difficulty={difficulty}"
+    const val POLARIS_CHORD_VIEWER = "viewer/polaris?title={title}&date={date}&difficulty={difficulty}"
     const val DDR_VIEWER = "viewer/ddr?songIndex={songIndex}&date={date}&style={style}&difficulty={difficulty}"
     const val TEXTAGE_VIEWER = "viewer/textage?legacy={legacy}&chart={chart}"
     const val SDVX_IN_VIEWER = "viewer/sdvxin?legacy={legacy}&viewer={viewer}&data={data}"
@@ -29,15 +30,12 @@ object Routes {
     const val IIDX_DETAIL_DJ_LEVEL_LEVEL = "djLevelLevel"
     const val IIDX_DETAIL_NEW_ENTRIES = "newEntries"
     const val IIDX_DETAIL_PROGRESS = "progress"
-    const val IIDX_DETAIL_DJ_LEVEL_SUGGESTIONS = "djLevelSuggestions"
-    const val IIDX_DETAIL_CLEAR_LAMP_SUGGESTIONS = "clearLampSuggestions"
 
     const val CHART_DETAIL_CLEAR_BREAKDOWN = "clearBreakdown"
     const val CHART_DETAIL_GRADE_BREAKDOWN = "gradeBreakdown"
     const val CHART_DETAIL_NEW_HIGH_SCORES = "newHighScores"
     const val CHART_DETAIL_NEW_CLEARS = "newClears"
     const val CHART_DETAIL_NEW_GRADES = "newGrades"
-    const val CHART_DETAIL_SUGGESTIONS = "suggestions"
     const val CHART_DETAIL_TREND = "trend"
 
     const val TOWER_RECENT = "recent"
@@ -49,6 +47,9 @@ object Routes {
 
     fun sdvxViewer(title: String, date: Long, difficulty: String): String =
         "viewer/sdvx?title=${Uri.encode(title)}&date=$date&difficulty=${Uri.encode(difficulty)}"
+
+    fun polarisChordViewer(title: String, date: Long, difficulty: String): String =
+        "viewer/polaris?title=${Uri.encode(title)}&date=$date&difficulty=${Uri.encode(difficulty)}"
 
     fun ddrViewer(songIndex: String, date: Long, style: String, difficulty: String): String =
         "viewer/ddr?songIndex=${Uri.encode(songIndex)}&date=$date" +

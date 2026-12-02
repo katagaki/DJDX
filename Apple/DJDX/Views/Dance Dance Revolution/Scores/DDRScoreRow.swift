@@ -35,8 +35,7 @@ struct DDRScoreRow<Accessory: View>: View {
                         Divider().frame(maxHeight: 14.0)
                         Text(record.rankDisplay)
                             .foregroundStyle(DDRSongRecord.rankColor(forStem: record.rank))
-                            .fontWidth(.expanded)
-                            .fontWeight(.black)
+                            .font(.playline(.caption))
                             .fixedSize()
                     }
                     if !record.clearDisplay.isEmpty {
@@ -48,6 +47,7 @@ struct DDRScoreRow<Accessory: View>: View {
                     }
                 }
                 .font(.caption)
+                .squashedHorizontally()
                 accessory
                     .font(.caption)
             }

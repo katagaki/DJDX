@@ -19,11 +19,8 @@ struct TierListView: View {
     @State var isLoading: Bool = true
     @State var searchTerm: String = ""
 
-    @State var isEnteringShareCode: Bool = false
-    @State var shareCodeEntry: String = ""
     @State var pendingShare: TierListShare?
     @State var isConfirmingImport: Bool = false
-    @State var isImportFailed: Bool = false
     @State var isConfirmingReset: Bool = false
     @State var exportedImage: ExportedRadarImage?
     @State var isExportFailed: Bool = false
@@ -115,17 +112,6 @@ struct TierListView: View {
                 isConfirmingImport = true
             }
         }
-        .alert("TierList.Import.EnterCode", isPresented: $isEnteringShareCode) {
-            TextField("TierList.Import.Placeholder", text: $shareCodeEntry)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-            Button("Shared.Import") {
-                beginImport(shareCodeEntry)
-            }
-            Button("Shared.Cancel", role: .cancel) {
-                shareCodeEntry = ""
-            }
-        }
         .alert("TierList.Import.Confirm.Title", isPresented: $isConfirmingImport, presenting: pendingShare) { share in
             Button("TierList.Import.Confirm.Replace", role: .destructive) {
                 applyImport(share)
@@ -135,11 +121,6 @@ struct TierListView: View {
             }
         } message: { share in
             Text("TierList.Import.Confirm.Subtitle.\(description(of: share))")
-        }
-        .alert("TierList.Import.Failed", isPresented: $isImportFailed) {
-            Button("Shared.OK", role: .cancel) {
-                // Dismisses the alert; no further action needed
-            }
         }
         .sheet(item: $exportedImage) { image in
             ExportShareSheet(url: image.url)
@@ -285,18 +266,6 @@ struct TierListView: View {
                 exportImage()
             }
             .disabled(list.isEmpty)
-            Button("TierList.Share.CopyCode", systemImage: "doc.on.doc") {
-                UIPasteboard.general.string = TierListShare(key: key, list: list).code
-            }
-            .disabled(list.isEmpty)
-            Divider()
-            Button("TierList.Import.FromClipboard", systemImage: "doc.on.clipboard") {
-                beginImport(UIPasteboard.general.string ?? "")
-            }
-            Button("TierList.Import.EnterCode", systemImage: "keyboard") {
-                shareCodeEntry = ""
-                isEnteringShareCode = true
-            }
             Divider()
             Button("TierList.Reset", systemImage: "arrow.counterclockwise", role: .destructive) {
                 isConfirmingReset = true
@@ -384,15 +353,6 @@ struct TierListView: View {
             level = levels.last ?? ""
         }
         isLoading = false
-    }
-
-    func beginImport(_ input: String) {
-        guard let share = TierListShare.decode(input) else {
-            isImportFailed = true
-            return
-        }
-        pendingShare = share
-        isConfirmingImport = true
     }
 
     func applyImport(_ share: TierListShare) {

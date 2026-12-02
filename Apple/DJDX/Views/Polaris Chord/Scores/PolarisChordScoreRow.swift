@@ -29,8 +29,7 @@ struct PolarisChordScoreRow: View {
                         Divider().frame(maxHeight: 14.0)
                         Text(verbatim: record.grade)
                             .foregroundStyle(record.gradeEnum.style(colorScheme: colorScheme))
-                            .fontWidth(.expanded)
-                            .fontWeight(.black)
+                            .font(.playline(.caption))
                     }
                     Divider().frame(maxHeight: 14.0)
                     Text(verbatim: record.clearTypeEnum.abbreviation)

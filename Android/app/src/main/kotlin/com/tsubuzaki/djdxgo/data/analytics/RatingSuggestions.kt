@@ -44,7 +44,8 @@ data class ChartSuggestion(
     val gainText: String,
     val pointsNeeded: Int? = null,
     val currentValue: Int = 0,
-    val targetValue: Int = 0
+    val targetValue: Int = 0,
+    val record: Any? = null
 )
 
 fun SDVXVolforce.gainText(gain: Int): String = String.format(Locale.ROOT, "+%.3f", gain / 1000.0)
@@ -73,7 +74,8 @@ fun SDVXVolforce.suggestions(allRecords: List<SDVXSongRecord>, candidates: List<
             target = target.first.value,
             gain = gain,
             gainText = gainText(gain),
-            pointsNeeded = target.second - record.highScore
+            pointsNeeded = target.second - record.highScore,
+            record = record
         )
     }.sortedWith(compareByDescending<ChartSuggestion> { it.gain }.thenBy { it.pointsNeeded })
 }
@@ -104,26 +106,31 @@ fun DDRFlareSkill.suggestions(
             gain = gain,
             gainText = "+$gain",
             currentValue = record.flareSkill,
-            targetValue = targetSkill
+            targetValue = targetSkill,
+            record = record
         )
     }.sortedWith(compareByDescending<ChartSuggestion> { it.gain }.thenBy { it.level.toIntOrNull() ?: 0 })
 }
 
 data class IIDXDJLevelSuggestion(
-    val title: String,
+    val record: IIDXSongRecord,
     val level: IIDXLevel,
     val difficulty: Int,
     val score: Int,
+    val scoreRate: Float?,
     val currentDJLevel: String,
     val targetDJLevel: String,
     val targetScore: Int
 ) {
+    val title: String
+        get() = record.title
+
     val pointsNeeded: Int
         get() = targetScore - score
 }
 
 data class IIDXClearLampSuggestion(
-    val title: String,
+    val record: IIDXSongRecord,
     val level: IIDXLevel,
     val difficulty: Int,
     val score: Int,
@@ -131,9 +138,18 @@ data class IIDXClearLampSuggestion(
     val scoreRate: Float? = null,
     val missCount: Int = 0
 ) {
+    val title: String
+        get() = record.title
+
     val missSortKey: Int
         get() = if (missCount > 0) missCount else Int.MAX_VALUE
 }
+
+data class IIDXSuggestionSet(
+    val djLevels: List<IIDXDJLevelSuggestion> = emptyList(),
+    val clearLamps: List<IIDXClearLampSuggestion> = emptyList(),
+    val longUnplayed: List<IIDXClearLampSuggestion> = emptyList()
+)
 
 object IIDXSuggestions {
     private val djLevelThresholds = listOf(
@@ -168,7 +184,7 @@ object IIDXSuggestions {
         songs: List<IIDXSong>,
         playType: IIDXPlayType,
         filters: IIDXFilterOptions
-    ): Pair<List<IIDXDJLevelSuggestion>, List<IIDXClearLampSuggestion>> {
+    ): IIDXSuggestionSet {
         val songsByTitle = songs.associateBy { it.titleCompact }
         val djLevels = mutableListOf<IIDXDJLevelSuggestion>()
         val clearLamps = mutableListOf<IIDXClearLampSuggestion>()
@@ -182,7 +198,7 @@ object IIDXSuggestions {
                 if (score.clearType != IIDXClearType.NO_PLAY.value) {
                     clearLamps.add(
                         IIDXClearLampSuggestion(
-                            title = record.title,
+                            record = record,
                             level = level,
                             difficulty = score.difficulty,
                             score = score.score,
@@ -198,10 +214,11 @@ object IIDXSuggestions {
                     .firstOrNull { threshold(it, maxScore) > score.score } ?: continue
                 djLevels.add(
                     IIDXDJLevelSuggestion(
-                        title = record.title,
+                        record = record,
                         level = level,
                         difficulty = score.difficulty,
                         score = score.score,
+                        scoreRate = score.score.toFloat() / maxScore,
                         currentDJLevel = if (targetIndex > 0) djLevelThresholds[targetIndex - 1].value else "F",
                         targetDJLevel = djLevelThresholds[targetIndex].value,
                         targetScore = threshold(targetIndex, maxScore)
@@ -209,13 +226,22 @@ object IIDXSuggestions {
                 )
             }
         }
-        return Pair(
-            djLevels.sortedWith(compareBy<IIDXDJLevelSuggestion> { it.pointsNeeded }.thenByDescending { it.difficulty }),
-            clearLamps.sortedWith(
-                compareByDescending<IIDXClearLampSuggestion> { it.scoreRate ?: -1f }
-                    .thenBy { it.missSortKey }
-                    .thenByDescending { it.difficulty }
-            )
+        val sortedClearLamps = clearLamps.sortedWith(
+            compareByDescending<IIDXClearLampSuggestion> { it.scoreRate ?: -1f }
+                .thenBy { it.missSortKey }
+                .thenByDescending { it.difficulty }
+        )
+        return IIDXSuggestionSet(
+            djLevels = djLevels.sortedWith(
+                compareBy<IIDXDJLevelSuggestion> { it.pointsNeeded }.thenByDescending { it.difficulty }
+            ),
+            clearLamps = sortedClearLamps,
+            longUnplayed = sortedClearLamps
+                .filter { it.record.lastPlayDate > 0L }
+                .sortedWith(
+                    compareBy<IIDXClearLampSuggestion> { it.record.lastPlayDate }
+                        .thenByDescending { it.difficulty }
+                )
         )
     }
 }
