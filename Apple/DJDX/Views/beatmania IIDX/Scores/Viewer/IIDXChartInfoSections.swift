@@ -23,7 +23,7 @@ struct IIDXChartInfoSections: View {
                 if isChartTraitsAvailable || chartRadarData != nil {
                     EqualWidthRow(spacing: DesignMetrics.gap) {
                         if let chartRadarData {
-                            IIDXChartCard(title: Text(verbatim: "NOTES RADAR"), fillsHeight: true) {
+                            IIDXChartCard(title: Text("Shared.IIDX.NotesRadar"), fillsHeight: true) {
                                 RadarChartView(chartRadarData.radarData, labelFontSize: 7.0, lineWidth: 1.5,
                                                labelPadding: 90.0, verticalLabelPadding: 22.0)
                                     .frame(height: 108.0)

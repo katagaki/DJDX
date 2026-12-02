@@ -6,18 +6,10 @@
     <string name="shared_ok">OK</string>
     <string name="shared_import">インポート</string>
 
-    <string name="onboarding_title">DJDXへようこそ</string>
     <string name="onboarding_continue">はじめる</string>
-    <string name="onboarding_feature_web_import_title">Webインポート</string>
-    <string name="onboarding_feature_web_import_description">KONAMI IDでログインすれば、e-amusementからスコアを直接取り込み。手入力は必要ありません。</string>
-    <string name="onboarding_feature_external_data_title">外部データソース</string>
-    <string name="onboarding_feature_external_data_description">さまざまな外部データソースの楽曲情報や譜面データを取り込んでライブラリーを充実させます。</string>
-    <string name="onboarding_feature_multiple_games_title">複数タイトル対応</string>
-    <string name="onboarding_feature_multiple_games_description">beatmania IIDX、SOUND VOLTEX、ポラリスコード、DanceDanceRevolutionのプレーデータを1つのアプリでまとめて管理できます。</string>
 
     <string name="more_title">その他</string>
     <string name="more_external_data">外部データソース</string>
-    <string name="more_show_analytics">アナリティクスを表示</string>
     <string name="more_delete_web_data">Webデータを消去</string>
     <string name="more_delete_web_data_done">Webデータを削除しました。</string>
     <string name="more_delete_web_data_confirm">保存されたWebログインデータ（Cookieとキャッシュ）をすべて削除しますか？</string>
@@ -33,8 +25,6 @@
 
     <string name="game_version_sdvx">バージョン</string>
 
-    <string name="tab_scores">プレーデータ</string>
-    <string name="tab_analytics">アナリティクス</string>
     <string name="shared_refresh">リロード</string>
     <string name="shared_open_in_browser">ブラウザで開く</string>
     <string name="shared_edit">編集</string>
@@ -71,19 +61,13 @@
     <string name="share_card_show_profile">プレイヤー情報を表示</string>
     <string name="share_card_row_limit">表示する譜面数</string>
     <string name="share_card_row_limit_today">今日</string>
-    <string name="share_card_more">他%1$d譜面</string>
     <string name="share_card_failed">画像を作成できませんでした。もう一度お試しください。</string>
     <string name="tier_list_title">マイ難易度表</string>
     <string name="tier_list_share">共有</string>
     <string name="tier_list_share_link">リンクを共有</string>
-    <string name="tier_list_copy_code">共有コードをコピー</string>
-    <string name="tier_list_import_clipboard">クリップボードから読み込む</string>
-    <string name="tier_list_enter_code">共有コードを入力</string>
-    <string name="tier_list_code_placeholder">共有コードまたはリンク</string>
     <string name="tier_list_import_title">難易度表を読み込みますか？</string>
     <string name="tier_list_import_message">%1$sの難易度表が置き換えられます。</string>
     <string name="tier_list_import_replace">置き換える</string>
-    <string name="tier_list_import_failed">共有コードを読み取れませんでした。</string>
     <string name="tier_list_reset">難易度表をクリア</string>
     <string name="tier_list_reset_title">この難易度表をクリアしますか？</string>
     <string name="tier_list_reset_confirm">クリア</string>
@@ -91,10 +75,8 @@
     <string name="tier_list_no_data_message">スコアをインポートすると、譜面をランク付けできます。</string>
     <string name="tier_list_unplaced">未分類（%1$d）</string>
     <string name="tier_list_hint">譜面を長押ししてから、ティア間をドラッグして移動できます。</string>
-    <string name="tier_list_code_copied">共有コードをコピーしました</string>
     <string name="tier_list_cancel">キャンセル</string>
-    <string name="tier_list_import">読み込む</string>
-    <string name="lamp_title">コントリビューターID</string>
+    <string name="lamp_title">コミュニティ機能</string>
     <string name="lamp_this_device">このデバイス</string>
     <string name="lamp_contributor_id">コントリビューターID</string>
     <string name="lamp_deletion_code">削除コード</string>
@@ -118,4 +100,17 @@
     <string name="lamp_received_use">使用</string>
     <string name="lamp_received_message">ペアリング番号 %1$s がもう一方のデバイスと一致していることを確認してください。\n\nコントリビューターID：%2$s</string>
     <string name="lamp_received_replace">このデバイスのコントリビューターIDは置き換えられます。</string>
+    <string name="share_card_show_charts">譜面を表示</string>
+    <string name="share_card_order">並び順</string>
+    <string name="share_card_order_current">現在のリスト</string>
+    <string name="share_card_order_best">ベスト</string>
+    <string name="tier_list_share_image">画像を共有</string>
+    <string name="onboarding_before_title">次の一曲を決める</string>
+    <string name="onboarding_before_blurb">目標を立ててペースを追いながら、次のランプやスコア更新に近い譜面を探せます。</string>
+    <string name="onboarding_after_title">成果を振り返る</string>
+    <string name="onboarding_after_blurb">e-amusementからインポートすると、自己ベストの更新と成長の推移を確認できます。</string>
+    <string name="onboarding_share_title">記録をシェアする</string>
+    <string name="onboarding_share_blurb">スコアやマイ難易度表を画像にして、SNSなどに手軽にシェアできます。</string>
+    <string name="onboarding_skip">スキップ</string>
+    <string name="onboarding_next">次へ</string>
 </resources>

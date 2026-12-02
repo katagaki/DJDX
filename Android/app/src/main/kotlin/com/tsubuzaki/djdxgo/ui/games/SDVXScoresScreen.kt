@@ -1,35 +1,17 @@
 package com.tsubuzaki.djdxgo.ui.games
 
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.Flow
 import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.ui.share.ShareCardSheet
 import com.tsubuzaki.djdxgo.ui.share.toShareCardEntry
 import com.tsubuzaki.djdxgo.ui.share.toShareCardProfile
-import com.tsubuzaki.djdxgo.ui.theme.GameFontWidth
-import com.tsubuzaki.djdxgo.ui.theme.gameFont
-import com.tsubuzaki.djdxgo.ui.common.OutlinedText
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -42,16 +24,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
 import com.tsubuzaki.djdxgo.AppContainer
+import androidx.compose.ui.unit.sp
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.ui.analytics.SuggestionCards
 import com.tsubuzaki.djdxgo.data.SettingsKeys
 import com.tsubuzaki.djdxgo.data.compact
 import com.tsubuzaki.djdxgo.data.sdvx.SDVXClearType
@@ -82,7 +62,6 @@ fun SDVXScoresScreen(
     container: AppContainer,
     contentPadding: PaddingValues,
     analyticsContent: (@Composable () -> Unit)? = null,
-    shareRequests: Flow<Unit> = emptyFlow(),
     onOpenSong: (title: String, dateEpoch: Long, difficulty: String) -> Unit
 ) {
     val context = LocalContext.current
@@ -114,12 +93,12 @@ fun SDVXScoresScreen(
     val scoreBelow by context.settingFlow(SettingsKeys.sdvxScoreBelowFilter, 0)
         .collectAsState(0)
 
+    val scoreDataVisible by context.settingFlow(SettingsKeys.sectionScoreDataVisible, true)
+        .collectAsState(true)
+
     var query by rememberSaveable { mutableStateOf("") }
     var showFilterSheet by remember { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
-    LaunchedEffect(shareRequests) {
-        shareRequests.collect { showShareSheet = true }
-    }
 
     val displayed = remember(
         records, sortMode, sortDescending,
@@ -162,20 +141,23 @@ fun SDVXScoresScreen(
             analyticsContent?.let { content ->
                 item(key = "analytics") { content() }
             }
-            if (isLoaded && displayed.isEmpty()) {
-                item(key = "empty") { EmptyStateCard() }
-            }
-            if (records.isNotEmpty()) {
-                item(key = "count") {
-                    ScoreCountRow(count = displayed.size)
+            if (scoreDataVisible) {
+                item(key = "header") { ScoreDataHeader() }
+                if (isLoaded && displayed.isEmpty()) {
+                    item(key = "empty") { EmptyStateCard() }
+                }
+                if (records.isNotEmpty()) {
+                    item(key = "count") {
+                        ScoreCountRow(count = displayed.size)
+                        HorizontalDivider()
+                    }
+                }
+                items(displayed, key = { it.id }) { record ->
+                    SDVXScoreRow(record = record) {
+                        onOpenSong(record.title, selectedDateEpoch, record.difficulty)
+                    }
                     HorizontalDivider()
                 }
-            }
-            items(displayed, key = { it.id }) { record ->
-                SDVXScoreRow(record = record) {
-                    onOpenSong(record.title, selectedDateEpoch, record.difficulty)
-                }
-                HorizontalDivider()
             }
         }
         ScoresToolbar(
@@ -205,7 +187,8 @@ fun SDVXScoresScreen(
                     context.setSetting(SettingsKeys.sdvxSortDescending, descending)
                 }
             },
-            onFilterClick = { showFilterSheet = true }
+            onFilterClick = { showFilterSheet = true },
+            onShareClick = { showShareSheet = true }
         )
     }
 
@@ -232,19 +215,19 @@ fun SDVXScoresScreen(
                 }
             }
         ) {
-            FilterChipGroup(
+            SheetSectionHeader(stringResource(R.string.games_filter))
+            DifficultyFilterChipGroup(
                 title = stringResource(R.string.games_filter_difficulty),
                 options = SDVXDifficulty.entries.map { it.value to it.abbreviation },
                 selected = difficultyFilters,
                 onToggle = { toggleFilter(SettingsKeys.sdvxDifficultyFilters, difficultyFilters, it) },
-                chipColor = { SDVXColors.difficultyColor(it) }
+                tint = { SDVXColors.difficultyColor(it) }
             )
-            FilterChipGroup(
+            LevelFilterChipGroup(
                 title = stringResource(R.string.games_filter_level),
-                options = records.map { sdvxLevelBucket(it.level) }
+                levels = records.map { sdvxLevelBucket(it.level) }
                     .distinct()
-                    .sortedBy { it.toDoubleOrNull() ?: 0.0 }
-                    .map { it to it },
+                    .sortedBy { it.toDoubleOrNull() ?: 0.0 },
                 selected = levelFilters,
                 onToggle = { toggleFilter(SettingsKeys.sdvxLevelFilters, levelFilters, it) }
             )
@@ -259,20 +242,27 @@ fun SDVXScoresScreen(
                 title = stringResource(R.string.games_filter_grade),
                 options = SDVXGrade.entries.map { it.value to it.value },
                 selected = gradeFilters,
-                onToggle = { toggleFilter(SettingsKeys.sdvxGradeFilters, gradeFilters, it) }
+                onToggle = { toggleFilter(SettingsKeys.sdvxGradeFilters, gradeFilters, it) },
+                label = { _, text -> SDVXGradeText(text, 13.sp) }
             )
             val numberFormat = remember { NumberFormat.getIntegerInstance() }
-            FilterChipGroup(
+            ToggleChipGroup(
                 title = stringResource(R.string.games_filter_score),
-                options = listOf("0" to stringResource(R.string.games_filter_all)) +
-                    SDVX_SCORE_THRESHOLDS.map {
-                        it.toString() to stringResource(R.string.games_filter_score_below, numberFormat.format(it))
-                    },
-                selected = setOf(scoreBelow.toString()),
-                onToggle = { value ->
-                    scope.launch { context.setSetting(SettingsKeys.sdvxScoreBelowFilter, value.toInt()) }
+                chips = (listOf(0) + SDVX_SCORE_THRESHOLDS).map { threshold ->
+                    ToggleChip(
+                        label = if (threshold == 0) {
+                            stringResource(R.string.games_filter_all)
+                        } else {
+                            stringResource(R.string.games_filter_score_below, numberFormat.format(threshold))
+                        },
+                        isOn = scoreBelow == threshold
+                    ) {
+                        scope.launch { context.setSetting(SettingsKeys.sdvxScoreBelowFilter, threshold) }
+                    }
                 }
             )
+            SheetSectionHeader(stringResource(R.string.scores_display_header))
+            SectionVisibilityChips(suggestions = listOf(SuggestionCards.SDVX_VOLFORCE to "VOLFORCE"))
         }
     }
 }
@@ -312,104 +302,4 @@ private fun sdvxDisplayRecords(
     if (sortMode != SORT_CLEAR_TYPE) return sorted
     val (cleared, uncleared) = sorted.partition { SDVXClearType.sortIndex(it.clearType) < SDVXClearType.sorted.size - 1 }
     return cleared + uncleared
-}
-
-@Composable
-private fun SDVXScoreRow(record: SDVXSongRecord, onClick: () -> Unit) {
-    val clearType = SDVXClearType.fromValue(record.clearType)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .height(IntrinsicSize.Min)
-            .padding(end = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        ScoreLamp(
-            color = if (clearType == null || clearType == SDVXClearType.NO_PLAY) {
-                Color.Transparent
-            } else {
-                SDVXColors.clearTypeColor(record.clearType)
-            }
-        )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = record.title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (record.highScore != 0) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val grade = SDVXGrade.fromValue(record.grade)
-                    if (grade != null && grade != SDVXGrade.NONE) {
-                        OutlinedText(
-                            text = record.grade,
-                            style = MaterialTheme.typography.labelSmall.gameFont(),
-                            fontWeight = FontWeight.Black,
-                            fill = SDVXColors.gradeBrush,
-                            outline = SDVXColors.gradeOutlineColor,
-                            outlineWidth = 0.3.dp
-                        )
-                        MetadataDivider()
-                    }
-                    OutlinedText(
-                        text = record.highScore.toString(),
-                        style = MaterialTheme.typography.labelSmall.gameFont(GameFontWidth.STANDARD),
-                        fontWeight = FontWeight.SemiBold,
-                        fill = SDVXColors.scoreBrush,
-                        outline = SDVXColors.scoreOutlineColor,
-                        outlineWidth = 0.3.dp
-                    )
-                    MetadataDivider()
-                    Text(
-                        text = clearType?.abbreviation ?: record.clearType,
-                        style = MaterialTheme.typography.labelSmall.gameFont(),
-                        fontWeight = FontWeight.Bold,
-                        color = SDVXColors.clearTypeColor(record.clearType)
-                    )
-                }
-            }
-        }
-        Box(
-            modifier = Modifier
-                .padding(vertical = 8.dp)
-                .width(92.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(SDVXColors.difficultyColor(record.difficulty))
-                .padding(horizontal = 8.dp, vertical = 8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = SDVXDifficulty.fromValue(record.difficulty)?.abbreviation
-                        ?: record.difficulty,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 1
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                Text(
-                    text = record.level,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 1
-                )
-            }
-        }
-    }
 }

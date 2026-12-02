@@ -9,14 +9,12 @@ struct IIDXCompactResultSummary: View {
     var body: some View {
         HStack(alignment: .center, spacing: 12.0) {
             Text(verbatim: djLevel)
-                .font(.largeTitle)
-                .fontWidth(.expanded)
-                .fontWeight(.black)
+                .font(.iidxMetallic(.largeTitle))
                 .foregroundStyle(IIDXDJLevel.style(for: djLevel))
                 .strokeText(color: .black, width: 0.6)
             VStack(alignment: .leading, spacing: 3.0) {
                 IIDXMetallicText.clearType(clearType)
-                    .font(.caption)
+                    .playline(.caption)
                 if let scoreRate {
                     Text(scoreRate, format: .percent.precision(.fractionLength(1)))
                         .font(.scoreline(.caption))
@@ -32,7 +30,9 @@ struct IIDXCompactResultSummary: View {
 struct IIDXCompactJudgments: View {
     var entries: [(judgment: IIDXJudgment, value: Int)]
 
-    private var size: CGFloat { entries.count <= 3 ? 21.0 : 19.0 }
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1.0
+
+    private var size: CGFloat { (entries.count <= 3 ? 21.0 : 19.0) * min(scale, 1.8) }
     private var outlineScale: CGFloat { size * 0.02 }
 
     var body: some View {

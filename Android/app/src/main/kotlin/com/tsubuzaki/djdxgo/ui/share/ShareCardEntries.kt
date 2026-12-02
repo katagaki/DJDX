@@ -46,15 +46,16 @@ fun iidxShareCardEntry(
     val metrics = buildList {
         if (score.score != 0) {
             if (score.djLevel.isNotEmpty() && score.djLevel != "---") {
-                add(ShareCardMetric(score.djLevel, IIDXColors.djLevelBrush(score.djLevel)))
+                add(ShareCardMetric(score.djLevel, IIDXColors.djLevelBrush(score.djLevel), ShareCardTypeface.GRADE))
             }
             if (scoreRate != null) {
                 add(ShareCardMetric(
                     String.format(Locale.ROOT, "%.1f%%", scoreRate * 100f),
-                    SolidColor(Color.White.copy(alpha = 0.7f))
+                    SolidColor(Color.White.copy(alpha = 0.7f)),
+                    ShareCardTypeface.SCORE
                 ))
             }
-            add(ShareCardMetric(score.score.toString(), SolidColor(IIDXColors.scoreColor)))
+            add(ShareCardMetric(score.score.toString(), SolidColor(IIDXColors.scoreColor), ShareCardTypeface.SCORE))
         }
     }
     val lamp = if (IIDXClearType.fromValue(score.clearType) == IIDXClearType.FULL_COMBO_CLEAR) {
@@ -76,7 +77,10 @@ fun iidxShareCardEntry(
             record.lastPlayDate
         } else {
             0L
-        }
+        },
+        levelValue = score.difficulty.toDouble(),
+        scoreValue = score.score,
+        accuracyValue = (scoreRate ?: 0f).toDouble()
     )
 }
 
@@ -85,14 +89,15 @@ fun SDVXSongRecord.toShareCardEntry(): ShareCardEntry {
     val metrics = buildList {
         val grade = SDVXGrade.fromValue(grade)
         if (grade != null && grade != SDVXGrade.NONE) {
-            add(ShareCardMetric(this@toShareCardEntry.grade, SDVXColors.gradeBrush))
+            add(ShareCardMetric(this@toShareCardEntry.grade, SDVXColors.gradeBrush, ShareCardTypeface.GRADE))
         }
         if (highScore != 0) {
-            add(ShareCardMetric(highScore.toString(), SDVXColors.scoreBrush))
+            add(ShareCardMetric(highScore.toString(), SDVXColors.scoreBrush, ShareCardTypeface.SCORE))
         }
         add(ShareCardMetric(
             clearType?.abbreviation ?: this@toShareCardEntry.clearType,
-            SolidColor(SDVXColors.clearTypeColor(this@toShareCardEntry.clearType))
+            SolidColor(SDVXColors.clearTypeColor(this@toShareCardEntry.clearType)),
+            ShareCardTypeface.CLEAR_TYPE
         ))
     }
     return ShareCardEntry(
@@ -104,20 +109,28 @@ fun SDVXSongRecord.toShareCardEntry(): ShareCardEntry {
         levelText = level,
         difficultyText = SDVXDifficulty.fromValue(difficulty)?.abbreviation ?: difficulty,
         difficultyColor = SDVXColors.difficultyColor(difficulty),
-        metrics = metrics
+        metrics = metrics,
+        levelValue = level.toDoubleOrNull() ?: 0.0,
+        scoreValue = highScore,
+        accuracyValue = exScore.toDouble()
     )
 }
 
 fun DDRSongRecord.toShareCardEntry(): ShareCardEntry {
     val metrics = buildList {
-        if (score != 0) add(ShareCardMetric(score.toString(), scoreGradientBrush))
+        if (score != 0) add(ShareCardMetric(score.toString(), scoreGradientBrush, ShareCardTypeface.SCORE))
         if (rank.isNotEmpty()) {
-            add(ShareCardMetric(DDRRank.display(rank), SolidColor(DDRColors.rankColor(rank, darkTheme = true))))
+            add(
+                ShareCardMetric(
+                    DDRRank.display(rank), SolidColor(DDRColors.rankColor(rank, darkTheme = true)), ShareCardTypeface.GRADE
+                )
+            )
         }
         if (clearKind.isNotEmpty()) {
             add(ShareCardMetric(
                 DDRClearLamp.display(clearKind),
-                SolidColor(DDRColors.clearColor(clearKind, darkTheme = true))
+                SolidColor(DDRColors.clearColor(clearKind, darkTheme = true)),
+                ShareCardTypeface.CLEAR_TYPE
             ))
         }
     }
@@ -127,24 +140,29 @@ fun DDRSongRecord.toShareCardEntry(): ShareCardEntry {
         levelText = if (level > 0) level.toString() else "-",
         difficultyText = difficulty,
         difficultyColor = DDRColors.difficultyColor(difficulty),
-        metrics = metrics
+        metrics = metrics,
+        levelValue = level.toDouble(),
+        scoreValue = score,
+        accuracyValue = score.toDouble()
     )
 }
 
 fun PolarisChordSongRecord.toShareCardEntry(): ShareCardEntry {
     val clearType = PolarisChordClearType.fromValue(clearType)
     val metrics = buildList {
-        if (achievementRate.isNotEmpty()) add(ShareCardMetric("$achievementRate%", scoreGradientBrush))
+        if (achievementRate.isNotEmpty()) add(ShareCardMetric("$achievementRate%", scoreGradientBrush, ShareCardTypeface.SCORE))
         val grade = PolarisChordGrade.fromValue(grade)
         if (grade != null && grade != PolarisChordGrade.NONE) {
             add(ShareCardMetric(
                 this@toShareCardEntry.grade,
-                PolarisChordColors.gradeBrush(this@toShareCardEntry.grade, darkTheme = true)
+                PolarisChordColors.gradeBrush(this@toShareCardEntry.grade, darkTheme = true),
+                ShareCardTypeface.GRADE
             ))
         }
         add(ShareCardMetric(
             clearType?.abbreviation ?: this@toShareCardEntry.clearType,
-            SolidColor(PolarisChordColors.clearTypeColor(this@toShareCardEntry.clearType))
+            SolidColor(PolarisChordColors.clearTypeColor(this@toShareCardEntry.clearType)),
+            ShareCardTypeface.CLEAR_TYPE
         ))
     }
     return ShareCardEntry(
@@ -156,20 +174,24 @@ fun PolarisChordSongRecord.toShareCardEntry(): ShareCardEntry {
         levelText = level,
         difficultyText = difficulty,
         difficultyColor = PolarisChordColors.difficultyColor(difficulty),
-        metrics = metrics
+        metrics = metrics,
+        levelValue = (level.filter { it.isDigit() }.toDoubleOrNull() ?: 0.0) + if ("+" in level) 0.5 else 0.0,
+        scoreValue = score,
+        accuracyValue = achievementRate.toDoubleOrNull() ?: 0.0
     )
 }
 
 fun GITADORASongRecord.toShareCardEntry(): ShareCardEntry {
     val clearType = GITADORAClearType.fromValue(clearType)
     val metrics = buildList {
-        if (achievementRate.isNotEmpty()) add(ShareCardMetric("$achievementRate%", scoreGradientBrush))
+        if (achievementRate.isNotEmpty()) add(ShareCardMetric("$achievementRate%", scoreGradientBrush, ShareCardTypeface.SCORE))
         if (GITADORARank.fromValue(rank) in GITADORARank.sorted) {
-            add(ShareCardMetric(rank, GITADORAColors.rankBrush(rank, darkTheme = true)))
+            add(ShareCardMetric(rank, GITADORAColors.rankBrush(rank, darkTheme = true), ShareCardTypeface.GRADE))
         }
         add(ShareCardMetric(
             clearType?.abbreviation ?: this@toShareCardEntry.clearType,
-            SolidColor(GITADORAColors.clearTypeColor(this@toShareCardEntry.clearType))
+            SolidColor(GITADORAColors.clearTypeColor(this@toShareCardEntry.clearType)),
+            ShareCardTypeface.CLEAR_TYPE
         ))
     }
     return ShareCardEntry(

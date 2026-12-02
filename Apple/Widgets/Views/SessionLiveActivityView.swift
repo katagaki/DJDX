@@ -172,6 +172,7 @@ struct SessionResultLabel: View {
             }
             if let clearType {
                 Text(verbatim: clearTypeAbbreviation(clearType))
+                    .font(.playline(size: detailSize, weight: .bold, width: .expanded))
                     .kerning(-0.3)
                     .foregroundStyle(clearTypeStyle(clearType))
             }
@@ -198,6 +199,7 @@ struct SessionResultLabel: View {
             VStack(alignment: .leading, spacing: 3.0) {
                 if let clearType {
                     Text(verbatim: clearTypeAbbreviation(clearType))
+                        .font(.playline(size: detailSize, weight: .bold, width: .expanded))
                         .kerning(-0.3)
                         .foregroundStyle(clearTypeStyle(clearType))
                 }
@@ -268,8 +270,7 @@ struct RankText: View {
 
     var body: some View {
         Text(verbatim: rank)
-            .font(.system(size: size, weight: .black))
-            .fontWidth(.expanded)
+            .font(.playline(size: size, weight: .bold, width: .expanded))
             .foregroundStyle(djLevelStyle)
     }
 

@@ -59,9 +59,17 @@ Run build commands from inside the relevant folder.
 - All four web importers share one WebView structure (`ui/importer` + `importer/ImporterJavaScript.kt`).
   Changes to import behavior usually need applying to all four, and usually mirror the
   iOS importers in `Apple/`.
-- The UI follows Material You (dynamic color, tonal cards) rather than the iOS app's
-  green accent and translucent cards. Game-semantic colors (clear lamps, difficulties)
+- Play data, analytics and score screens follow the iOS Playline design: square rail
+  cards, hairline section headers, slash level badges and the Playline, Scoreline and
+  Radarline fonts (`ui/common/Design.kt`, `ui/common/LevelBadge.kt`,
+  `ui/theme/DesignFonts.kt`). App chrome, sheets and settings-style screens stay
+  Material You with dynamic color. Game-semantic colors (clear lamps, difficulties)
   are fixed in `ui/theme/GameColors.kt`.
+- Game data is styled through the shared row and text components (`IIDXScoreRow`,
+  `ui/games/GameScoreRows.kt`, `LevelBadge`), never with ad-hoc colors or fonts.
+- The Lamp server URL comes from the `LAMP_SERVER_URL` environment variable (or
+  `lamp.serverUrl` in `local.properties`) as `BuildConfig.LAMP_SERVER_URL`. Android only
+  reads community snapshots; uploads and reports need App Attest and are iOS-only.
 - `.github/workflows/android-deploy.yml` deploys to the Play Store internal track on
   pushes to `main` that touch `Android/**`.
 

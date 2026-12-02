@@ -38,7 +38,7 @@ extension ShareCardEntry {
             if !score.djLevel.isEmpty, score.djLevel != "---" {
                 metrics.append(ShareCardMetric(score.djLevel,
                                                style: AnyShapeStyle(IIDXDJLevel.style(for: score.djLevel)),
-                                               typeface: .grade))
+                                               typeface: .iidxDJLevel))
             }
             if let scoreRate {
                 metrics.append(ShareCardMetric(

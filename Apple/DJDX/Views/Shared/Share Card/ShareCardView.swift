@@ -236,6 +236,10 @@ struct ShareCardMetricText: View {
                 .font(.system(size: 11.0, weight: .black))
                 .fontWidth(.expanded)
                 .foregroundStyle(metric.style)
+        case .iidxDJLevel:
+            Text(verbatim: metric.text)
+                .font(.iidxMetallic(size: 11.0))
+                .foregroundStyle(metric.style)
         case .clearType:
             Text(verbatim: metric.text)
                 .font(.playline(size: 11.0, weight: .regular))

@@ -101,5 +101,6 @@ extension UnifiedView {
                     .tint(.secondary)
             }
         }
+        .menuActionDismissBehavior(.disabled)
     }
 }

@@ -33,7 +33,7 @@ struct GITADORAScoresView<Header: View>: View {
     @State var searchTerm: String = ""
     @State var isShowingFilterSheet: Bool = false
     @State var isShowingShareCard: Bool = false
-    @State private var chartNoteTarget: ChartNoteTarget?
+    @State private var noteRecord: GITADORASongRecord?
 
     @Namespace var gitadoraNamespace
 
@@ -120,6 +120,10 @@ struct GITADORAScoresView<Header: View>: View {
         .matchedTransitionSource(id: "GITADORAScoreFilterSheet", in: gitadoraNamespace)
     }
 
+    var isShowingNotes: Binding<Bool> {
+        Binding(get: { noteRecord != nil }, set: { if !$0 { noteRecord = nil } })
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 0.0) {
@@ -153,7 +157,7 @@ struct GITADORAScoresView<Header: View>: View {
                     LazyVStack(spacing: 0.0) {
                         ForEach(sortedRecords, id: \.self) { record in
                             Button {
-                                chartNoteTarget = record.chartNoteTarget
+                                noteRecord = record
                             } label: {
                                 GITADORAScoreRow(record: record)
                                     .contentShape(.rect)
@@ -190,10 +194,11 @@ struct GITADORAScoresView<Header: View>: View {
                 playStyle: instrument.displayName
             )
         }
-        .sheet(item: $chartNoteTarget) { target in
-            ChartNotesSheet(game: target.game, title: target.title,
-                            chart: target.chart, chartLabel: target.chartLabel)
-                .presentationDetents([.medium, .large])
+        .sheet(isPresented: isShowingNotes) {
+            if let noteRecord {
+                GITADORAChartNotesSheet(record: noteRecord)
+                    .presentationDetents([.medium, .large])
+            }
         }
         .sheet(isPresented: $isShowingFilterSheet) {
             GITADORAScoreFilterSheet(

@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scores_section_score_data">Score Data</string>
-    <string name="scores_empty_title">No Score Data</string>
-    <string name="scores_empty_message">Import your play data to see your scores here.</string>
     <string name="scores_search_hint">Search scores</string>
     <string name="scores_time_machine">Go back in time</string>
     <string name="scores_select_date">Select date</string>
     <string name="scores_sort">Sort</string>
-    <string name="scores_filter">Customize Display</string>
     <string name="scores_sort_title">Title</string>
     <string name="scores_sort_clear_type">Clear Type</string>
     <string name="scores_sort_dj_level">DJ LEVEL</string>
@@ -18,8 +15,6 @@
     <string name="scores_sort_last_play_date">Last Play Date</string>
     <string name="scores_sort_ascending">Ascending</string>
     <string name="scores_sort_descending">Descending</string>
-    <string name="scores_filter_reset_all">Reset Filters</string>
-    <string name="scores_filter_play_type">Play Type</string>
     <string name="scores_filter_level">Difficulty</string>
     <string name="scores_filter_difficulty">Level</string>
     <string name="scores_filter_clear_type">Clear Type</string>
@@ -41,8 +36,6 @@
     <string name="scores_viewer_no_data">No play data for the current version.</string>
     <string name="scores_viewer_history">Score History</string>
     <string name="scores_viewer_clear_type">CLEAR TYPE</string>
-    <string name="scores_viewer_score">SCORE</string>
-    <string name="scores_viewer_miss_count">MISS COUNT</string>
     <string name="scores_viewer_youtube">YouTube</string>
     <string name="scores_viewer_chart_viewer">Chart Viewer</string>
     <string name="scores_filter_version">Version</string>
@@ -71,4 +64,14 @@
     <string name="textage_source_chart_viewer">Chart Viewer</string>
     <string name="textage_source_legacy">Legacy</string>
     <string name="textage_fallback_message">Chart not opening?\nTry searching manually on Textage.</string>
+    <string name="scores_customize_display">Customize Display</string>
+    <string name="scores_display_fields">Play Data Fields</string>
+    <string name="scores_display_sections">Sections</string>
+    <string name="scores_viewer_section_chart">Chart</string>
+    <string name="scores_viewer_section_reference">Reference</string>
+    <string name="radar_notes_radar">Notes Radar</string>
+    <string name="scores_viewer_community">Clear Rate</string>
+    <string name="scores_viewer_community_clear_lamps">Clear Lamps</string>
+    <string name="scores_viewer_community_ex_score">Score Distribution</string>
+    <string name="scores_viewer_community_you">You</string>
 </resources>

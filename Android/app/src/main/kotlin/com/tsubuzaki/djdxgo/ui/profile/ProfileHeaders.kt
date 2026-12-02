@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,14 +32,18 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tsubuzaki.djdxgo.AppContainer
+import androidx.compose.foundation.layout.width
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.ui.common.CardLabel
+import com.tsubuzaki.djdxgo.ui.common.DesignMetrics
+import com.tsubuzaki.djdxgo.ui.common.RailCard
+import com.tsubuzaki.djdxgo.ui.theme.LineSize
+import com.tsubuzaki.djdxgo.ui.theme.playline
+import com.tsubuzaki.djdxgo.ui.theme.scoreline
 import com.tsubuzaki.djdxgo.data.ddr.DDRPlayStyle
 import com.tsubuzaki.djdxgo.data.iidx.IIDXPlayType
 import com.tsubuzaki.djdxgo.ui.common.RadarChart
@@ -61,7 +63,7 @@ fun IIDXProfileHeader(container: AppContainer, playType: IIDXPlayType, modifier:
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(120.dp),
+            .height(DesignMetrics.profileHeight),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -75,12 +77,12 @@ fun IIDXProfileHeader(container: AppContainer, playType: IIDXPlayType, modifier:
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             profile.djName?.let {
-                Text(text = it, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(text = it, style = playline(16.sp), maxLines = 1)
             }
             rank?.let {
                 Text(
                     text = it,
-                    fontSize = 14.sp,
+                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
@@ -89,32 +91,25 @@ fun IIDXProfileHeader(container: AppContainer, playType: IIDXPlayType, modifier:
         if (radar != null) {
             Box(
                 modifier = Modifier
-                    .weight(1.6f)
+                    .width(132.dp)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(16.dp))
                     .clickable { isShowingValues = !isShowingValues },
                 contentAlignment = Alignment.Center
             ) {
                 if (isShowingValues) {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                        )
-                    ) {
-                        RadarValuesList(
-                            data = radar,
-                            fontSize = with(density) { 10.dp.toSp() },
-                            lineHeight = with(density) { 12.dp.toSp() },
-                            showsTotal = true,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
-                    }
+                    RadarValuesList(
+                        data = radar,
+                        fontSize = with(density) { 7.dp.toSp() },
+                        lineHeight = with(density) { 8.dp.toSp() },
+                        showsTotal = false
+                    )
                 } else {
                     RadarChart(
                         data = radar,
                         color = RadarColors.playerColor(radar),
-                        labelSize = 8.dp,
-                        lineWidth = 1.5.dp,
+                        labelSize = 6.5.dp,
+                        lineWidth = 0.75.dp,
+                        inset = 16.dp,
                         modifier = Modifier.fillMaxWidth().fillMaxHeight()
                     )
                 }
@@ -130,7 +125,7 @@ fun SDVXProfileHeader(container: AppContainer, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(100.dp),
+            .height(DesignMetrics.profileHeight),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -146,24 +141,20 @@ fun SDVXProfileHeader(container: AppContainer, modifier: Modifier = Modifier) {
         }
         Text(
             text = profile.playerName.orEmpty(),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
+            style = playline(16.sp),
             modifier = Modifier.weight(1f)
         )
         if (profile.volforceIcon != null || profile.volforce != null) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 profile.volforceIcon?.let {
                     Image(
                         bitmap = it.asImageBitmap(),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.height(72.dp)
+                        modifier = Modifier.height(48.dp)
                     )
                 }
-                profile.volforce?.let {
-                    Text(text = it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                }
+                profile.volforce?.let { Text(text = it, style = scoreline(LineSize.title3)) }
             }
         }
     }
@@ -176,18 +167,18 @@ fun PolarisChordProfileHeader(container: AppContainer, modifier: Modifier = Modi
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(72.dp),
+            .height(DesignMetrics.profileHeight),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             profile.playerName?.let {
-                Text(text = it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(text = it, style = playline(16.sp), maxLines = 1)
             }
             profile.title?.let {
                 Text(
                     text = it,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -210,14 +201,13 @@ fun GITADORAProfileHeader(container: AppContainer, modifier: Modifier = Modifier
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(72.dp),
+            .height(DesignMetrics.profileHeight),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
             text = profile.playerName.orEmpty(),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            style = playline(16.sp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
@@ -234,49 +224,34 @@ fun DDRProfileHeader(container: AppContainer, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(110.dp),
+            .height(DesignMetrics.profileHeight),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
             text = profile.dancerName.orEmpty(),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            style = playline(16.sp),
             maxLines = 1,
             modifier = Modifier.weight(1f)
         )
         DDRPlayStyle.entries.forEach { style ->
-            Card(
-                shape = RoundedCornerShape(8.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-            ) {
+            RailCard(modifier = Modifier.fillMaxHeight()) {
                 Column(
                     modifier = Modifier
                         .widthIn(min = 64.dp)
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .fillMaxHeight()
+                        .padding(horizontal = DesignMetrics.cardPadding, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(
-                        text = style.value,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        fontStyle = FontStyle.Italic,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    CardLabel(style.value)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         profile.flareIcon[style]?.let {
-                            Image(bitmap = it.asImageBitmap(), contentDescription = null, modifier = Modifier.height(28.dp))
+                            Image(bitmap = it.asImageBitmap(), contentDescription = null, modifier = Modifier.height(18.dp))
                         }
-                        Text(
-                            text = profile.flareSkill[style] ?: "0",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            fontStyle = FontStyle.Italic
-                        )
+                        Text(text = profile.flareSkill[style] ?: "0", style = scoreline(LineSize.callout))
                     }
                     profile.danRank[style]?.let {
-                        Image(bitmap = it.asImageBitmap(), contentDescription = null, modifier = Modifier.height(22.dp))
+                        Image(bitmap = it.asImageBitmap(), contentDescription = null, modifier = Modifier.height(16.dp))
                     }
                 }
             }
@@ -286,34 +261,20 @@ fun DDRProfileHeader(container: AppContainer, modifier: Modifier = Modifier) {
 
 @Composable
 private fun StatBlock(label: String, value: String, icon: android.graphics.Bitmap?) {
-    Card(
-        shape = RoundedCornerShape(8.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-    ) {
+    RailCard(modifier = Modifier.fillMaxHeight()) {
         Column(
             modifier = Modifier
                 .widthIn(min = 64.dp)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .fillMaxHeight()
+                .padding(horizontal = DesignMetrics.cardPadding, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                fontStyle = FontStyle.Italic,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            CardLabel(label)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 icon?.let {
                     Image(bitmap = it.asImageBitmap(), contentDescription = null, modifier = Modifier.height(24.dp))
                 }
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    fontStyle = FontStyle.Italic
-                )
+                Text(text = value, style = scoreline(LineSize.callout))
             }
         }
     }
@@ -321,10 +282,7 @@ private fun StatBlock(label: String, value: String, icon: android.graphics.Bitma
 
 @Composable
 fun DDRDataSourceWarning(onOpenDataSources: () -> Unit, modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-    ) {
+    RailCard(modifier = modifier.fillMaxWidth(), railColor = Palette.orange) {
         Row(
             modifier = Modifier.padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)

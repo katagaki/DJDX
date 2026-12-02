@@ -39,13 +39,6 @@ data class ChartNote(
     }
 }
 
-data class ChartNoteTarget(
-    val game: Game,
-    val title: String,
-    val chart: String,
-    val chartLabel: String
-)
-
 @Dao
 interface ChartNoteDao {
     @Query("SELECT * FROM ChartNote WHERE game = :game AND title = :title AND chart = :chart")

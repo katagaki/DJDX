@@ -92,7 +92,7 @@ struct PolarisChordScoreFilterSheet: View {
                     toggle(difficulty, in: $difficultiesToShow)
                 } label: {
                     Text(verbatim: difficulty.rawValue)
-                        .font(.system(size: 11.0, weight: .black))
+                        .chipFont(size: 11.0, weight: .black)
                         .foregroundStyle(.white)
                         .strokeText(color: tint.mix(with: .black, by: 0.55), width: 0.55)
                 }
@@ -105,7 +105,7 @@ struct PolarisChordScoreFilterSheet: View {
                                   isDimmed: !levelsToShow.isEmpty && !levelsToShow.contains(level)) {
                         toggle(level, in: $levelsToShow)
                     } label: {
-                        LevelNumber(level: level, size: 15.0)
+                        ScaledSize(16.0) { LevelNumber(level: level, size: $0) }
                     }
                 }
             }
@@ -117,7 +117,7 @@ struct PolarisChordScoreFilterSheet: View {
                     toggle(clearType, in: $clearTypesToShow)
                 } label: {
                     Text(verbatim: clearType.abbreviation)
-                        .font(.playline(size: 12.0, weight: .regular))
+                        .chipFont(size: 12.0) { .playline(size: $0, weight: .regular) }
                         .foregroundStyle(clearType.color)
                 }
             }
@@ -129,9 +129,9 @@ struct PolarisChordScoreFilterSheet: View {
                     toggle(grade, in: $gradesToShow)
                 } label: {
                     Text(verbatim: grade.rawValue)
-                        .font(.system(size: 13.0, weight: .black))
                         .fontWidth(.expanded)
                         .foregroundStyle(grade.style(colorScheme: .dark))
+                        .chipFont(size: 13.0, weight: .black)
                 }
             }
         }

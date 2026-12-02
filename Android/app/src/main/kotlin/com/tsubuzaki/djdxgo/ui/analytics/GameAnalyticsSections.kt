@@ -11,15 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowCircleUp
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.Whatshot
-import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,12 +20,33 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
+import com.tsubuzaki.djdxgo.data.ddr.DDRSongRecord
+import com.tsubuzaki.djdxgo.data.sdvx.SDVXSongRecord
+import com.tsubuzaki.djdxgo.ui.common.DesignMetrics
+import com.tsubuzaki.djdxgo.ui.common.StackedBreakdownBar
+import com.tsubuzaki.djdxgo.ui.common.StackedBreakdownItem
+import com.tsubuzaki.djdxgo.ui.games.ClearTypeLabel
+import com.tsubuzaki.djdxgo.ui.games.DDRScoreRow
+import com.tsubuzaki.djdxgo.ui.games.PolarisChordGradeText
+import com.tsubuzaki.djdxgo.ui.games.SDVXGradeText
+import com.tsubuzaki.djdxgo.ui.games.SDVXScoreRow
+import com.tsubuzaki.djdxgo.ui.share.ShareCardSheet
+import com.tsubuzaki.djdxgo.ui.share.toShareCardEntry
+import com.tsubuzaki.djdxgo.ui.share.toShareCardProfile
+import com.tsubuzaki.djdxgo.ui.theme.LineSize
+import com.tsubuzaki.djdxgo.ui.theme.playline
 import com.tsubuzaki.djdxgo.AppContainer
 import com.tsubuzaki.djdxgo.R
 import com.tsubuzaki.djdxgo.data.Game
@@ -93,10 +106,6 @@ internal class ChartGameSpec(
     val difficultyColor: (String) -> Color,
     val clearCaptionRes: Int,
     val gradeCaptionRes: Int,
-    val clearIcon: (String) -> ImageVector,
-    val suggestionTitle: String? = null,
-    val suggestionIcon: ImageVector = Icons.Outlined.Whatshot,
-    val suggestionColor: Color = Palette.orange,
     val trendCaptionRes: Int? = null,
     val trendColor: Color = Palette.blue,
     val trendFormat: (Double) -> String = { it.toString() },
@@ -142,10 +151,6 @@ internal val sdvxSpec = ChartGameSpec(
     difficultyColor = { SDVXColors.difficultyColor(it) },
     clearCaptionRes = R.string.analytics_clear_breakdown,
     gradeCaptionRes = R.string.analytics_grade_breakdown,
-    clearIcon = { Icons.Outlined.CheckCircle },
-    suggestionTitle = "VOLFORCE",
-    suggestionIcon = Icons.Outlined.ArrowCircleUp,
-    suggestionColor = Palette.purple,
     trendCaptionRes = R.string.analytics_volforce_trend,
     trendColor = Palette.purple,
     trendFormat = { String.format(Locale.ROOT, "%.3f", it) }
@@ -169,10 +174,7 @@ internal val polarisChordSpec = ChartGameSpec(
     difficultyLabel = { PolarisChordDifficulty.fromValue(it)?.abbreviation ?: it },
     difficultyColor = { PolarisChordColors.difficultyColor(it) },
     clearCaptionRes = R.string.analytics_clear_breakdown,
-    gradeCaptionRes = R.string.analytics_grade_breakdown,
-    clearIcon = {
-        if (it == PolarisChordClearType.SUCCESS.value) Icons.Outlined.CheckCircle else Icons.Outlined.StarOutline
-    }
+    gradeCaptionRes = R.string.analytics_grade_breakdown
 )
 
 internal val ddrSpec = ChartGameSpec(
@@ -194,8 +196,6 @@ internal val ddrSpec = ChartGameSpec(
     difficultyColor = { DDRColors.difficultyColor(it) },
     clearCaptionRes = R.string.analytics_clear_breakdown,
     gradeCaptionRes = R.string.analytics_rank_breakdown,
-    clearIcon = { Icons.Outlined.CheckCircle },
-    suggestionTitle = "FLARE SKILL",
     trendCaptionRes = R.string.analytics_flare_skill_trend,
     trendColor = Palette.orange,
     trendFormat = { NumberFormat.getIntegerInstance().format(it.toLong()) }
@@ -220,9 +220,6 @@ internal val gitadoraSpec = ChartGameSpec(
     difficultyColor = { GITADORAColors.difficultyColor(it) },
     clearCaptionRes = R.string.analytics_clear_breakdown,
     gradeCaptionRes = R.string.analytics_rank_breakdown,
-    clearIcon = {
-        if (it == GITADORAClearType.CLEAR.value) Icons.Outlined.CheckCircle else Icons.Outlined.StarOutline
-    },
     showsSkill = true
 )
 
@@ -312,8 +309,13 @@ private fun ChartAnalyticsSection(
         spec.orderKey, spec.visibleKey, spec.collapsedKey,
         spec.defaultOrder, spec.defaultVisible(spec.defaultOrder)
     )
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        val shownOverview = layout.shown(spec.overviewCards, isEditing)
+    val isOverviewVisible by rememberSetting(SettingsKeys.sectionOverviewVisible, true)
+    val isLastPlayVisible by rememberSetting(SettingsKeys.sectionLastPlayVisible, true)
+    Column(
+        modifier = Modifier.padding(top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(DesignMetrics.sectionGap)
+    ) {
+        val shownOverview = if (isOverviewVisible) layout.shown(spec.overviewCards, isEditing) else emptyList()
         if (shownOverview.isNotEmpty()) {
             AnalyticsSection(
                 title = stringResource(R.string.analytics_section_overview),
@@ -350,7 +352,6 @@ private fun ChartAnalyticsSection(
                         if (id == CHART_CARD_TREND) {
                             OverviewCard(
                                 caption = spec.trendCaptionRes?.let { stringResource(it) }.orEmpty(),
-                                contentHeight = 160.dp,
                                 onClick = if (isEditing) {
                                     null
                                 } else {
@@ -369,7 +370,6 @@ private fun ChartAnalyticsSection(
                         }.filter { it.second > 0 }
                         OverviewCard(
                             caption = stringResource(if (isClear) spec.clearCaptionRes else spec.gradeCaptionRes),
-                            contentHeight = 160.dp,
                             onClick = if (isEditing) {
                                 null
                             } else {
@@ -387,18 +387,22 @@ private fun ChartAnalyticsSection(
                                 }
                             }
                         ) {
-                            val labels = totals.associate {
-                                (if (isClear) spec.clearLabel(it.first) else spec.gradeLabel(it.first)) to it.first
-                            }
-                            HorizontalBarChart(
-                                entries = totals.map {
-                                    (if (isClear) spec.clearLabel(it.first) else spec.gradeLabel(it.first)) to it.second
+                            StackedBreakdownBar(
+                                items = totals.map { (key, count) ->
+                                    StackedBreakdownItem(
+                                        label = if (isClear) spec.clearLabel(key) else spec.gradeLabel(key),
+                                        value = count,
+                                        color = if (isClear) {
+                                            spec.clearColor(key, darkTheme)
+                                        } else {
+                                            spec.gradeColor(key, darkTheme)
+                                        }
+                                    ) {
+                                        if (isClear) spec.ClearLabel(key, 10.sp) else spec.GradeLabel(key, 10.sp)
+                                    }
                                 },
-                                colorFor = { label ->
-                                    val key = labels[label] ?: label
-                                    if (isClear) spec.clearColor(key, darkTheme) else spec.gradeColor(key, darkTheme)
-                                },
-                                fillsHeight = true
+                                modifier = Modifier.fillMaxSize(),
+                                emptyText = stringResource(R.string.analytics_no_data)
                             )
                         }
                     }
@@ -406,7 +410,22 @@ private fun ChartAnalyticsSection(
             }
         }
 
-        val shownLastPlay = layout.shown(spec.lastPlayCards, isEditing)
+        fun lastPlayCount(id: String): Int {
+            val clearType = id.removePrefix(CHART_CARD_NEW_CLEAR_PREFIX)
+                .takeIf { id.startsWith(CHART_CARD_NEW_CLEAR_PREFIX) }
+            val grade = id.removePrefix(CHART_CARD_NEW_GRADE_PREFIX)
+                .takeIf { id.startsWith(CHART_CARD_NEW_GRADE_PREFIX) }
+            return when {
+                clearType != null -> data.newClears[clearType]?.size ?: 0
+                grade != null -> data.newGrades[grade]?.size ?: 0
+                else -> data.newHighScores.size
+            }
+        }
+        val shownLastPlay = if (isLastPlayVisible) {
+            layout.shown(spec.lastPlayCards, isEditing).filter { isEditing || lastPlayCount(it) > 0 }
+        } else {
+            emptyList()
+        }
         if (shownLastPlay.isNotEmpty()) {
             AnalyticsSection(
                 title = stringResource(R.string.analytics_section_last_play),
@@ -418,18 +437,15 @@ private fun ChartAnalyticsSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = DesignMetrics.horizontalInset)
                         .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(DesignMetrics.gap)
                 ) {
                     shownLastPlay.forEach { id ->
-                        val clearType = id.removePrefix(CHART_CARD_NEW_CLEAR_PREFIX).takeIf { id.startsWith(CHART_CARD_NEW_CLEAR_PREFIX) }
-                        val grade = id.removePrefix(CHART_CARD_NEW_GRADE_PREFIX).takeIf { id.startsWith(CHART_CARD_NEW_GRADE_PREFIX) }
-                        val count = when {
-                            clearType != null -> data.newClears[clearType]?.size ?: 0
-                            grade != null -> data.newGrades[grade]?.size ?: 0
-                            else -> data.newHighScores.size
-                        }
+                        val clearType = id.removePrefix(CHART_CARD_NEW_CLEAR_PREFIX)
+                            .takeIf { id.startsWith(CHART_CARD_NEW_CLEAR_PREFIX) }
+                        val grade = id.removePrefix(CHART_CARD_NEW_GRADE_PREFIX)
+                            .takeIf { id.startsWith(CHART_CARD_NEW_GRADE_PREFIX) }
                         val route = when {
                             clearType != null -> Routes.chartAnalytics(spec.game, Routes.CHART_DETAIL_NEW_CLEARS, clearType)
                             grade != null -> Routes.chartAnalytics(spec.game, Routes.CHART_DETAIL_NEW_GRADES, grade)
@@ -444,27 +460,22 @@ private fun ChartAnalyticsSection(
                             onMoveBackward = { layout.move(id, -1) { it in spec.lastPlayCards } },
                             onMoveForward = { layout.move(id, 1) { it in spec.lastPlayCards } },
                             modifier = Modifier
-                                .width(if (id == CHART_CARD_NEW_HIGH_SCORES) 150.dp else 110.dp)
+                                .then(if (isEditing) Modifier.widthIn(min = 96.dp) else Modifier)
                                 .fillMaxHeight()
                         ) {
                             CountCard(
-                                count = count,
+                                count = lastPlayCount(id),
                                 title = when {
                                     clearType != null -> spec.clearLabel(clearType)
                                     grade != null -> grade
                                     else -> stringResource(R.string.analytics_new_record)
                                 },
-                                icon = when {
-                                    clearType != null -> spec.clearIcon(clearType)
-                                    grade != null -> Icons.Outlined.WorkspacePremium
-                                    else -> Icons.Outlined.EmojiEvents
-                                },
-                                iconColor = when {
+                                railColor = when {
                                     clearType != null -> spec.clearColor(clearType, darkTheme)
-                                    grade != null -> Palette.orange
+                                    grade != null -> spec.gradeColor(grade, darkTheme)
                                     else -> MaterialTheme.colorScheme.onSurface
                                 },
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier.fillMaxHeight(),
                                 onClick = if (isEditing) null else { { onNavigate(route) } }
                             )
                         }
@@ -472,24 +483,116 @@ private fun ChartAnalyticsSection(
                 }
             }
         }
+    }
+}
 
-        spec.suggestionTitle?.let { suggestionTitle ->
-            SuggestionSection(layout, isEditing) {
-                SuggestionCard(
-                    title = suggestionTitle,
-                    icon = spec.suggestionIcon,
-                    iconColor = spec.suggestionColor,
-                    count = data.suggestions.size,
-                    previews = data.suggestions.take(3).map {
-                        SuggestionPreview(
-                            title = it.title,
-                            detail = "${spec.difficultyLabel(it.difficulty)} ${it.level} · ${it.target}",
-                            value = it.gainText
-                        )
-                    },
-                    onClick = { onNavigate(Routes.chartAnalytics(spec.game, Routes.CHART_DETAIL_SUGGESTIONS)) }
-                )
+@Composable
+fun SDVXSuggestionsSection(container: AppContainer, onNavigate: (String) -> Unit) {
+    val data by container.analyticsStore.sdvx.collectAsState()
+    val suggestions = data?.suggestions.orEmpty()
+    var isSharing by remember { mutableStateOf(false) }
+    val nowEpoch = System.currentTimeMillis() / 1000L
+    SuggestionSections(
+        listOf(
+            SuggestionSectionSpec(
+                id = SuggestionCards.SDVX_VOLFORCE,
+                title = "VOLFORCE",
+                canShare = suggestions.isNotEmpty(),
+                onShare = { isSharing = true }
+            ) {
+                SuggestionRows(suggestions) { suggestion ->
+                    val record = suggestion.record as? SDVXSongRecord ?: return@SuggestionRows
+                    SDVXScoreRow(
+                        record = record,
+                        verticalPadding = 5.dp,
+                        accessory = {
+                            SuggestionTarget(gain = suggestion.gainText, isInline = false) {
+                                SDVXGradeText(suggestion.target)
+                            }
+                        },
+                        onClick = { onNavigate(Routes.sdvxViewer(record.title, nowEpoch, record.difficulty)) }
+                    )
+                }
             }
-        }
+        )
+    )
+    if (isSharing) {
+        val profile by container.profileRepository.sdvx.collectAsState()
+        ShareCardSheet(
+            game = Game.SOUND_VOLTEX,
+            profile = profile.toShareCardProfile(),
+            entries = suggestions.take(SuggestionCards.SECTION_LIMIT)
+                .mapNotNull { (it.record as? SDVXSongRecord)?.toShareCardEntry() },
+            onDismiss = { isSharing = false }
+        )
+    }
+}
+
+@Composable
+fun DDRSuggestionsSection(container: AppContainer, playStyle: DDRPlayStyle, onNavigate: (String) -> Unit) {
+    val data by container.analyticsStore.ddr.collectAsState()
+    val suggestions = data?.suggestions.orEmpty()
+    var isSharing by remember { mutableStateOf(false) }
+    val nowEpoch = System.currentTimeMillis() / 1000L
+    SuggestionSections(
+        listOf(
+            SuggestionSectionSpec(
+                id = SuggestionCards.DDR_FLARE_SKILL,
+                title = "FLARE SKILL",
+                canShare = suggestions.isNotEmpty(),
+                onShare = { isSharing = true }
+            ) {
+                SuggestionRows(suggestions) { suggestion ->
+                    val record = suggestion.record as? DDRSongRecord ?: return@SuggestionRows
+                    DDRScoreRow(
+                        record = record,
+                        verticalPadding = 5.dp,
+                        accessory = {
+                            SuggestionTarget(gain = suggestion.gainText, isInline = false) {
+                                Text(
+                                    text = "FLARE ${suggestion.target}",
+                                    style = playline(LineSize.caption),
+                                    color = Palette.orange,
+                                    maxLines = 1
+                                )
+                            }
+                        },
+                        onClick = {
+                            onNavigate(Routes.ddrViewer(record.songIndex, nowEpoch, record.style, record.difficulty))
+                        }
+                    )
+                }
+            }
+        )
+    )
+    if (isSharing) {
+        val profile by container.profileRepository.ddr.collectAsState()
+        ShareCardSheet(
+            game = Game.DANCE_DANCE_REVOLUTION,
+            profile = profile.toShareCardProfile(playStyle),
+            playStyle = playStyle.displayName,
+            entries = suggestions.take(SuggestionCards.SECTION_LIMIT)
+                .mapNotNull { (it.record as? DDRSongRecord)?.toShareCardEntry() },
+            onDismiss = { isSharing = false }
+        )
+    }
+}
+
+@Composable
+internal fun ChartGameSpec.ClearLabel(key: String, size: TextUnit) {
+    ClearTypeLabel(clearLabel(key), clearColor(key, isSystemInDarkTheme()), size)
+}
+
+@Composable
+internal fun ChartGameSpec.GradeLabel(key: String, size: TextUnit) {
+    when (game) {
+        Game.SOUND_VOLTEX -> SDVXGradeText(key, size)
+        Game.POLARIS_CHORD -> PolarisChordGradeText(key, size)
+        else -> Text(
+            text = gradeLabel(key),
+            style = playline(size),
+            color = gradeColor(key, isSystemInDarkTheme()),
+            maxLines = 1
+        )
     }
 }

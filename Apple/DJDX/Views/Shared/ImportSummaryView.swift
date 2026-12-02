@@ -65,7 +65,13 @@ struct ImportSummaryView: View {
             .overlay {
                 if isLoading {
                     ProgressView()
-                } else if summary == nil {
+                } else if let summary {
+                    if summary.previousImportDate == nil && summary.notesRadars.isEmpty && summary.ratings.isEmpty {
+                        ContentUnavailableView("ImportSummary.FirstImport",
+                                               systemImage: "sparkles",
+                                               description: Text("ImportSummary.FirstImport.Description"))
+                    }
+                } else {
                     ContentUnavailableView("ImportSummary.Unavailable", systemImage: "tray")
                 }
             }

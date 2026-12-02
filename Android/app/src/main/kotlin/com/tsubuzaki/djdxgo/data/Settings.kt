@@ -17,7 +17,6 @@ object SettingsKeys {
     val selectedGame = intPreferencesKey("Global.SelectedGame")
     val sdvxVersion = intPreferencesKey("Global.SDVX.Version")
 
-    val showAnalytics = booleanPreferencesKey("More.General.ShowAnalytics")
     val showProfileHeader = booleanPreferencesKey("More.General.ShowProfileHeader")
 
     val iidxSortMode = stringPreferencesKey("ScoresView.SortMode")
@@ -88,7 +87,6 @@ object SettingsKeys {
     val iidxScoreProgressStyle = stringPreferencesKey("Analytics.ScoreProgress.Style")
     val iidxClearTypeCardLevels = stringSetPreferencesKey("Analytics.ClearType.Overall.CardLevels")
     val iidxDJLevelCardLevels = stringSetPreferencesKey("Analytics.DJLevel.Overall.CardLevels")
-    val iidxSuggestionTargetClearType = stringPreferencesKey("Analytics.Suggestions.TargetClearType")
     val sdvxCardOrder = stringPreferencesKey("Analytics.SDVX.CardOrder")
     val sdvxVisibleCards = stringSetPreferencesKey("Analytics.SDVX.VisibleCards")
     val sdvxCollapsedSections = stringSetPreferencesKey("Analytics.SDVX.CollapsedSections")
@@ -101,6 +99,14 @@ object SettingsKeys {
     val ddrCardOrder = stringPreferencesKey("Analytics.DDR.CardOrder")
     val ddrVisibleCards = stringSetPreferencesKey("Analytics.DDR.VisibleCards")
     val ddrCollapsedSections = stringSetPreferencesKey("Analytics.DDR.CollapsedSections")
+
+    val sectionOverviewVisible = booleanPreferencesKey("Analytics.Section.Overview.Visible")
+    val sectionLastPlayVisible = booleanPreferencesKey("Analytics.Section.LastPlay.Visible")
+    val sectionPerLevelVisible = booleanPreferencesKey("Analytics.Section.PerLevel.Visible")
+    val sectionGoalsVisible = booleanPreferencesKey("Analytics.Section.Goals.Visible")
+    val sectionScoreDataVisible = booleanPreferencesKey("Analytics.Section.ScoreData.Visible")
+    val suggestionHiddenCards = stringSetPreferencesKey("Analytics.Suggestions.HiddenCards.v2")
+    val suggestionCollapsedCards = stringSetPreferencesKey("Analytics.Suggestions.CollapsedCards")
 
     val analyticsGoals = stringPreferencesKey("Analytics.Goals")
     val analyticsGoalsCollapsed = booleanPreferencesKey("Analytics.Goals.Collapsed")
@@ -127,7 +133,14 @@ val analyticsLayoutKeys: List<Preferences.Key<*>> = listOf(
     SettingsKeys.gitadoraCollapsedSections,
     SettingsKeys.ddrCardOrder,
     SettingsKeys.ddrVisibleCards,
-    SettingsKeys.ddrCollapsedSections
+    SettingsKeys.ddrCollapsedSections,
+    SettingsKeys.sectionOverviewVisible,
+    SettingsKeys.sectionLastPlayVisible,
+    SettingsKeys.sectionPerLevelVisible,
+    SettingsKeys.sectionGoalsVisible,
+    SettingsKeys.sectionScoreDataVisible,
+    SettingsKeys.suggestionHiddenCards,
+    SettingsKeys.suggestionCollapsedCards
 )
 
 fun <T> Context.settingFlow(key: Preferences.Key<T>, default: T): Flow<T> =

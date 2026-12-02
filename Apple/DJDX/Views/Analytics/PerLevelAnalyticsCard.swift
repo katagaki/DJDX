@@ -26,33 +26,32 @@ struct PerLevelAnalyticsCard<TrendChart: View>: View {
     }
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
+        VStack(alignment: .leading, spacing: 4.0) {
+            HStack(alignment: .center, spacing: 6.0) {
+                LevelNumberBadge(level: String(difficulty))
+                Text(subtitle)
+                    .cardLabel()
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+                if showsBar {
+                    segmentedBar
+                }
+            }
+            if showsBar {
+                statsRow
+            }
+        }
+        .padding(DesignMetrics.cardPadding)
+        .frame(maxWidth: .infinity, minHeight: DesignMetrics.perLevelHeight, alignment: .topLeading)
+        .background(alignment: .topLeading) {
             if !showsBar {
                 trendChart()
                     .padding(.leading, 120.0)
                     .allowsHitTesting(false)
             }
-            VStack(alignment: .leading, spacing: 4.0) {
-                HStack(alignment: .center, spacing: 6.0) {
-                    LevelNumberBadge(level: String(difficulty))
-                    Text(subtitle)
-                        .cardLabel()
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .fixedSize()
-                    if showsBar {
-                        segmentedBar
-                    }
-                }
-                if showsBar {
-                    statsRow
-                }
-            }
-            .padding(DesignMetrics.cardPadding)
         }
-        .frame(height: DesignMetrics.perLevelHeight, alignment: .top)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .cardBackground()
     }
 
@@ -77,18 +76,17 @@ struct PerLevelAnalyticsCard<TrendChart: View>: View {
     }
 
     var statsRow: some View {
-        ViewThatFits(in: .horizontal) {
-            statsRowContent(isFixed: true)
-            statsRowContent(isFixed: false)
-        }
+        statsRowContent()
+            .squashedHorizontally()
     }
 
-    func statsRowContent(isFixed: Bool) -> some View {
+    func statsRowContent() -> some View {
         HStack(spacing: 6.0) {
             ForEach(visibleSegments) { segment in
                 HStack(spacing: 2.0) {
                     segment.metallicLabel
-                        .fixedSize(horizontal: isFixed, vertical: false)
+                        .playline(.caption2, width: .standard)
+                        .fixedSize()
                     Text(verbatim: "\(segment.count)")
                         .font(.scoreline(size: 10.0, weight: .bold, width: .condensed))
                         .fixedSize()

@@ -1,27 +1,19 @@
 package com.tsubuzaki.djdxgo.ui.games
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -34,11 +26,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
@@ -52,22 +41,16 @@ import com.tsubuzaki.djdxgo.data.gitadora.GITADORADifficulty
 import com.tsubuzaki.djdxgo.data.gitadora.GITADORAInstrument
 import com.tsubuzaki.djdxgo.data.gitadora.GITADORARank
 import com.tsubuzaki.djdxgo.data.gitadora.GITADORASongRecord
-import com.tsubuzaki.djdxgo.data.notes.ChartNoteTarget
+import com.tsubuzaki.djdxgo.data.notes.ChartNotesRepository
 import com.tsubuzaki.djdxgo.data.setSetting
 import com.tsubuzaki.djdxgo.data.settingFlow
-import com.tsubuzaki.djdxgo.ui.common.ChartNotesSheet
+import com.tsubuzaki.djdxgo.ui.common.ChartNotesCard
 import com.tsubuzaki.djdxgo.ui.share.ShareCardSheet
 import com.tsubuzaki.djdxgo.ui.share.toShareCardEntry
 import com.tsubuzaki.djdxgo.ui.share.toShareCardProfile
 import com.tsubuzaki.djdxgo.ui.theme.GITADORAColors
-import com.tsubuzaki.djdxgo.ui.theme.GameFontWidth
-import com.tsubuzaki.djdxgo.ui.theme.GameFonts
-import com.tsubuzaki.djdxgo.ui.theme.gameFont
 import java.time.Instant
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -82,8 +65,7 @@ fun GITADORAScoresScreen(
     container: AppContainer,
     contentPadding: PaddingValues,
     instrument: GITADORAInstrument,
-    analyticsContent: (@Composable () -> Unit)? = null,
-    shareRequests: Flow<Unit> = emptyFlow(),
+    analyticsContent: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -115,13 +97,13 @@ fun GITADORAScoresScreen(
     val rankFilters by context.settingFlow(SettingsKeys.gitadoraRankFilters, emptySet())
         .collectAsState(emptySet())
 
+    val scoreDataVisible by context.settingFlow(SettingsKeys.sectionScoreDataVisible, true)
+        .collectAsState(true)
+
     var query by rememberSaveable { mutableStateOf("") }
     var showFilterSheet by remember { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
-    LaunchedEffect(shareRequests) {
-        shareRequests.collect { showShareSheet = true }
-    }
-    var noteTarget by remember { mutableStateOf<ChartNoteTarget?>(null) }
+    var noteTarget by remember { mutableStateOf<GITADORASongRecord?>(null) }
 
     val displayed = remember(
         records, sortMode, sortDescending,
@@ -164,18 +146,21 @@ fun GITADORAScoresScreen(
             analyticsContent?.let { content ->
                 item(key = "analytics") { content() }
             }
-            if (isLoaded && displayed.isEmpty()) {
-                item(key = "empty") { EmptyStateCard() }
-            }
-            if (records.isNotEmpty()) {
-                item(key = "count") {
-                    ScoreCountRow(count = displayed.size)
+            if (scoreDataVisible) {
+                item(key = "header") { ScoreDataHeader() }
+                if (isLoaded && displayed.isEmpty()) {
+                    item(key = "empty") { EmptyStateCard() }
+                }
+                if (records.isNotEmpty()) {
+                    item(key = "count") {
+                        ScoreCountRow(count = displayed.size)
+                        HorizontalDivider()
+                    }
+                }
+                items(displayed, key = { it.id }) { record ->
+                    GITADORAScoreRow(record = record, onClick = { noteTarget = record })
                     HorizontalDivider()
                 }
-            }
-            items(displayed, key = { it.id }) { record ->
-                GITADORAScoreRow(record = record, onClick = { noteTarget = record.chartNoteTarget() })
-                HorizontalDivider()
             }
         }
         ScoresToolbar(
@@ -187,7 +172,7 @@ fun GITADORAScoresScreen(
             onQueryChange = { query = it },
             searchResults = searchResults,
             searchResultContent = { record ->
-                GITADORAScoreRow(record = record, onClick = { noteTarget = record.chartNoteTarget() })
+                GITADORAScoreRow(record = record, onClick = { noteTarget = record })
             },
             sortOptions = listOf(
                 SortOption(SORT_TITLE, stringResource(R.string.games_sort_title)),
@@ -204,7 +189,8 @@ fun GITADORAScoresScreen(
                     context.setSetting(SettingsKeys.gitadoraSortDescending, descending)
                 }
             },
-            onFilterClick = { showFilterSheet = true }
+            onFilterClick = { showFilterSheet = true },
+            onShareClick = { showShareSheet = true }
         )
     }
 
@@ -219,7 +205,7 @@ fun GITADORAScoresScreen(
     }
 
     noteTarget?.let { target ->
-        ChartNotesSheet(
+        GITADORAChartNotesSheet(
             repository = container.chartNotesRepository,
             target = target,
             onDismiss = { noteTarget = null }
@@ -238,18 +224,19 @@ fun GITADORAScoresScreen(
                 }
             }
         ) {
-            FilterChipGroup(
+            SheetSectionHeader(stringResource(R.string.games_filter))
+            DifficultyFilterChipGroup(
                 title = stringResource(R.string.games_filter_difficulty),
                 options = GITADORADifficulty.entries.map { it.value to it.value },
                 selected = difficultyFilters,
                 onToggle = {
                     toggleFilter(SettingsKeys.gitadoraDifficultyFilters, difficultyFilters, it)
                 },
-                chipColor = { GITADORAColors.difficultyColor(it) }
+                tint = { GITADORAColors.difficultyColor(it) }
             )
-            FilterChipGroup(
+            LevelFilterChipGroup(
                 title = stringResource(R.string.games_filter_level),
-                options = (1..9).map { it.toString() to it.toString() },
+                levels = (1..9).map { it.toString() },
                 selected = levelFilters,
                 onToggle = { toggleFilter(SettingsKeys.gitadoraLevelFilters, levelFilters, it) }
             )
@@ -266,8 +253,11 @@ fun GITADORAScoresScreen(
                 title = stringResource(R.string.gitadora_rank),
                 options = GITADORARank.sorted.map { it.value to it.value },
                 selected = rankFilters,
-                onToggle = { toggleFilter(SettingsKeys.gitadoraRankFilters, rankFilters, it) }
+                onToggle = { toggleFilter(SettingsKeys.gitadoraRankFilters, rankFilters, it) },
+                label = { _, text -> GITADORARankText(text, 13.sp) }
             )
+            SheetSectionHeader(stringResource(R.string.scores_display_header))
+            SectionVisibilityChips(showsGoals = false)
         }
     }
 }
@@ -308,127 +298,32 @@ private fun gitadoraDisplayRecords(
     return cleared + uncleared
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GITADORAScoreRow(record: GITADORASongRecord, onClick: () -> Unit) {
-    val darkTheme = isSystemInDarkTheme()
-    val clearType = GITADORAClearType.fromValue(record.clearType)
-    Row(
-        modifier = Modifier
-            .clickable(onClick = onClick)
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .padding(end = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
+private fun GITADORAChartNotesSheet(
+    repository: ChartNotesRepository,
+    target: GITADORASongRecord,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
-        ScoreLamp(
-            color = if (clearType == null || clearType == GITADORAClearType.NO_PLAY) {
-                Color.Transparent
-            } else {
-                GITADORAColors.clearTypeColor(record.clearType)
-            }
-        )
         Column(
             modifier = Modifier
-                .weight(1f)
-                .padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = record.title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+            GITADORAScoreRow(record = target, onClick = null)
+            ChartNotesCard(
+                repository = repository,
+                game = Game.GITADORA,
+                title = target.title,
+                chart = "${target.instrument}-${target.difficulty}"
             )
-            if (clearType != null && clearType != GITADORAClearType.NO_PLAY) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (record.achievementRate.isNotEmpty()) {
-                        BrushedText(
-                            text = "${record.achievementRate}%",
-                            brush = scoreGradientBrush,
-                            style = MaterialTheme.typography.labelSmall.gameFont()
-                                .copy(fontWeight = FontWeight.ExtraBold)
-                        )
-                        MetadataDivider()
-                    }
-                    val rank = GITADORARank.fromValue(record.rank)
-                    if (rank != null && rank != GITADORARank.NONE) {
-                        BrushedText(
-                            text = record.rank,
-                            brush = GITADORAColors.rankBrush(record.rank, darkTheme),
-                            style = MaterialTheme.typography.labelSmall.gameFont()
-                                .copy(fontWeight = FontWeight.Black)
-                        )
-                        MetadataDivider()
-                    }
-                    Text(
-                        text = clearType?.abbreviation ?: record.clearType,
-                        style = MaterialTheme.typography.labelSmall.gameFont(),
-                        fontWeight = FontWeight.Bold,
-                        color = GITADORAColors.clearTypeColor(record.clearType)
-                    )
-                    if (record.skillValue > 0) {
-                        MetadataDivider()
-                        Text(
-                            text = String.format(Locale.US, "%.2f", record.skillValue),
-                            style = MaterialTheme.typography.labelSmall.gameFont(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (record.score > 0) {
-                        MetadataDivider()
-                        Text(
-                            text = record.score.toString(),
-                            style = MaterialTheme.typography.labelSmall.gameFont(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-        }
-        Card(
-            modifier = Modifier
-                .padding(vertical = 8.dp)
-                .width(78.dp),
-            shape = RoundedCornerShape(6.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-            )
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(1.dp)
-            ) {
-                Text(
-                    text = record.level.ifEmpty { "-" },
-                    fontSize = 18.sp,
-                    fontFamily = GameFonts.family(GameFontWidth.CONDENSED),
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1
-                )
-                Text(
-                    text = record.difficulty,
-                    fontSize = 10.sp,
-                    fontFamily = GameFonts.family(GameFontWidth.CONDENSED),
-                    fontWeight = FontWeight.Black,
-                    color = GITADORAColors.difficultyColor(record.difficulty),
-                    maxLines = 1
-                )
-            }
         }
     }
 }
-
-private fun GITADORASongRecord.chartNoteTarget() = ChartNoteTarget(
-    game = Game.GITADORA,
-    title = title,
-    chart = "$instrument-$difficulty",
-    chartLabel = "$instrument $difficulty $level"
-)

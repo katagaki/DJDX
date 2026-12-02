@@ -209,7 +209,7 @@ struct IIDXGradeBreakdownDetailView: View {
                                 AxisValueLabel {
                                     if let djLevel = value.as(String.self) {
                                         IIDXMetallicText.djLevel(djLevel)
-                                            .font(.caption2)
+                                            .playline(.caption2)
                                             .fixedSize()
                                     }
                                 }

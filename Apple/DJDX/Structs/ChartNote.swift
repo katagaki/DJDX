@@ -53,11 +53,3 @@ extension DDRSongRecord {
                         chartLabel: "\(style) \(difficulty) \(level)")
     }
 }
-
-extension PolarisChordSongRecord {
-    var chartNoteTarget: ChartNoteTarget {
-        ChartNoteTarget(game: .polarisChord, title: title,
-                        chart: difficulty,
-                        chartLabel: "\(difficulty) \(level)")
-    }
-}

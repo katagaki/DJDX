@@ -98,6 +98,23 @@ actor PolarisChordReader {
         return songRecords(for: importGroupID)
     }
 
+    func achievementRateHistory(title: String, difficulty: PolarisChordDifficulty) -> [Date: Int] {
+        guard let database = try? DB.shared.getReadConnection() else { return [:] }
+        let importDates = Dictionary(uniqueKeysWithValues: allImportGroups().map { ($0.id, $0.date) })
+        let query = DB.songRecordTable
+            .select(DB.srImportGroupID, DB.srAchievementRate)
+            .filter(DB.srTitle == title && DB.srDifficulty == difficulty.rawValue)
+        guard let rows = try? database.prepare(query) else { return [:] }
+        var history: [Date: Int] = [:]
+        for row in rows {
+            let rate = Int(((Double(row[DB.srAchievementRate]) ?? 0.0) * 100.0).rounded())
+            if rate > 0, let date = importDates[row[DB.srImportGroupID]] {
+                history[date] = rate
+            }
+        }
+        return history
+    }
+
     static func songRecord(from row: Row) -> PolarisChordSongRecord {
         let record = PolarisChordSongRecord()
         record.title = row[DB.srTitle]

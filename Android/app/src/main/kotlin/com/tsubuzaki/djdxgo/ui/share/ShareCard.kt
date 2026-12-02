@@ -27,24 +27,26 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.tsubuzaki.djdxgo.R
+import androidx.compose.ui.draw.scale
+import androidx.compose.foundation.text.TextAutoSize
+import com.tsubuzaki.djdxgo.ui.common.LevelBadge
+import com.tsubuzaki.djdxgo.ui.common.LevelBadgeLayout
+import com.tsubuzaki.djdxgo.ui.theme.LineWeight
+import com.tsubuzaki.djdxgo.ui.theme.playline
+import com.tsubuzaki.djdxgo.ui.theme.scoreline
 import com.tsubuzaki.djdxgo.ui.common.RadarChart
 import com.tsubuzaki.djdxgo.ui.theme.RadarColors
 import com.tsubuzaki.djdxgo.ui.common.OutlinedText
 import com.tsubuzaki.djdxgo.ui.common.SquashedHorizontally
 import com.tsubuzaki.djdxgo.ui.theme.GameFontWidth
-import com.tsubuzaki.djdxgo.ui.theme.GameFonts
 import com.tsubuzaki.djdxgo.ui.theme.gameFont
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 val ShareCardWidth = 360.dp
 
@@ -54,7 +56,6 @@ fun ShareCard(
     @DrawableRes iconRes: Int,
     profile: ShareCardProfile?,
     entries: List<ShareCardEntry>,
-    totalCount: Int,
     playStyle: String?,
     background: ShareCardBackground,
     photo: ImageBitmap?,
@@ -80,7 +81,6 @@ fun ShareCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
                     .background(Color.Black.copy(alpha = 0.4f))
             ) {
                 entries.forEachIndexed { index, entry ->
@@ -102,24 +102,14 @@ fun ShareCard(
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (totalCount > entries.size) {
-                    Text(
-                        text = stringResource(R.string.share_card_more, totalCount - entries.size),
-                        style = footerStyle
-                    )
-                }
                 Spacer(modifier = Modifier.weight(1f))
-                Text(text = "DJDX", style = footerStyle.gameFont(GameFontWidth.EXTRA_EXPANDED))
+                Text(text = "DJDX", style = footerStyle)
             }
         }
     }
 }
 
-private val footerStyle = TextStyle(
-    fontSize = 11.sp,
-    fontWeight = FontWeight.ExtraBold,
-    color = Color.White.copy(alpha = 0.7f)
-)
+private val footerStyle = playline(11.sp).copy(color = Color.White.copy(alpha = 0.7f))
 
 @Composable
 private fun ShareCardBackdrop(
@@ -177,18 +167,13 @@ private fun ShareCardHeader(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                        .gameFont(GameFontWidth.EXPANDED),
+                    style = playline(15.sp).copy(color = Color.White),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
-                    style = TextStyle(
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White.copy(alpha = 0.7f)
-                    )
+                    text = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy/MM/dd")),
+                    style = playline(11.sp, LineWeight.regular).copy(color = Color.White.copy(alpha = 0.7f))
                 )
             }
             if (profile != null && !profile.isEmpty && !profile.hasVisuals) {
@@ -197,8 +182,7 @@ private fun ShareCardHeader(
             playStyle?.let {
                 Text(
                     text = it,
-                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Black, color = Color.White)
-                        .gameFont(GameFontWidth.EXPANDED),
+                    style = playline(13.sp).copy(color = Color.White),
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(Color.White.copy(alpha = 0.2f))
@@ -218,8 +202,9 @@ private fun ShareCardProfileText(profile: ShareCardProfile, alignment: Alignment
         profile.playerName?.takeIf { it.isNotEmpty() }?.let { name ->
             Text(
                 text = name,
-                style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White),
-                maxLines = 2,
+                style = playline(16.sp).copy(color = Color.White),
+                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 16.sp),
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -233,7 +218,13 @@ private fun ShareCardProfileText(profile: ShareCardProfile, alignment: Alignment
                         modifier = Modifier.alignByBaseline()
                     )
                 }
-                Text(text = rating.value, style = ratingStyle, maxLines = 1, modifier = Modifier.alignByBaseline())
+                Text(
+                    text = rating.value,
+                    style = (if (rating.value.firstOrNull()?.isDigit() == true) scoreline(13.sp) else playline(13.sp))
+                        .copy(color = Color.White),
+                    maxLines = 1,
+                    modifier = Modifier.alignByBaseline()
+                )
             }
         }
     }
@@ -263,18 +254,14 @@ private fun ShareCardProfileBand(profile: ShareCardProfile) {
                 color = RadarColors.playerColor(radar),
                 labelSize = 8.dp,
                 lineWidth = 1.5.dp,
+                darkLabels = true,
                 modifier = Modifier.size(width = 140.dp, height = 110.dp)
             )
         }
     }
 }
 
-private val ratingStyle = TextStyle(
-    fontSize = 11.sp,
-    fontWeight = FontWeight.ExtraBold,
-    color = Color.White,
-    fontFamily = GameFonts.family(GameFontWidth.CONDENSED)
-)
+private val ratingStyle = playline(11.sp, LineWeight.regular).copy(color = Color.White)
 
 @Composable
 private fun ShareCardRow(entry: ShareCardEntry) {
@@ -336,44 +323,25 @@ private fun ShareCardRow(entry: ShareCardEntry) {
                     entry.metrics.forEach { metric ->
                         Text(
                             text = metric.text,
-                            style = TextStyle(
-                                brush = metric.brush,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            ).gameFont(GameFontWidth.EXPANDED),
+                            style = when (metric.typeface) {
+                                ShareCardTypeface.SCORE -> scoreline(11.sp)
+                                ShareCardTypeface.GRADE -> playline(11.sp)
+                                ShareCardTypeface.CLEAR_TYPE -> playline(11.sp, LineWeight.regular)
+                            }.merge(TextStyle(brush = metric.brush)),
                             maxLines = 1
                         )
                     }
                 }
             }
         }
-        Column(
+        LevelBadge(
+            name = entry.difficultyText,
+            level = entry.levelText,
+            tint = entry.difficultyColor,
+            layout = LevelBadgeLayout.HORIZONTAL,
             modifier = Modifier
-                .width(60.dp)
-                .padding(vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = entry.levelText,
-                style = TextStyle(
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Black,
-                    fontStyle = FontStyle.Italic,
-                    color = Color.White
-                ),
-                maxLines = 1
-            )
-            Text(
-                text = entry.difficultyText,
-                style = TextStyle(
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = entry.difficultyColor,
-                    fontFamily = GameFonts.family(GameFontWidth.CONDENSED)
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+                .padding(vertical = 8.dp)
+                .scale(0.85f)
+        )
     }
 }

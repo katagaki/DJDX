@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="games_score_data">スコアデータ</string>
+    <string name="games_score_data">すべてのプレー記録</string>
     <string name="games_search_hint">検索</string>
     <string name="games_sort">並べ替え</string>
     <string name="games_filter">絞り込み</string>
@@ -48,7 +48,6 @@
     <string name="ddr_clear_lamp">クリアマーク</string>
     <string name="ddr_flare_skill">フレアスキル</string>
     <string name="ddr_flare_rank">フレアランク</string>
-    <string name="ddr_play_style">プレースタイル</string>
     <string name="ddr_only_played">プレー済みのみ表示</string>
     <string name="games_search_no_results">検索結果がありません。</string>
     <string name="polaris_pa_class">PA CLASS</string>

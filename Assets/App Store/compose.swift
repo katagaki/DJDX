@@ -30,16 +30,29 @@ struct Page {
     let template: String
     let name: String
     let captures: [String]
+    var headlines: [String: [String]] = [:]
 }
 
 let pages: [Page] = [
-    Page(device: .iPhone, template: "App Store - iPhone 1.pxd", name: "01-manage", captures: ["01-switcher"]),
-    Page(device: .iPhone, template: "App Store - iPhone 2.pxd", name: "02-design", captures: ["02-song-detail"]),
-    Page(device: .iPhone, template: "App Store - iPhone 3.pxd", name: "03-history", captures: ["03-import-history"]),
+    Page(device: .iPhone, template: "App Store - iPhone 1.pxd", name: "01-manage", captures: ["01-switcher"],
+         headlines: ["en": ["Manage Your Scores", "IIDX, SDVX, DDR, Polaris Chord"],
+                     "ja": ["スコアを簡単に管理", "弐寺、ボルテ、DDR、ぽらりこに対応"]]),
+    Page(device: .iPhone, template: "App Store - iPhone 2.pxd", name: "02-goals", captures: ["02-goals"],
+         headlines: ["en": ["Set Goals", "Track your pace and what to play next"],
+                     "ja": ["目標を設定", "ペース管理と次に狙う譜面"]]),
+    Page(device: .iPhone, template: "App Store - iPhone 3.pxd", name: "03-tier-lists", captures: ["03-tier-list"],
+         headlines: ["en": ["Personal Tier Lists", "Rank charts your way"],
+                     "ja": ["自分だけの難易度表", "譜面を自由にランク分け"]]),
     Page(device: .iPhone, template: "App Store - iPhone 4.pxd", name: "04-analytics", captures: ["04-home", "04-sdvx"]),
-    Page(device: .iPhone, template: "App Store - iPhone 5.pxd", name: "05-charts", captures: ["05-chart-viewer"]),
-    Page(device: .iPhone, template: "App Store - iPhone 6.pxd", name: "06-integrations", captures: ["06-external-data"]),
-    Page(device: .iPhone, template: "App Store - iPhone 7.pxd", name: "07-tower", captures: ["07-tower"])
+    Page(device: .iPhone, template: "App Store - iPhone 2.pxd", name: "05-share", captures: ["05-share-image"],
+         headlines: ["en": ["Share Your Progress", "Turn score lists into images"],
+                     "ja": ["画像でシェア", "スコアリストを画像に"]]),
+    Page(device: .iPhone, template: "App Store - iPhone 6.pxd", name: "06-chart-notes", captures: ["06-chart-notes"],
+         headlines: ["en": ["Chart Notes & History", "Keep your settings, track every score"],
+                     "ja": ["譜面メモとスコア推移", "設定のメモと自己ベストの記録"]]),
+    Page(device: .iPhone, template: "App Store - iPhone 7.pxd", name: "07-history", captures: ["07-import-history"],
+         headlines: ["en": ["See What Improved", "New bests from every import"],
+                     "ja": ["更新をひと目で", "インポートごとの自己ベスト"]])
 ]
 
 let templates = [
@@ -280,14 +293,17 @@ final class Renderer {
     let media: [URL]
     let locale: String
     let headlineArea: CGFloat?
+    let headline: [String]?
     let colorSpace = CGColorSpace(name: CGColorSpace.displayP3)!
     private var mediaIndex = 0
 
-    init(document: PixelmatorDocument, media: [URL], locale: String, headlineArea: CGFloat?) {
+    init(document: PixelmatorDocument, media: [URL], locale: String, headlineArea: CGFloat?,
+         headline: [String]? = nil) {
         self.document = document
         self.media = media
         self.locale = locale
         self.headlineArea = headlineArea
+        self.headline = headline
     }
 
     func render() throws -> CGImage {
@@ -496,8 +512,11 @@ final class Renderer {
               let archive = Data(base64Encoded: encoded),
               let unarchiver = try? NSKeyedUnarchiver(forReadingFrom: archive) else { return }
         unarchiver.requiresSecureCoding = false
-        guard let source = unarchiver.decodeObject(forKey: NSKeyedArchiveRootObjectKey)
+        guard var source = unarchiver.decodeObject(forKey: NSKeyedArchiveRootObjectKey)
                 as? NSAttributedString else { return }
+        if layer.name.hasPrefix("Headline"), let headline {
+            source = Self.replacingLines(of: source, with: headline)
+        }
 
         let text = NSMutableAttributedString(string: source.string)
         source.enumerateAttributes(in: NSRange(location: 0, length: source.length)) { attributes, range, _ in
@@ -578,6 +597,23 @@ final class Renderer {
         context.restoreGState()
     }
 
+    private static func replacingLines(of source: NSAttributedString, with lines: [String]) -> NSAttributedString {
+        let string = source.string as NSString
+        var starts = [0]
+        for index in 0..<string.length where [0x2028, 0x0A].contains(string.character(at: index)) {
+            starts.append(index + 1)
+        }
+        let result = NSMutableAttributedString()
+        for (offset, line) in lines.enumerated() {
+            let lineIndex = min(offset, starts.count - 1)
+            let end = lineIndex + 1 < starts.count ? starts[lineIndex + 1] - 2 : string.length - 1
+            let attributes = source.attributes(at: max(end, 0), effectiveRange: nil)
+            let text = offset < lines.count - 1 ? line + "\u{2028}" : line
+            result.append(NSAttributedString(string: text, attributes: attributes))
+        }
+        return result
+    }
+
     private static func font(named name: String, size: CGFloat, bold: Bool) -> NSFont {
         let roundedPrefix = "SFCompactRounded-"
         guard name.hasPrefix(roundedPrefix) else {
@@ -637,7 +673,8 @@ func compose() throws {
         for language in languages {
             let media = page.captures.map { captureURL($0, device: page.device, language: language) }
             let image = try Renderer(document: document, media: media, locale: language,
-                                     headlineArea: page.device.headlineArea).render()
+                                     headlineArea: page.device.headlineArea,
+                                     headline: page.headlines[language]).render()
             let url = scriptFolder.appendingPathComponent("\(page.device.rawValue)/\(language)/\(page.name).png")
             try writePNG(image, to: url)
             print("Wrote \(page.device.rawValue)/\(language)/\(page.name).png")
