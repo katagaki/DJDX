@@ -47,7 +47,7 @@ data class LampChartSnapshot(
     }
 
     companion object {
-        const val MINIMUM_SAMPLE_SIZE = 10
+        const val MINIMUM_SAMPLE_SIZE = 5
         val lampOrder = listOf(
             "FAILED", "ASSIST CLEAR", "EASY CLEAR", "CLEAR", "HARD CLEAR", "EX HARD CLEAR", "FULLCOMBO CLEAR"
         )

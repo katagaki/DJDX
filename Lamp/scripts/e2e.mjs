@@ -230,7 +230,7 @@ await step("contributors younger than 3 days are left out of snapshots", async (
 });
 
 let etag;
-await step("publishes a snapshot with n ≥ 10 charts only", async () => {
+await step("publishes a snapshot with n ≥ 5 charts only", async () => {
   const result = await snapshot();
   etag = result.etag;
   const chart = chartOf(result.json);
@@ -239,7 +239,7 @@ await step("publishes a snapshot with n ≥ 10 charts only", async () => {
   assert.deepEqual(chart.rates, [1, 0.8333, 0.6667, 0.5, 0.3333, 0.1667, 0.0833]);
   assert.equal(chart.scores.reduce((sum, [, count]) => sum + count, 0), 12);
   assert.ok(chart.scores.every(([, count]) => count >= 3));
-  assert.equal(result.json.minSample, 10);
+  assert.equal(result.json.minSample, 5);
   assert.ok(chartOf(result.json, `${SONG} rare`));
   assert.equal(result.json.songs[SONG.toLowerCase().replace(/\s+/g, "")]?.SP?.HYPER, undefined);
 });
@@ -324,7 +324,7 @@ await step("chart rules purge rows above the note cap", async () => {
     records: [{ title: SONG, playType: "SP", difficulty: "ANOTHER", clearType: "CLEAR", exScore: 2401 }],
   });
   assert.deepEqual(upload.json.rejected, [{ index: 0, reason: "ex_score_above_max" }]);
-  assert.equal(chartOf((await snapshot()).json), undefined);
+  assert.equal(chartOf((await snapshot()).json).n, 7);
   await admin("PUT", "/chart-rules", { game: "iidx", title: SONG, playType: "SP", difficulty: "ANOTHER", maxNotes: null });
 });
 
@@ -359,7 +359,7 @@ await step("contributors delete themselves with the deletion code", async () => 
   assert.deepEqual(await response.json(), { deleted: true });
   const again = await fetch(`${BASE}/v1/deletions`, { method: "POST", body: JSON.stringify({ deletionCode: contributors[5].deletionCode }) });
   assert.deepEqual(await again.json(), { deleted: false });
-  assert.equal(chartOf((await snapshot()).json, `${SONG} rare`), undefined);
+  assert.equal(chartOf((await snapshot()).json, `${SONG} rare`).n, 8);
 });
 
 await step("scheduled handler runs", async () => {

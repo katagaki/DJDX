@@ -1,7 +1,7 @@
 import Foundation
 
 struct LampChartSnapshot: Equatable, Sendable {
-    static let minimumSampleSize = 10
+    static let minimumSampleSize = 5
     static let lampOrder: [String] = [
         "FAILED", "ASSIST CLEAR", "EASY CLEAR", "CLEAR", "HARD CLEAR", "EX HARD CLEAR", "FULLCOMBO CLEAR"
     ]

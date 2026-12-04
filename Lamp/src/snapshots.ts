@@ -2,7 +2,7 @@ import type { Env } from "./env";
 import { LAMP_COUNT } from "./games/iidx";
 import { nowSeconds } from "./http";
 
-export const MIN_SAMPLE = 10;
+export const MIN_SAMPLE = 5;
 export const SCORE_BUCKET_WIDTH = 10;
 export const MIN_BUCKET_COUNT = 3;
 export const MIN_CONTRIBUTOR_AGE_SECONDS = 3 * 86400;
