@@ -322,24 +322,31 @@ actor IIDXImporter {
     func importTowerCSV(_ keyedRows: [[String: String]]) {
         guard let database = try? IIDXPlayDataDatabase.current.getWriteConnection() else { return }
 
-        // Delete all existing tower entries
-        _ = try? database.run(IIDXPlayDataDatabase.towerEntryTable.delete())
-
         let dateFormatter = DateFormatter()
         dateFormatter.locale = Locale(identifier: "en_US_POSIX")
         dateFormatter.dateFormat = "yyyy/MM/dd"
 
+        var entriesByDate: [Double: IIDXTowerEntry] = [:]
+        for keyedRow in keyedRows {
+            guard let playDateString = keyedRow["プレー日"],
+                  let playDate = dateFormatter.date(from: playDateString),
+                  let keyCountString = keyedRow["鍵盤"],
+                  let keyCount = Int(keyCountString),
+                  let scratchCountString = keyedRow["スクラッチ"],
+                  let scratchCount = Int(scratchCountString) else {
+                continue
+            }
+            entriesByDate[playDate.timeIntervalSince1970] = IIDXTowerEntry(
+                playDate: playDate, keyCount: keyCount, scratchCount: scratchCount
+            )
+        }
+        guard !entriesByDate.isEmpty else { return }
+
         try? database.transaction {
-            for keyedRow in keyedRows {
-                guard let playDateString = keyedRow["プレー日"],
-                      let playDate = dateFormatter.date(from: playDateString),
-                      let keyCountString = keyedRow["鍵盤"],
-                      let keyCount = Int(keyCountString),
-                      let scratchCountString = keyedRow["スクラッチ"],
-                      let scratchCount = Int(scratchCountString) else {
-                    continue
-                }
-                let entry = IIDXTowerEntry(playDate: playDate, keyCount: keyCount, scratchCount: scratchCount)
+            try database.run(IIDXPlayDataDatabase.towerEntryTable
+                .filter(entriesByDate.keys.contains(IIDXPlayDataDatabase.tePlayDate))
+                .delete())
+            for entry in entriesByDate.values {
                 Self.insertTowerEntry(database: database, entry: entry)
             }
         }

@@ -56,8 +56,7 @@ struct MoreMenu: View {
                     isPresentingTierList = true
                 }
                 if RewindSeason.isInSeason() {
-                    Button("Rewind.MenuTitle.\(String(RewindSeason.featuredYear()))",
-                           systemImage: "backward.end.alt") {
+                    Button("Rewind.MenuTitle", systemImage: "backward.end.alt") {
                         isPresentingRewind = true
                     }
                 }
