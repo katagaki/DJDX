@@ -3490,19 +3490,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VOLFORCE Over Time"
+            "value" : "VOLFORCE Potential"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VOLFORCEの推移"
+            "value" : "VOLFORCEポテンシャル"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VOLFORCE 趨勢"
+            "value" : "VOLFORCE 潛力"
           }
         }
       }
