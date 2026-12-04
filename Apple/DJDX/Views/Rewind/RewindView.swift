@@ -15,8 +15,8 @@ struct RewindView: View {
 
     let game: Game
 
-    @State var edition: RewindEdition?
-    @State var editions: [RewindEdition] = []
+    @State var year: Int
+    @State var years: [Int] = []
     @State var summary: RewindSummary?
     @State var isLoading: Bool = true
     @State var pageIndex: Int = 0
@@ -29,9 +29,9 @@ struct RewindView: View {
     static let pageDuration: Double = 8.0
     static let controlHeight: CGFloat = 40.0
 
-    init(game: Game, edition: RewindEdition? = nil) {
+    init(game: Game, year: Int = RewindSeason.featuredYear()) {
         self.game = game
-        _edition = State(initialValue: edition)
+        _year = State(initialValue: year)
     }
 
     var accentColor: Color {
@@ -73,10 +73,10 @@ struct RewindView: View {
         .environment(\.colorScheme, .dark)
         .statusBarHidden()
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewWidth = $0 }
-        .task(id: edition) {
+        .task(id: year) {
             await load()
         }
-        .task(id: "\(edition?.id ?? 0).\(isLoading).\(pageIndex).\(pages.count)") {
+        .task(id: "\(year).\(isLoading).\(pageIndex).\(pages.count)") {
             await runTimer()
         }
     }
@@ -112,11 +112,11 @@ struct RewindView: View {
                     .foregroundStyle(.white.opacity(0.75))
                 Text("Rewind.Empty.Title")
                     .font(.playline(size: 22.0))
-                Text("Rewind.Empty.Subtitle")
+                Text("Rewind.Empty.Subtitle.\(String(year))")
                     .font(.playline(size: 15.0, weight: .regular))
                     .foregroundStyle(.white.opacity(0.75))
-                if !editions.isEmpty {
-                    editionMenu
+                if !years.isEmpty {
+                    yearMenu
                         .padding(.top, 8.0)
                 }
             }
@@ -144,8 +144,8 @@ struct RewindView: View {
             }
             .frame(height: 3.0)
             HStack {
-                if currentPage == .intro, editions.count > 1 {
-                    editionMenu
+                if currentPage == .intro, years.count > 1 {
+                    yearMenu
                 }
                 Spacer()
                 Button {
@@ -164,20 +164,19 @@ struct RewindView: View {
         .padding(.top, 8.0)
     }
 
-    var editionMenu: some View {
+    var yearMenu: some View {
         Menu {
-            Picker(selection: $edition) {
-                ForEach(editions) { edition in
-                    Text(verbatim: edition.title).tag(Optional(edition))
+            Picker(selection: $year) {
+                ForEach(years, id: \.self) { year in
+                    Text(verbatim: String(year)).tag(year)
                 }
             } label: {
                 EmptyView()
             }
         } label: {
             HStack(spacing: 4.0) {
-                Text(verbatim: edition?.title ?? "")
-                    .font(.playline(size: 15.0))
-                    .lineLimit(1)
+                Text(verbatim: String(year))
+                    .font(.scoreline(size: 15.0))
                 Image(systemName: "chevron.down")
                     .font(.system(size: 11.0, weight: .bold))
             }
@@ -193,7 +192,8 @@ struct RewindView: View {
             VStack(spacing: 4.0) {
                 Text("Rewind.Finale.Header")
                     .font(.playline(size: 28.0))
-                Text(summary.hasProgress ? "Rewind.Finale.Caption" : "Rewind.Finale.NoProgress")
+                Text(summary.hasProgress ? "Rewind.Finale.Caption.\(String(summary.year + 1))"
+                     : "Rewind.Finale.NoProgress")
                     .font(.playline(size: 15.0, weight: .regular))
                     .foregroundStyle(.white.opacity(0.75))
             }
@@ -211,7 +211,7 @@ struct RewindView: View {
                 .buttonStyle(.glass)
                 if let renderedCard {
                     let image = Image(uiImage: renderedCard)
-                    ShareLink(item: image, preview: SharePreview(Text(verbatim: "REWIND \(summary.edition.title)"),
+                    ShareLink(item: image, preview: SharePreview(Text(verbatim: "REWIND \(summary.year)"),
                                                                 image: image)) {
                         Label("Rewind.Share", systemImage: "square.and.arrow.up")
                             .frame(maxWidth: .infinity)
@@ -300,22 +300,13 @@ struct RewindView: View {
             isLoading = true
         }
         renderedCard = nil
-        let analyzer = RewindAnalyzer(game: game, iidxPlayType: playType, ddrStyle: ddrStyle)
-        let available = await analyzer.editions()
-        editions = available
-        guard let selected = edition ?? analyzer.featuredEdition(in: available) ?? available.first else {
-            withAnimation(.smooth) {
-                summary = nil
-                isLoading = false
-            }
-            return
-        }
-        guard selected == edition else {
-            edition = selected
-            return
-        }
-        let summary = await analyzer.summary(for: selected)
-        guard selected == edition else { return }
+        let analyzer = RewindAnalyzer(game: game, iidxPlayType: playType,
+                                      iidxVersion: iidxVersion, ddrStyle: ddrStyle)
+        let selectedYear = year
+        async let availableYears = analyzer.availableYears()
+        let summary = await analyzer.summary(for: selectedYear)
+        years = await availableYears
+        guard selectedYear == year else { return }
         withAnimation(.smooth) {
             self.summary = summary
             pageIndex = 0

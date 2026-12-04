@@ -1,51 +1,28 @@
 import Foundation
 
 enum RewindSeason {
+    static func featuredYear(on date: Date = .now) -> Int {
+        let components = Calendar.current.dateComponents([.year, .month], from: date)
+        let year = components.year ?? 2026
+        return components.month == 1 ? year - 1 : year
+    }
+
     static func isInSeason(on date: Date = .now) -> Bool {
 #if REWIND_ALWAYS_AVAILABLE
         return true
 #else
-        return Calendar.current.component(.month, from: date) == 9
+        let month = Calendar.current.component(.month, from: date)
+        return month == 12 || month == 1
 #endif
     }
-
-    static func seasonKey(on date: Date = .now) -> Int {
-        Calendar.current.component(.year, from: date)
-    }
-
-    static func seasonID(for date: Date) -> Int {
-        let components = Calendar.current.dateComponents([.year, .month], from: date)
-        let year = components.year ?? 2026
-        return (components.month ?? 1) >= 9 ? year + 1 : year
-    }
-
-    static func featuredSeasonID(on date: Date = .now) -> Int {
-        seasonID(for: date) - (isInSeason(on: date) ? 1 : 0)
-    }
-
-    static func bounds(for seasonID: Int) -> (start: Date, end: Date) {
-        let calendar = Calendar.current
-        let start = calendar.date(from: DateComponents(year: seasonID - 1, month: 9, day: 1)) ?? .distantPast
-        let end = calendar.date(from: DateComponents(year: seasonID, month: 9, day: 1)) ?? .distantFuture
-        return (start, end)
-    }
-
-    static func title(for seasonID: Int) -> String {
-        "\(seasonID - 1)–\(String(format: "%02d", seasonID % 100))"
-    }
-}
-
-struct RewindEdition: Hashable, Identifiable, Sendable {
-    let id: Int
-    let title: String
 }
 
 struct RewindMonth: Identifiable, Sendable {
-    let date: Date
+    let month: Int
     let clears: Int
     let scoreUpdates: Int
 
-    var id: Date { date }
+    var id: Int { month }
     var activity: Int { clears + scoreUpdates }
 }
 
@@ -89,10 +66,9 @@ struct RewindSessionSummary: Sendable {
 
 struct RewindSummary: @unchecked Sendable {
     let game: Game
-    let edition: RewindEdition
+    let year: Int
     let importCount: Int
-    let monthSpan: [Date]
-    let activeMonths: Set<Date>
+    let activeMonths: Set<Int>
     let firstImportDate: Date
     let lastImportDate: Date
     let hasBaseline: Bool
@@ -106,7 +82,7 @@ struct RewindSummary: @unchecked Sendable {
     let hardestClear: RewindHighlight?
     let biggestJumps: [RewindHighlight]
     let mostPlayed: [RewindSongPlays]
-    let playsInEdition: Int?
+    let playsThisYear: Int?
     let months: [RewindMonth]
     let tower: RewindTowerSummary?
     let sessions: RewindSessionSummary?

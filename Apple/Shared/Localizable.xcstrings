@@ -8449,65 +8449,65 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Relive your best moments."
+            "value" : "Relive your best moments of the year."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ベストな瞬間をもう一度。"
+            "value" : "今年のベストな瞬間をもう一度。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重溫你的精彩時刻。"
+            "value" : "重溫這一年的精彩時刻。"
           }
         }
       }
     },
-    "Rewind.Banner.Title" : {
+    "Rewind.Banner.Title.%@" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your Rewind is here"
+            "value" : "Your %@ Rewind is here"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "振り返りが届きました"
+            "value" : "%@年の振り返りが届きました"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的回顧來了"
+            "value" : "你的 %@ 年度回顧來了"
           }
         }
       }
     },
-    "Rewind.Empty.Subtitle" : {
+    "Rewind.Empty.Subtitle.%@" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Import your play data to unlock your Rewind."
+            "value" : "Import your play data during %@ to unlock your Rewind."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "プレーデータをインポートすると、振り返りが見られます。"
+            "value" : "%@年中にプレーデータをインポートすると、振り返りが見られます。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "匯入遊玩資料即可解鎖回顧。"
+            "value" : "匯入 %@ 年的遊玩資料即可解鎖年度回顧。"
           }
         }
       }
@@ -8535,25 +8535,25 @@
         }
       }
     },
-    "Rewind.Finale.Caption" : {
+    "Rewind.Finale.Caption.%@" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Here's to an even better next version."
+            "value" : "Here's to an even better %@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "次のバージョンも良いプレーを！"
+            "value" : "%@年も良いプレーを！"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "期待下個版本更精彩！"
+            "value" : "期待更精彩的 %@ 年！"
           }
         }
       }
@@ -8587,19 +8587,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Import regularly to see how far you've come next time."
+            "value" : "Import regularly to see how far you've come next year."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "こまめにインポートすると、次回はもっと詳しく振り返れます。"
+            "value" : "こまめにインポートすると、来年はもっと詳しく振り返れます。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "定期匯入資料，下次就能看到更完整的回顧。"
+            "value" : "定期匯入資料，明年就能看到更完整的回顧。"
           }
         }
       }
@@ -8656,19 +8656,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The hardest chart you conquered."
+            "value" : "The hardest chart you conquered this year."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "攻略した一番の難関です。"
+            "value" : "今年攻略した一番の難関です。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你征服的最難譜面。"
+            "value" : "今年征服的最難譜面。"
           }
         }
       }
@@ -8725,19 +8725,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "By the numbers"
+            "value" : "Your year in data"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "データで振り返る"
+            "value" : "データで見る1年"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "數據回顧"
+            "value" : "數據裡的一年"
           }
         }
       }
@@ -8765,25 +8765,25 @@
         }
       }
     },
-    "Rewind.Imports.Months.%lld.%lld" : {
+    "Rewind.Imports.Months.%lld" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Active in %1$lld of %2$lld months"
+            "value" : "Active in %lld of 12 months"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$lldヶ月中%1$lldヶ月でプレー"
+            "value" : "12ヶ月中%lldヶ月でプレー"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$lld 個月中有 %1$lld 個月活躍"
+            "value" : "12 個月中有 %lld 個月活躍"
           }
         }
       }
@@ -8817,19 +8817,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Let's look back on how far you've come."
+            "value" : "Let's rewind your year."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ここまでの歩みを振り返ってみましょう。"
+            "value" : "今年を振り返ってみましょう。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一起回顧你的成長吧。"
+            "value" : "一起回顧這一年吧。"
           }
         }
       }
@@ -8978,42 +8978,42 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rewinding…"
+            "value" : "Rewinding your year…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "巻き戻しています…"
+            "value" : "1年を巻き戻しています…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在回顧…"
+            "value" : "正在回顧這一年…"
           }
         }
       }
     },
-    "Rewind.MenuTitle" : {
+    "Rewind.MenuTitle.%@" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rewind"
+            "value" : "%@ Rewind"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "振り返り"
+            "value" : "%@年の振り返り"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "回顧"
+            "value" : "%@ 年度回顧"
           }
         }
       }

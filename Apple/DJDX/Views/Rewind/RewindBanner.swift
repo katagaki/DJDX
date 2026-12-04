@@ -11,10 +11,10 @@ struct RewindBanner: View {
 
     let game: Game
 
-    @State var edition: RewindEdition?
+    @State var hasData: Bool = false
     @State var isPresentingRewind: Bool = false
 
-    let seasonKey = RewindSeason.seasonKey()
+    let year = RewindSeason.featuredYear()
 
     var accentColor: Color {
         game.accentColor(iidxVersion: iidxVersion, sdvxVersion: sdvxVersion,
@@ -22,14 +22,14 @@ struct RewindBanner: View {
     }
 
     var isVisible: Bool {
-        edition != nil && RewindSeason.isInSeason() && dismissedYear != seasonKey
+        hasData && RewindSeason.isInSeason() && dismissedYear != year
     }
 
     var body: some View {
         VStack(spacing: 0.0) {
             Color.clear
                 .frame(height: 0.0)
-            if isVisible, let edition {
+            if isVisible {
                 Button {
                     isPresentingRewind = true
                 } label: {
@@ -37,14 +37,11 @@ struct RewindBanner: View {
                         VStack(alignment: .leading, spacing: 0.0) {
                             Text(verbatim: "REWIND")
                                 .font(.playline(size: 13.0, weight: .heavy, width: .expanded))
-                            Text(verbatim: edition.title)
-                                .font(.playline(size: 20.0, weight: .heavy, width: .expanded))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.5)
+                            Text(verbatim: String(year))
+                                .font(.scoreline(size: 28.0))
                         }
-                        .frame(maxWidth: 140.0, alignment: .leading)
                         VStack(alignment: .leading, spacing: 2.0) {
-                            Text("Rewind.Banner.Title")
+                            Text("Rewind.Banner.Title.\(String(year))")
                                 .font(.playline(size: 15.0))
                             Text("Rewind.Banner.Subtitle")
                                 .font(.playline(size: 13.0, weight: .regular))
@@ -70,7 +67,7 @@ struct RewindBanner: View {
                 .overlay(alignment: .topTrailing) {
                     Button("Shared.Done", systemImage: "xmark") {
                         withAnimation(.smooth.speed(2.0)) {
-                            dismissedYear = seasonKey
+                            dismissedYear = year
                         }
                     }
                     .labelStyle(.iconOnly)
@@ -86,24 +83,22 @@ struct RewindBanner: View {
         }
         .task(id: game) {
             guard RewindSeason.isInSeason() else { return }
-            let featured = await featuredEdition()
+            let analyzer = RewindAnalyzer(game: game, iidxPlayType: .single,
+                                          iidxVersion: iidxVersion, ddrStyle: .single)
+            let years = await analyzer.availableYears()
             withAnimation(.smooth.speed(2.0)) {
-                edition = featured
+                hasData = years.contains(year)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .dataImported).receive(on: RunLoop.main)) { _ in
-            guard RewindSeason.isInSeason() else { return }
             Task {
-                edition = await featuredEdition()
+                let analyzer = RewindAnalyzer(game: game, iidxPlayType: .single,
+                                              iidxVersion: iidxVersion, ddrStyle: .single)
+                hasData = await analyzer.availableYears().contains(year)
             }
         }
         .fullScreenCover(isPresented: $isPresentingRewind) {
-            RewindView(game: game, edition: edition)
+            RewindView(game: game, year: year)
         }
-    }
-
-    func featuredEdition() async -> RewindEdition? {
-        let analyzer = RewindAnalyzer(game: game, iidxPlayType: .single, ddrStyle: .single)
-        return analyzer.featuredEdition(in: await analyzer.editions())
     }
 }
