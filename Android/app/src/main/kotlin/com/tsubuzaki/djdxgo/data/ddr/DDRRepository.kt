@@ -1,5 +1,6 @@
 package com.tsubuzaki.djdxgo.data.ddr
 
+import com.tsubuzaki.djdxgo.data.SongTitleMatcher
 import com.tsubuzaki.djdxgo.data.TrendPoint
 import com.tsubuzaki.djdxgo.data.dayBucket
 import com.tsubuzaki.djdxgo.data.ddrCompact
@@ -91,9 +92,63 @@ class DDRRepository(
     suspend fun songVersions(): Map<String, Int> =
         externalDao.allDDRSongMetas().associate { it.titleCompact to it.version }
 
-    suspend fun songRecords(date: Long, style: DDRPlayStyle): List<DDRSongRecord> {
+    suspend fun songRecords(
+        date: Long,
+        style: DDRPlayStyle,
+        includeUnplayedCatalog: Boolean = false
+    ): List<DDRSongRecord> {
         val group = importGroupFor(date) ?: return emptyList()
-        return applyMetadata(dao.songRecords(group.id, style.value))
+        val played = applyMetadata(dao.songRecords(group.id, style.value))
+        if (!includeUnplayedCatalog) return played
+        return played + unplayedCatalogRecords(style, played)
+    }
+
+    private suspend fun unplayedCatalogRecords(
+        style: DDRPlayStyle,
+        playedRecords: List<DDRSongRecord>
+    ): List<DDRSongRecord> {
+        val metas = externalDao.allDDRSongMetas()
+        if (metas.isEmpty()) return emptyList()
+        val existingKeys = HashSet<Pair<String, String>>(playedRecords.size)
+        for (record in playedRecords) {
+            val key = SongTitleMatcher.key(record.title)
+            if (key.isNotEmpty()) {
+                existingKeys.add(key to record.difficulty)
+            }
+        }
+        val difficulties = if (style == DDRPlayStyle.SINGLE) {
+            listOf(
+                DDRDifficulty.BEGINNER, DDRDifficulty.BASIC, DDRDifficulty.DIFFICULT,
+                DDRDifficulty.EXPERT, DDRDifficulty.CHALLENGE
+            )
+        } else {
+            listOf(
+                DDRDifficulty.BASIC, DDRDifficulty.DIFFICULT,
+                DDRDifficulty.EXPERT, DDRDifficulty.CHALLENGE
+            )
+        }
+        val unplayed = mutableListOf<DDRSongRecord>()
+        for (meta in metas) {
+            val titleKey = SongTitleMatcher.key(meta.title)
+            if (titleKey.isEmpty()) continue
+            for (difficulty in difficulties) {
+                val level = meta.level(style, difficulty)
+                if (level <= 0) continue
+                val chartKey = titleKey to difficulty.value
+                if (!existingKeys.add(chartKey)) continue
+                unplayed.add(
+                    DDRSongRecord(
+                        importGroupID = "",
+                        songIndex = "",
+                        title = meta.title,
+                        style = style.value,
+                        difficulty = difficulty.value,
+                        level = level
+                    )
+                )
+            }
+        }
+        return unplayed
     }
 
     suspend fun songRecordsForGroup(groupID: String, style: DDRPlayStyle): List<DDRSongRecord> =
@@ -109,10 +164,14 @@ class DDRRepository(
 
     private suspend fun applyMetadata(records: List<DDRSongRecord>): List<DDRSongRecord> {
         if (records.isEmpty()) return records
-        val metaByTitle = externalDao.allDDRSongMetas().associateBy { it.titleCompact }
-        if (metaByTitle.isEmpty()) return records
+        val metas = externalDao.allDDRSongMetas()
+        if (metas.isEmpty()) return records
+        val metaByCompact = metas.associateBy { it.titleCompact }
+        val metaByMatchKey = metas.associateBy { SongTitleMatcher.key(it.title) }
         return records.map { record ->
-            val meta = metaByTitle[record.title.ddrCompact] ?: return@map record
+            val meta = metaByCompact[record.title.ddrCompact]
+                ?: metaByMatchKey[SongTitleMatcher.key(record.title)]
+                ?: return@map record
             val level = meta.level(
                 DDRPlayStyle.fromValue(record.style),
                 DDRDifficulty.fromValue(record.difficulty)

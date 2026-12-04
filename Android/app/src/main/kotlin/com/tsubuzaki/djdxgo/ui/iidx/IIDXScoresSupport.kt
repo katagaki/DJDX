@@ -8,14 +8,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.Preferences
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.data.SongTitleIndex
+import com.tsubuzaki.djdxgo.data.SongTitleMatcher
 import com.tsubuzaki.djdxgo.data.compact
 import com.tsubuzaki.djdxgo.data.external.IIDXSong
+import com.tsubuzaki.djdxgo.data.external.TextageChart
+import com.tsubuzaki.djdxgo.data.external.TextageChartViewerChart
 import com.tsubuzaki.djdxgo.data.iidx.IIDXClearType
 import com.tsubuzaki.djdxgo.data.iidx.IIDXDJLevel
 import com.tsubuzaki.djdxgo.data.iidx.IIDXLevel
 import com.tsubuzaki.djdxgo.data.iidx.IIDXLevelScore
 import com.tsubuzaki.djdxgo.data.iidx.IIDXPlayType
 import com.tsubuzaki.djdxgo.data.iidx.IIDXSongRecord
+import com.tsubuzaki.djdxgo.data.iidx.IIDXVersion
 import com.tsubuzaki.djdxgo.data.settingFlow
 
 enum class IIDXSortMode(val value: String, @StringRes val labelRes: Int) {
@@ -107,11 +112,16 @@ fun filterAndSortEntries(
         }
     }
 
-    fun rate(entry: IIDXScoreEntry): Float =
-        scoreRate(
+    val songsByMatchKey = songs.values.associateBy { SongTitleMatcher.key(it.title) }
+
+    fun rate(entry: IIDXScoreEntry): Float {
+        val song = songs[entry.record.title.compact]
+            ?: songsByMatchKey[SongTitleMatcher.key(entry.record.title)]
+        return scoreRate(
             entry.score.score,
-            songs[entry.record.title.compact]?.noteCount(playType, entry.level)
+            song?.noteCount(playType, entry.level)
         ) ?: 0f
+    }
 
     val titleComparator = compareBy<IIDXScoreEntry> { it.record.title.compact }
     val comparator = when (sortMode) {
@@ -160,3 +170,115 @@ private fun directional(
     tieBreaker: Comparator<IIDXScoreEntry>
 ): Comparator<IIDXScoreEntry> =
     (if (descending) primary.reversed() else primary).thenComparing(tieBreaker)
+
+fun unplayedIIDXCatalogRecords(
+    playType: IIDXPlayType,
+    playedRecords: List<IIDXSongRecord>,
+    wikiSongs: List<IIDXSong>,
+    chartViewerCharts: List<TextageChartViewerChart>,
+    textageCharts: List<TextageChart>
+): List<IIDXSongRecord> {
+    val playedIndex = SongTitleIndex()
+    for (record in playedRecords) {
+        val fp = SongTitleMatcher.LevelFingerprint(
+            normal = record.normal.difficulty,
+            hyper = record.hyper.difficulty,
+            another = record.another.difficulty,
+            leggendaria = record.leggendaria.difficulty
+        )
+        playedIndex.insert(record.title, fp)
+    }
+
+    fun versionName(raw: Int): String = when (raw) {
+        35 -> IIDXVersion.IIDX1ST_STYLE.marketingName
+        else -> IIDXVersion.entries.firstOrNull { it.number == raw }?.marketingName ?: ""
+    }
+
+    val versionByKey = HashMap<String, String>()
+    for (chart in textageCharts) {
+        val name = versionName(chart.version)
+        val key = SongTitleMatcher.key(chart.title)
+        if (name.isNotEmpty() && key.isNotEmpty()) versionByKey[key] = name
+    }
+    for (chart in chartViewerCharts) {
+        val name = versionName(chart.version)
+        val key = SongTitleMatcher.key(chart.title)
+        if (name.isNotEmpty() && key.isNotEmpty()) versionByKey[key] = name
+    }
+
+    fun slot(level: IIDXLevel, difficulty: Int): IIDXLevelScore =
+        if (difficulty > 0) {
+            IIDXLevelScore(level = level.code, difficulty = difficulty)
+        } else {
+            IIDXLevelScore()
+        }
+
+    fun buildRecord(
+        title: String,
+        version: String,
+        b: Int,
+        n: Int,
+        h: Int,
+        a: Int,
+        l: Int
+    ): IIDXSongRecord = IIDXSongRecord(
+        importGroupID = "",
+        version = version,
+        title = title,
+        playType = playType.value,
+        lastPlayDate = 0,
+        beginner = slot(IIDXLevel.BEGINNER, b),
+        normal = slot(IIDXLevel.NORMAL, n),
+        hyper = slot(IIDXLevel.HYPER, h),
+        another = slot(IIDXLevel.ANOTHER, a),
+        leggendaria = slot(IIDXLevel.LEGGENDARIA, l)
+    )
+
+    val seenKeys = HashSet<String>()
+    val result = mutableListOf<IIDXSongRecord>()
+
+    if (wikiSongs.isNotEmpty()) {
+        for (song in wikiSongs) {
+            val b = if (playType == IIDXPlayType.SINGLE) song.spBeginnerLevel ?: 0 else 0
+            val n = (if (playType == IIDXPlayType.SINGLE) song.spNormalLevel else song.dpNormalLevel) ?: 0
+            val h = (if (playType == IIDXPlayType.SINGLE) song.spHyperLevel else song.dpHyperLevel) ?: 0
+            val a = (if (playType == IIDXPlayType.SINGLE) song.spAnotherLevel else song.dpAnotherLevel) ?: 0
+            val l = (if (playType == IIDXPlayType.SINGLE) song.spLeggendariaLevel else song.dpLeggendariaLevel) ?: 0
+            if (b <= 0 && n <= 0 && h <= 0 && a <= 0 && l <= 0) continue
+            val fp = SongTitleMatcher.LevelFingerprint(n, h, a, l)
+            val key = SongTitleMatcher.key(song.title)
+            if (key.isEmpty() || !seenKeys.add(key) || playedIndex.contains(song.title, fp)) continue
+            result.add(buildRecord(song.title, versionByKey[key] ?: "", b, n, h, a, l))
+        }
+        return result
+    }
+
+    if (chartViewerCharts.isNotEmpty()) {
+        for (chart in chartViewerCharts) {
+            val b = if (playType == IIDXPlayType.SINGLE) chart.spBeginner else chart.dpBeginner
+            val n = if (playType == IIDXPlayType.SINGLE) chart.spNormal else chart.dpNormal
+            val h = if (playType == IIDXPlayType.SINGLE) chart.spHyper else chart.dpHyper
+            val a = if (playType == IIDXPlayType.SINGLE) chart.spAnother else chart.dpAnother
+            val l = if (playType == IIDXPlayType.SINGLE) chart.spLeggendaria else chart.dpLeggendaria
+            if (b <= 0 && n <= 0 && h <= 0 && a <= 0 && l <= 0) continue
+            val fp = SongTitleMatcher.LevelFingerprint(n, h, a, l)
+            val key = SongTitleMatcher.key(chart.title)
+            if (key.isEmpty() || !seenKeys.add(key) || playedIndex.contains(chart.title, fp)) continue
+            result.add(buildRecord(chart.title, versionName(chart.version), b, n, h, a, l))
+        }
+        return result
+    }
+
+    for (chart in textageCharts) {
+        val n = if (playType == IIDXPlayType.SINGLE) chart.spNormal else chart.dpNormal
+        val h = if (playType == IIDXPlayType.SINGLE) chart.spHyper else chart.dpHyper
+        val a = if (playType == IIDXPlayType.SINGLE) chart.spAnother else chart.dpAnother
+        val l = if (playType == IIDXPlayType.SINGLE) chart.spLeggendaria else chart.dpLeggendaria
+        if (n <= 0 && h <= 0 && a <= 0 && l <= 0) continue
+        val fp = SongTitleMatcher.LevelFingerprint(n, h, a, l)
+        val key = SongTitleMatcher.key(chart.title)
+        if (key.isEmpty() || !seenKeys.add(key) || playedIndex.contains(chart.title, fp)) continue
+        result.add(buildRecord(chart.title, versionName(chart.version), 0, n, h, a, l))
+    }
+    return result
+}

@@ -136,7 +136,8 @@ class ExternalDataReloader(private val dao: ExternalDataDao) {
         val charts = songs.mapNotNull { element ->
             val song = element as? JsonObject ?: return@mapNotNull null
             val songId = song.string("songId") ?: return@mapNotNull null
-            val title = (song.string("title") ?: "") + (song.string("subtitle") ?: "")
+            val rawTitle = (song.string("title") ?: "") + (song.string("subtitle") ?: "")
+            val title = org.jsoup.parser.Parser.unescapeEntities(rawTitle, false).trim()
             val levels = song["levels"] as? JsonObject ?: return@mapNotNull null
             fun level(key: String): Int = levels.int(key) ?: 0
             val chart = TextageChartViewerChart(
@@ -416,7 +417,7 @@ class ExternalDataReloader(private val dao: ExternalDataDao) {
                 }
                 if (count < 14) continue
                 val texts = cells.map { it.text() }
-                val title = texts[count - 14].trim()
+                val title = com.tsubuzaki.djdxgo.data.SongTitleMatcher.stripWikiFootnote(texts[count - 14])
                 if (title.isEmpty()) continue
                 val levelStrings = texts.subList(count - 9, count)
                 fun level(index: Int): Int =

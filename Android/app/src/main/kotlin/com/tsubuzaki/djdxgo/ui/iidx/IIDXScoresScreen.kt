@@ -107,9 +107,20 @@ fun IIDXScoresScreen(
 
     val dataVersion by container.dataVersion.collectAsState()
 
-    LaunchedEffect(selectedDateEpoch, playTypeValue, dataVersion) {
+    LaunchedEffect(selectedDateEpoch, playTypeValue, dataVersion, scoreAvailableOnly) {
         records = withContext(Dispatchers.IO) {
-            container.iidxRepository.songRecords(selectedDateEpoch, playType)
+            val played = container.iidxRepository.songRecords(selectedDateEpoch, playType)
+            if (scoreAvailableOnly || played.isEmpty()) {
+                played
+            } else {
+                played + unplayedIIDXCatalogRecords(
+                    playType = playType,
+                    playedRecords = played,
+                    wikiSongs = container.externalDataDao.allIIDXSongs(),
+                    chartViewerCharts = container.externalDataDao.allTextageChartViewerCharts(),
+                    textageCharts = container.externalDataDao.allTextageCharts()
+                )
+            }
         }
     }
     LaunchedEffect(dataVersion) {
