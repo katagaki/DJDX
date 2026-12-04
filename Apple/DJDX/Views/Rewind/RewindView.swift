@@ -24,6 +24,7 @@ struct RewindView: View {
     @State var isPaused: Bool = false
     @State var pressStart: Date?
     @State var renderedCard: UIImage?
+    @State var viewWidth: CGFloat = 400.0
 
     static let pageDuration: Double = 8.0
     static let controlHeight: CGFloat = 40.0
@@ -71,10 +72,11 @@ struct RewindView: View {
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
         .statusBarHidden()
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewWidth = $0 }
         .task(id: edition) {
             await load()
         }
-        .task(id: "\(pageIndex).\(pages.count)") {
+        .task(id: "\(edition?.id ?? 0).\(isLoading).\(pageIndex).\(pages.count)") {
             await runTimer()
         }
     }
@@ -113,7 +115,7 @@ struct RewindView: View {
                 Text("Rewind.Empty.Subtitle")
                     .font(.playline(size: 15.0, weight: .regular))
                     .foregroundStyle(.white.opacity(0.75))
-                if editions.count > 1 {
+                if !editions.isEmpty {
                     editionMenu
                         .padding(.top, 8.0)
                 }
@@ -136,6 +138,7 @@ struct RewindView: View {
                                     .frame(width: proxy.size.width * fill(for: index))
                             }
                         }
+                        .clipShape(.capsule)
                         .frame(height: 3.0)
                 }
             }
@@ -253,7 +256,7 @@ struct RewindView: View {
                 }
                 guard pressDuration < 0.3, abs(value.translation.width) < 20.0,
                       abs(value.translation.height) < 20.0, !isLoading else { return }
-                if value.location.x < 120.0 {
+                if value.location.x < viewWidth * 0.3 {
                     goBack()
                 } else {
                     advance()

@@ -57,7 +57,7 @@ struct RewindPageLayout<Content: View>: View {
             content
         }
         .frame(maxWidth: 520.0, alignment: .leading)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .padding(.horizontal, 24.0)
     }
 }
@@ -254,7 +254,7 @@ struct RewindPageView: View {
             VStack(spacing: 4.0) {
                 ForEach(summary.lampsByType) { lamp in
                     RewindCountTile(count: lamp.count,
-                                    railColor: RewindLampLabel.railColor(game: game, lamp: lamp.key)) {
+                                    railStyle: RewindLampLabel.railStyle(game: game, lamp: lamp.key)) {
                         RewindLampLabel(game: game, lamp: lamp.key, size: 17.0)
                     }
                 }
@@ -282,6 +282,8 @@ struct RewindPageView: View {
                         .foregroundStyle(.white.opacity(0.75))
                     RewindLampLabel(game: game, lamp: highlight.chart.lamp, size: 26.0)
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
             }
         }
     }
@@ -290,9 +292,14 @@ struct RewindPageView: View {
         RewindPageLayout(header: "Rewind.Jumps.Header") {
             if game.isIIDXFamily {
                 VStack(alignment: .leading, spacing: 2.0) {
-                    IIDXScoreText(text: "+" + summary.scoreGained.formatted(), style: .largeTitle)
-                        .scaleEffect(1.6, anchor: .bottomLeading)
-                        .padding(.top, 24.0)
+                    IIDXScoreText(text: "+" + summary.scoreGained.formatted(), size: 60.0)
+                        .visualEffect { content, proxy in
+                            let availableWidth = proxy.bounds(of: .named("RewindHeroFit"))?.width ?? proxy.size.width
+                            let scale = proxy.size.width > availableWidth ? availableWidth / proxy.size.width : 1.0
+                            return content.scaleEffect(scale, anchor: .leading)
+                        }
+                        .frame(minWidth: 0.0, maxWidth: .infinity, alignment: .leading)
+                        .coordinateSpace(.named("RewindHeroFit"))
                     Text("Rewind.Jumps.Unit.EX")
                         .font(.playline(size: 20.0))
                 }
@@ -310,7 +317,7 @@ struct RewindPageView: View {
             RewindHeroNumber(value: summary.gradeUpgradeCount, unit: "Rewind.Grades.Unit")
             VStack(spacing: 4.0) {
                 ForEach(summary.gradesByType.prefix(6)) { grade in
-                    RewindCountTile(count: grade.count, railColor: .white.opacity(0.6)) {
+                    RewindCountTile(count: grade.count, railStyle: AnyShapeStyle(Color.white.opacity(0.6))) {
                         RewindGradeLabel(game: game, grade: grade.key, size: 17.0)
                     }
                 }

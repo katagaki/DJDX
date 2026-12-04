@@ -51,9 +51,6 @@ struct RewindBanner: View {
                                 .foregroundStyle(.white.opacity(0.8))
                         }
                         .multilineTextAlignment(.leading)
-                        Spacer(minLength: 0.0)
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 15.0, weight: .bold))
                     }
                     .foregroundStyle(.white)
                     .padding(.vertical, 12.0)
