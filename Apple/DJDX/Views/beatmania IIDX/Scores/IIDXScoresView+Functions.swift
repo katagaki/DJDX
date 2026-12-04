@@ -48,15 +48,26 @@ extension IIDXScoresView {
         [IIDXSongRecord]?, [String: IIDXSong], [String: IIDXNoteCount], [IIDXSongRecord: [IIDXLevel: Float]]
     ) {
         async let songRecordsTask = actor.songRecords(
-            on: .now, version: version, filters: filters, sortOptions: sortOptions
+            on: .now,
+            version: version,
+            filters: filters,
+            sortOptions: sortOptions,
+            includeUnplayedCatalog: !filters.onlyPlayDataWithScores
         )
         async let songCompactTitlesTask = actor.songCompactTitles()
         let songRecords = await songRecordsTask
         let songCompactTitles = await songCompactTitlesTask
         let noteCounts = songCompactTitles.compactMapValues { $0.spNoteCount }
+        var noteCountsByMatchKey: [String: IIDXNoteCount] = [:]
+        for song in songCompactTitles.values {
+            if let noteCount = song.spNoteCount {
+                noteCountsByMatchKey[SongTitleMatcher.key(for: song.title)] = noteCount
+            }
+        }
         var clearRates: [IIDXSongRecord: [IIDXLevel: Float]] = [:]
         for songRecord in songRecords ?? [] {
-            guard let song = noteCounts[songRecord.titleCompact()] else { continue }
+            guard let song = noteCounts[songRecord.titleCompact()]
+                ?? noteCountsByMatchKey[SongTitleMatcher.key(for: songRecord.title)] else { continue }
             var scoreRates: [IIDXLevel: Float] = [:]
             for score in songRecord.scores() {
                 if let noteCount = song.noteCount(for: score.level) {

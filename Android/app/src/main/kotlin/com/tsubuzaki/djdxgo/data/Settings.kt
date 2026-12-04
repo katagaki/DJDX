@@ -44,6 +44,7 @@ object SettingsKeys {
     val sdvxClearTypeFilters = stringSetPreferencesKey("SDVXScoresView.ClearTypeFilters")
     val sdvxGradeFilters = stringSetPreferencesKey("SDVXScoresView.GradeFilters")
     val sdvxScoreBelowFilter = intPreferencesKey("SDVXScoresView.ScoreBelowFilter")
+    val sdvxScoreAvailableOnly = booleanPreferencesKey("SDVXScoresView.ScoreAvailableOnlyFilter")
 
     val polarisChordSortMode = stringPreferencesKey("PolarisChordScoresView.SortMode")
     val polarisChordSortDescending = booleanPreferencesKey("PolarisChordScoresView.SortDescending")
