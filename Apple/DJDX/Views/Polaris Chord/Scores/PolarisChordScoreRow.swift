@@ -34,12 +34,12 @@ struct PolarisChordScoreRow: View {
                     Divider().frame(maxHeight: 14.0)
                     Text(verbatim: record.clearTypeEnum.abbreviation)
                         .foregroundStyle(record.clearTypeEnum.color)
-                        .font(.playline(.caption, weight: .regular))
+                        .font(.playline(.caption, weight: .medium))
                     if record.score > 0 {
                         Divider().frame(maxHeight: 14.0)
                         Text(record.score.formatted(.number))
                             .foregroundStyle(.secondary)
-                            .font(.scoreline(.caption, weight: .medium))
+                            .font(.scoreline(.caption, weight: .bold))
                             .fontWidth(.standard)
                     }
                 }
