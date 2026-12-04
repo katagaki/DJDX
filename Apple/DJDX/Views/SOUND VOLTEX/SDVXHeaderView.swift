@@ -4,6 +4,9 @@ extension UnifiedView {
     @ViewBuilder
     var sdvxHeader: some View {
         VStack(spacing: 0.0) {
+            if !isEditingAnalytics {
+                RewindBanner(game: selectedGame)
+            }
             if showProfileHeader {
                 SDVXProfileHeaderView()
                     .padding(.horizontal)

@@ -17,6 +17,7 @@ struct MoreMenu: View {
     @State var isPresentingRadarMaker: Bool = false
     @State var isPresentingCommunityFeatures: Bool = false
     @State var isPresentingTierList: Bool = false
+    @State var isPresentingRewind: Bool = false
     @State var isPresentingAttributions: Bool = false
     @State var isConfirmingWebDataDelete: Bool = false
     @State var isConfirmingResetLayout: Bool = false
@@ -53,6 +54,12 @@ struct MoreMenu: View {
                 }
                 Button("TierList.Title", systemImage: "square.stack.3d.up") {
                     isPresentingTierList = true
+                }
+                if RewindSeason.isInSeason() {
+                    Button("Rewind.MenuTitle.\(String(RewindSeason.featuredYear()))",
+                           systemImage: "backward.end.alt") {
+                        isPresentingRewind = true
+                    }
                 }
             }
             Section("More.ManageData.Header") {
@@ -118,6 +125,9 @@ struct MoreMenu: View {
             NavigationStack {
                 TierListView(game: Game.stored)
             }
+        }
+        .fullScreenCover(isPresented: $isPresentingRewind) {
+            RewindView(game: Game.stored)
         }
         .sheet(isPresented: $isPresentingAttributions) {
             NavigationStack {

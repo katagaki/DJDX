@@ -19,6 +19,9 @@ extension UnifiedView {
                     .padding(.top, 16.0)
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
             }
+            if !isEditingAnalytics {
+                RewindBanner(game: selectedGame)
+            }
             if showProfileHeader {
                 DDRProfileHeaderView()
                     .padding(.horizontal)
