@@ -36,8 +36,8 @@ struct RewindShareCard: View {
                 HStack(alignment: .lastTextBaseline, spacing: 8.0) {
                     Text(verbatim: "REWIND")
                         .font(.playline(size: 26.0, weight: .heavy, width: .expanded))
-                    Text(verbatim: String(summary.year))
-                        .font(.scoreline(size: 44.0))
+                    Text(verbatim: summary.edition.title)
+                        .font(.playline(size: 26.0, weight: .heavy, width: .expanded))
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -76,7 +76,7 @@ struct RewindShareCard: View {
             }
             HStack {
                 if let bestMonth = summary.bestMonth {
-                    Text("Rewind.Months.Best.\(RewindPageView.monthName(bestMonth.month))")
+                    Text("Rewind.Months.Best.\(RewindPageView.monthName(bestMonth.date))")
                         .font(.playline(size: 11.0, weight: .regular))
                         .foregroundStyle(.white.opacity(0.7))
                 }

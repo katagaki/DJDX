@@ -155,10 +155,11 @@ struct RewindPageView: View {
             VStack(spacing: 0.0) {
                 Text(verbatim: "REWIND")
                     .font(.playline(size: 44.0, weight: .heavy, width: .expanded))
-                Text(verbatim: String(summary.year))
-                    .font(.scoreline(size: 96.0))
+                    .lineLimit(1)
+                Text(verbatim: summary.edition.title)
+                    .font(.playline(size: 48.0, weight: .heavy, width: .expanded))
+                    .lineLimit(2)
             }
-            .lineLimit(1)
             .minimumScaleFactor(0.5)
             VStack(spacing: 4.0) {
                 Text(verbatim: game.displayName)
@@ -182,9 +183,9 @@ struct RewindPageView: View {
     var imports: some View {
         RewindPageLayout(header: "Rewind.Imports.Header") {
             RewindHeroNumber(value: summary.importCount, unit: "Rewind.Imports.Unit")
-            Text("Rewind.Imports.Months.\(summary.activeMonths.count)")
+            Text("Rewind.Imports.Months.\(summary.activeMonths.count).\(summary.monthSpan.count)")
                 .font(.playline(size: 17.0, weight: .regular))
-            RewindMonthGrid(activeMonths: summary.activeMonths)
+            RewindMonthGrid(months: summary.monthSpan, activeMonths: summary.activeMonths)
                 .padding(.vertical, 8.0)
             VStack(spacing: 0.0) {
                 RewindStatLine(label: "Rewind.Imports.First",
@@ -230,8 +231,8 @@ struct RewindPageView: View {
 
     var plays: some View {
         RewindPageLayout(header: "Rewind.Plays.Header") {
-            if let playsThisYear = summary.playsThisYear, playsThisYear > 0 {
-                RewindHeroNumber(value: playsThisYear, unit: "Rewind.Plays.Unit")
+            if let playsInEdition = summary.playsInEdition, playsInEdition > 0 {
+                RewindHeroNumber(value: playsInEdition, unit: "Rewind.Plays.Unit")
             }
             Text("Rewind.Plays.Caption")
                 .font(.playline(size: 17.0, weight: .regular))
@@ -320,23 +321,27 @@ struct RewindPageView: View {
     var months: some View {
         RewindPageLayout(header: "Rewind.Months.Header") {
             if let bestMonth = summary.bestMonth {
-                Text("Rewind.Months.Best.\(Self.monthName(bestMonth.month))")
+                Text("Rewind.Months.Best.\(Self.monthName(bestMonth.date))")
                     .font(.playline(size: 26.0))
             }
             Chart(summary.months) { month in
                 BarMark(
-                    x: .value(Self.monthAxisLabel, Self.shortMonthName(month.month)),
+                    x: .value(Self.monthAxisLabel, Self.monthKey(month.date)),
                     y: .value(Self.activityAxisLabel, month.activity)
                 )
-                .foregroundStyle(month.month == summary.bestMonth?.month ? Color.white : Color.white.opacity(0.4))
+                .foregroundStyle(month.date == summary.bestMonth?.date ? Color.white : Color.white.opacity(0.4))
                 .clipShape(.rect(cornerRadius: 3.0))
             }
-            .chartXScale(domain: (1...12).map { Self.shortMonthName($0) })
+            .chartXScale(domain: summary.monthSpan.map { Self.monthKey($0) })
             .chartYAxis(.hidden)
             .chartXAxis {
-                AxisMarks { _ in
-                    AxisValueLabel()
-                        .foregroundStyle(.white.opacity(0.75))
+                AxisMarks { value in
+                    AxisValueLabel {
+                        if let key = value.as(String.self), let date = Self.date(fromMonthKey: key) {
+                            Text(verbatim: Self.shortMonthName(date))
+                        }
+                    }
+                    .foregroundStyle(.white.opacity(0.75))
                 }
             }
             .frame(height: 220.0)
@@ -350,25 +355,36 @@ struct RewindPageView: View {
         Duration.seconds(interval).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
     }
 
-    static func monthName(_ month: Int) -> String {
+    static func monthName(_ date: Date) -> String {
+        let month = Calendar.current.component(.month, from: date)
         let symbols = Calendar.current.standaloneMonthSymbols
         return symbols.indices.contains(month - 1) ? symbols[month - 1] : ""
     }
 
-    static func shortMonthName(_ month: Int) -> String {
+    static func shortMonthName(_ date: Date) -> String {
+        let month = Calendar.current.component(.month, from: date)
         let symbols = Calendar.current.veryShortStandaloneMonthSymbols
         let short = Calendar.current.shortStandaloneMonthSymbols
         guard short.indices.contains(month - 1) else { return "" }
         return Set(symbols).count == symbols.count ? symbols[month - 1] : short[month - 1]
     }
+
+    static func monthKey(_ date: Date) -> String {
+        String(Int(date.timeIntervalSince1970))
+    }
+
+    static func date(fromMonthKey key: String) -> Date? {
+        Double(key).map { Date(timeIntervalSince1970: $0) }
+    }
 }
 
 struct RewindMonthGrid: View {
-    let activeMonths: Set<Int>
+    let months: [Date]
+    let activeMonths: Set<Date>
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6.0), count: 6), spacing: 6.0) {
-            ForEach(1...12, id: \.self) { month in
+            ForEach(months, id: \.self) { month in
                 let isActive = activeMonths.contains(month)
                 Text(verbatim: RewindPageView.shortMonthName(month))
                     .font(.playline(size: 13.0))

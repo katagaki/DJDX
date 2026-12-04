@@ -5,28 +5,40 @@ struct RewindAnalyzer: Sendable {
     struct Group: Sendable {
         let id: String
         let date: Date
+        let edition: Int
     }
 
     let game: Game
     let iidxPlayType: IIDXPlayType
-    let iidxVersion: IIDXVersion
     let ddrStyle: DDRPlayStyle
 
     // MARK: Data Access
 
     func importGroups() async -> [Group] {
         switch game {
-        case .iidxArcade, .iidxInfinitas:
-            return await IIDXReader().allImportGroups().map { Group(id: $0.id, date: $0.importDate) }
+        case .iidxArcade:
+            return await IIDXReader().allImportGroups().map {
+                Group(id: $0.id, date: $0.importDate, edition: ($0.iidxVersion ?? .epolis).rawValue)
+            }
+        case .iidxInfinitas:
+            return await IIDXReader().allImportGroups().map {
+                Group(id: $0.id, date: $0.importDate, edition: RewindSeason.seasonID(for: $0.importDate))
+            }
         case .soundVoltex:
-            return await SDVXReader().allImportGroups().map { Group(id: $0.id, date: $0.date) }
-                .sorted { $0.date < $1.date }
+            return await SDVXReader().allImportGroups().compactMap { group in
+                group.version.map { Group(id: group.id, date: group.date, edition: $0.rawValue) }
+            }
+            .sorted { $0.date < $1.date }
         case .polarisChord:
-            return await PolarisChordReader().allImportGroups().map { Group(id: $0.id, date: $0.date) }
-                .sorted { $0.date < $1.date }
+            return await PolarisChordReader().allImportGroups().compactMap { group in
+                group.version.map { Group(id: group.id, date: group.date, edition: $0.rawValue) }
+            }
+            .sorted { $0.date < $1.date }
         case .danceDanceRevolution:
-            return await DDRReader().allImportGroups().map { Group(id: $0.id, date: $0.date) }
-                .sorted { $0.date < $1.date }
+            return await DDRReader().allImportGroups().compactMap { group in
+                group.version.map { Group(id: group.id, date: group.date, edition: $0.rawValue) }
+            }
+            .sorted { $0.date < $1.date }
         }
     }
 
@@ -35,7 +47,8 @@ struct RewindAnalyzer: Sendable {
         switch game {
         case .iidxArcade, .iidxInfinitas:
             let records = await IIDXReader().songRecords(for: group.id, playType: iidxPlayType)
-            charts = RewindChart.charts(from: records, version: iidxVersion)
+            let version = game == .iidxArcade ? IIDXVersion(rawValue: group.edition) ?? .epolis : .epolis
+            charts = RewindChart.charts(from: records, version: version)
         case .soundVoltex:
             charts = RewindChart.charts(from: await SDVXReader().songRecords(for: group.id))
         case .polarisChord:
@@ -46,26 +59,58 @@ struct RewindAnalyzer: Sendable {
         return Dictionary(charts.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
-    func availableYears() async -> [Int] {
-        let calendar = Calendar.current
-        let years = Set(await importGroups().map { calendar.component(.year, from: $0.date) })
-        return years.sorted(by: >)
+    // MARK: Editions
+
+    func editions() async -> [RewindEdition] {
+        Set(await importGroups().map(\.edition))
+            .sorted(by: >)
+            .map { RewindEdition(id: $0, title: title(for: $0)) }
+    }
+
+    func featuredEdition(in editions: [RewindEdition]) -> RewindEdition? {
+        if game == .iidxInfinitas {
+            return editions.first { $0.id == RewindSeason.featuredSeasonID() }
+        }
+        return editions.first
+    }
+
+    func title(for edition: Int) -> String {
+        switch game {
+        case .iidxArcade: IIDXVersion(rawValue: edition)?.marketingName ?? String(edition)
+        case .iidxInfinitas: RewindSeason.title(for: edition)
+        case .soundVoltex: SDVXVersion(rawValue: edition)?.marketingName ?? String(edition)
+        case .polarisChord: PolarisChordVersion(rawValue: edition)?.marketingName ?? String(edition)
+        case .danceDanceRevolution: DDRVersion(rawValue: edition)?.marketingName ?? String(edition)
+        }
     }
 
     // MARK: Summary
 
-    func summary(for year: Int) async -> RewindSummary? {
+    func summary(for edition: RewindEdition) async -> RewindSummary? {
         let calendar = Calendar.current
-        guard let yearStart = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
-              let yearEnd = calendar.date(byAdding: .year, value: 1, to: yearStart) else { return nil }
         let groups = await importGroups()
-        let groupsInYear = groups.filter { $0.date >= yearStart && $0.date < yearEnd }
-        guard let firstGroup = groupsInYear.first, let lastGroup = groupsInYear.last else { return nil }
+        let editionGroups = groups.filter { $0.edition == edition.id }
+        guard let firstGroup = editionGroups.first, let lastGroup = editionGroups.last else { return nil }
 
-        let preYearGroup = groups.last { $0.date < yearStart }
-        let baselineGroup = preYearGroup ?? firstGroup
-        let monthEnds: [(month: Int, group: Group)] = (1...12).compactMap { month in
-            groupsInYear.last { calendar.component(.month, from: $0.date) == month }.map { (month, $0) }
+        let previousGroup = groups.last { $0.edition < edition.id }
+        let baselineGroup = previousGroup ?? firstGroup
+        let windowStart: Date
+        let windowEnd: Date
+        let spanStart: Date
+        let spanEnd: Date
+        if game == .iidxInfinitas {
+            (windowStart, windowEnd) = RewindSeason.bounds(for: edition.id)
+            spanStart = windowStart
+            spanEnd = windowEnd.addingTimeInterval(-1.0)
+        } else {
+            windowStart = previousGroup?.date ?? .distantPast
+            windowEnd = groups.contains { $0.edition > edition.id } ? lastGroup.date : .distantFuture
+            spanStart = firstGroup.date
+            spanEnd = lastGroup.date
+        }
+        let monthSpan = Self.months(from: spanStart, to: spanEnd)
+        let monthEnds: [(month: Date, group: Group)] = monthSpan.compactMap { month in
+            editionGroups.last { calendar.isDate($0.date, equalTo: month, toGranularity: .month) }.map { (month, $0) }
         }
 
         let baseline = await charts(for: baselineGroup)
@@ -82,7 +127,7 @@ struct RewindAnalyzer: Sendable {
             months.append(Self.month(month, from: previous, to: current))
             var seenSongs: Set<String> = []
             for chart in current.values where seenSongs.insert(chart.songKey).inserted {
-                let last = lastPlayCounts[chart.songKey] ?? (preYearGroup == nil ? chart.songPlayCount : 0)
+                let last = lastPlayCounts[chart.songKey] ?? (previousGroup == nil ? chart.songPlayCount : 0)
                 let gained = chart.songPlayCount >= last ? chart.songPlayCount - last : chart.songPlayCount
                 if gained > 0 {
                     playsPerSong[chart.songKey, default: 0] += gained
@@ -137,12 +182,13 @@ struct RewindAnalyzer: Sendable {
 
         return RewindSummary(
             game: game,
-            year: year,
-            importCount: groupsInYear.count,
-            activeMonths: Set(groupsInYear.map { calendar.component(.month, from: $0.date) }),
+            edition: edition,
+            importCount: editionGroups.count,
+            monthSpan: monthSpan,
+            activeMonths: Set(editionGroups.compactMap { calendar.dateInterval(of: .month, for: $0.date)?.start }),
             firstImportDate: firstGroup.date,
             lastImportDate: lastGroup.date,
-            hasBaseline: preYearGroup != nil,
+            hasBaseline: previousGroup != nil,
             lampUpgradeCount: lampUpgrades.count,
             newClearCount: newClearCount,
             lampsByType: Self.counts(of: lampUpgrades.map(\.chart), by: \.lamp, rank: \.lampRank),
@@ -153,14 +199,26 @@ struct RewindAnalyzer: Sendable {
             hardestClear: hardestClear,
             biggestJumps: Array(biggestJumps),
             mostPlayed: mostPlayed,
-            playsThisYear: supportsPlayCounts && preYearGroup != nil ? playsPerSong.values.reduce(0, +) : nil,
+            playsInEdition: supportsPlayCounts && previousGroup != nil ? playsPerSong.values.reduce(0, +) : nil,
             months: months,
-            tower: game == .iidxArcade ? await towerSummary(from: yearStart, to: yearEnd) : nil,
-            sessions: game.supportsSessions ? sessionSummary(from: yearStart, to: yearEnd) : nil
+            tower: game == .iidxArcade ? await towerSummary(from: windowStart, to: windowEnd) : nil,
+            sessions: game.supportsSessions ? sessionSummary(from: windowStart, to: windowEnd) : nil
         )
     }
 
-    static func month(_ month: Int, from previous: [String: RewindChart],
+    static func months(from start: Date, to end: Date) -> [Date] {
+        let calendar = Calendar.current
+        guard var month = calendar.dateInterval(of: .month, for: start)?.start else { return [] }
+        var months: [Date] = []
+        while month <= end {
+            months.append(month)
+            guard let next = calendar.date(byAdding: .month, value: 1, to: month) else { break }
+            month = next
+        }
+        return months
+    }
+
+    static func month(_ month: Date, from previous: [String: RewindChart],
                       to current: [String: RewindChart]) -> RewindMonth {
         var clears = 0
         var scoreUpdates = 0
@@ -173,7 +231,7 @@ struct RewindAnalyzer: Sendable {
                 scoreUpdates += 1
             }
         }
-        return RewindMonth(month: month, clears: clears, scoreUpdates: scoreUpdates)
+        return RewindMonth(date: month, clears: clears, scoreUpdates: scoreUpdates)
     }
 
     static func counts(of charts: [RewindChart], by key: KeyPath<RewindChart, String>,
