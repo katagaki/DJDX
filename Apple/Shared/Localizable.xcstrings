@@ -8886,19 +8886,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EX SCORE gained"
+            "value" : "score gained"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EXスコア獲得"
+            "value" : "スコア獲得"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EX 分數提升"
+            "value" : "分數提升"
           }
         }
       }

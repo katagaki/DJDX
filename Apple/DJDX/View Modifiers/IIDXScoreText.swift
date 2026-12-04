@@ -16,6 +16,12 @@ struct IIDXScoreText: View {
         self._size = ScaledMetric(wrappedValue: ScorelineFont.baseSize(for: style), relativeTo: style)
     }
 
+    init(text: String, size: CGFloat, width: ScorelineFont.Width = .standard) {
+        self.text = text
+        self.width = width
+        self._size = ScaledMetric(wrappedValue: size)
+    }
+
     var body: some View {
         let glyphs = ScorelineGlyphs(text: text, fontName: ScorelineFont.name(weight: .heavy, width: width), size: size)
         let outline = size * 0.045

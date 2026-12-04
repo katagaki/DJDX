@@ -27,12 +27,19 @@ struct RewindLampLabel: View {
         }
     }
 
-    static func railColor(game: Game, lamp: String) -> Color {
+    static func railStyle(game: Game, lamp: String) -> AnyShapeStyle {
         switch game {
-        case .iidxArcade, .iidxInfinitas: IIDXClearType.color(for: lamp)
-        case .soundVoltex: (SDVXClearType(rawValue: lamp) ?? .unknown).color
-        case .danceDanceRevolution: DDRSongRecord.clearColor(for: lamp)
-        case .polarisChord: (PolarisChordClearType(rawValue: lamp) ?? .unknown).color
+        case .iidxArcade, .iidxInfinitas:
+            if lamp == IIDXClearType.fullComboClear.rawValue {
+                return ShareCardEntry.iidxLampStyle(for: lamp)
+            }
+            return AnyShapeStyle(IIDXClearType.color(for: lamp))
+        case .soundVoltex:
+            return AnyShapeStyle((SDVXClearType(rawValue: lamp) ?? .unknown).color)
+        case .danceDanceRevolution:
+            return AnyShapeStyle(DDRSongRecord.clearColor(for: lamp))
+        case .polarisChord:
+            return AnyShapeStyle((PolarisChordClearType(rawValue: lamp) ?? .unknown).color)
         }
     }
 }
@@ -69,13 +76,13 @@ struct RewindGradeLabel: View {
 
 struct RewindCountTile<Label: View>: View {
     let count: Int
-    let railColor: Color
+    let railStyle: AnyShapeStyle
     @ViewBuilder var label: Label
 
     var body: some View {
         HStack(spacing: 10.0) {
             Rectangle()
-                .fill(railColor)
+                .fill(railStyle)
                 .frame(width: 4.0)
             label
                 .lineLimit(1)
