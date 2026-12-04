@@ -136,7 +136,7 @@ struct DDRScoreFilterSheet: View {
                         toggle(lamp, in: $clearLampsToShow)
                     } label: {
                         Text(verbatim: lamp.uppercased())
-                            .chipFont(size: 12.0) { .playline(size: $0, weight: .regular) }
+                            .chipFont(size: 12.0) { .playline(size: $0, weight: .bold) }
                             .foregroundStyle(DDRSongRecord.clearColor(for: lamp))
                     }
                 }
@@ -150,8 +150,7 @@ struct DDRScoreFilterSheet: View {
                         toggle(rank, in: $ranksToShow)
                     } label: {
                         Text(verbatim: DDRSongRecord.rankDisplay(forStem: rank))
-                            .chipFont(size: 13.0, weight: .black)
-                            .fontWidth(.expanded)
+                            .chipFont(size: 13.0) { .playline(size: $0) }
                             .foregroundStyle(DDRSongRecord.rankColor(forStem: rank))
                     }
                 }
