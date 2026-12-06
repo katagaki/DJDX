@@ -13,13 +13,21 @@ struct LampScoreDistributionSection: View {
         let end: Int
         let count: Int
         var id: Int { start }
+        var width: Int { max(end - start, 1) }
+        var density: Double { Double(count) / Double(width) }
     }
+
+    private static let minimumHistogramBuckets = 5
 
     private var buckets: [Bucket] {
         snapshot.scores.enumerated().map { index, bucket in
             let end = index + 1 < snapshot.scores.count ? snapshot.scores[index + 1].start : snapshot.maxScore
             return Bucket(start: bucket.start, end: min(end, snapshot.maxScore), count: bucket.count)
         }
+    }
+
+    private var showsHistogram: Bool {
+        buckets.count >= Self.minimumHistogramBuckets
     }
 
     private var thresholds: [(label: String, value: Double, color: Color)] {
@@ -51,7 +59,7 @@ struct LampScoreDistributionSection: View {
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: DesignMetrics.gap) {
-                histogram
+                chartView
                     .padding(DesignMetrics.cardPadding)
                     .padding(.top, yourScore > 0 ? 28.0 : 12.0)
                     .cardBackground()
@@ -85,57 +93,156 @@ struct LampScoreDistributionSection: View {
         .clearSection()
     }
 
+    @ViewBuilder
+    private var chartView: some View {
+        if showsHistogram {
+            histogram
+        } else {
+            rangeStrip
+        }
+    }
+
     private var histogram: some View {
-        Chart {
+        let span = max(xDomain.upperBound - xDomain.lowerBound, 1.0)
+        return Chart {
             ForEach(buckets) { bucket in
+                let start = max(Double(bucket.start), xDomain.lowerBound)
+                let inset = min(0.5, Double(bucket.width) * 0.1)
+                let highlight = isYours(bucket) && Double(bucket.width) <= span * 0.2
                 RectangleMark(
-                    xStart: .value("Shared.Score", max(Double(bucket.start), xDomain.lowerBound) + 0.5),
-                    xEnd: .value("Shared.Score", Double(bucket.end) - 0.5),
-                    yStart: .value("Players", 0),
-                    yEnd: .value("Players", bucket.count)
+                    xStart: .value("Shared.Score", start + inset),
+                    xEnd: .value("Shared.Score", max(start + inset, Double(bucket.end) - inset)),
+                    yStart: .value("Density", 0.0),
+                    yEnd: .value("Density", bucket.density)
                 )
-                .foregroundStyle(isYours(bucket) ? AnyShapeStyle(Color.iidxScore.opacity(0.45))
-                                 : AnyShapeStyle(Color.primary.opacity(0.22)))
+                .foregroundStyle(barFill(highlighted: highlight))
             }
-            ForEach(visibleThresholds, id: \.label) { threshold in
-                RuleMark(x: .value(threshold.label, threshold.value))
-                    .foregroundStyle(threshold.color.opacity(0.7))
-                    .lineStyle(StrokeStyle(lineWidth: 1.0, dash: [2.0, 2.0]))
-                    .annotation(position: .top, alignment: .center, spacing: 2.0) {
-                        Text(verbatim: threshold.label)
-                            .font(.playline(size: 9.0))
-                            .foregroundStyle(threshold.color)
-                    }
-            }
-            if yourScore > 0 {
-                RuleMark(x: .value("Scores.Viewer.Community.You", Double(yourScore)))
-                    .foregroundStyle(Color.iidxScore)
-                    .lineStyle(StrokeStyle(lineWidth: 1.5))
-                    .annotation(position: .top, alignment: .center, spacing: 2.0,
-                                overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-                        VStack(spacing: 0.0) {
-                            Text("Scores.Viewer.Community.You")
-                                .cardLabel()
-                                .foregroundStyle(.secondary)
-                            IIDXScoreText(yourScore, style: .caption)
-                        }
-                    }
-            }
+            referenceMarks
         }
         .chartXScale(domain: xDomain)
         .chartYAxis(.hidden)
-        .chartXAxis {
-            AxisMarks(values: axisValues) { value in
-                AxisGridLine().foregroundStyle(Color.hairline)
-                AxisValueLabel {
-                    if let score = value.as(Int.self) {
-                        Text(verbatim: String(score))
-                            .font(.scoreline(size: 9.0, weight: .bold))
+        .chartXAxis { xAxisContent }
+        .frame(height: 110.0)
+    }
+
+    private var rangeStrip: some View {
+        let rangeStart = max(Double(buckets.first?.start ?? 0), xDomain.lowerBound)
+        let rangeEnd = Double(buckets.last?.end ?? snapshot.maxScore)
+        let q25 = max(interpolatedQuantile(0.25), xDomain.lowerBound)
+        let q75 = max(interpolatedQuantile(0.75), q25)
+        let capWidth = max((xDomain.upperBound - xDomain.lowerBound) * 0.006, 1.0)
+        return Chart {
+            RectangleMark(
+                xStart: .value("Shared.Score", rangeStart),
+                xEnd: .value("Shared.Score", rangeEnd),
+                yStart: .value("Band", 0.46),
+                yEnd: .value("Band", 0.54)
+            )
+            .foregroundStyle(Color.primary.opacity(0.22))
+            RectangleMark(
+                xStart: .value("Shared.Score", rangeStart),
+                xEnd: .value("Shared.Score", min(rangeStart + capWidth, rangeEnd)),
+                yStart: .value("Band", 0.34),
+                yEnd: .value("Band", 0.66)
+            )
+            .foregroundStyle(Color.primary.opacity(0.35))
+            RectangleMark(
+                xStart: .value("Shared.Score", max(rangeEnd - capWidth, rangeStart)),
+                xEnd: .value("Shared.Score", rangeEnd),
+                yStart: .value("Band", 0.34),
+                yEnd: .value("Band", 0.66)
+            )
+            .foregroundStyle(Color.primary.opacity(0.35))
+            RectangleMark(
+                xStart: .value("Shared.Score", q25),
+                xEnd: .value("Shared.Score", q75),
+                yStart: .value("Band", 0.30),
+                yEnd: .value("Band", 0.70)
+            )
+            .foregroundStyle(Color.primary.opacity(0.30))
+            referenceMarks
+            if yourScore > 0 {
+                PointMark(
+                    x: .value("Scores.Viewer.Community.You", Double(yourScore)),
+                    y: .value("Band", 0.5)
+                )
+                .symbolSize(44.0)
+                .foregroundStyle(Color.iidxScore)
+            }
+        }
+        .chartXScale(domain: xDomain)
+        .chartYScale(domain: 0.0...1.0)
+        .chartYAxis(.hidden)
+        .chartXAxis { xAxisContent }
+        .frame(height: 68.0)
+    }
+
+    @ChartContentBuilder
+    private var referenceMarks: some ChartContent {
+        ForEach(visibleThresholds, id: \.label) { threshold in
+            RuleMark(x: .value(threshold.label, threshold.value))
+                .foregroundStyle(threshold.color.opacity(0.7))
+                .lineStyle(StrokeStyle(lineWidth: 1.0, dash: [2.0, 2.0]))
+                .annotation(position: .top, alignment: .center, spacing: 2.0) {
+                    Text(verbatim: threshold.label)
+                        .font(.playline(size: 9.0))
+                        .foregroundStyle(threshold.color)
+                }
+        }
+        if yourScore > 0 {
+            RuleMark(x: .value("Scores.Viewer.Community.You", Double(yourScore)))
+                .foregroundStyle(Color.iidxScore)
+                .lineStyle(StrokeStyle(lineWidth: 1.5))
+                .annotation(position: .top, alignment: .center, spacing: 2.0,
+                            overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                    VStack(spacing: 0.0) {
+                        Text("Scores.Viewer.Community.You")
+                            .cardLabel()
+                            .foregroundStyle(.secondary)
+                        IIDXScoreText(yourScore, style: .caption)
                     }
+                }
+        }
+    }
+
+    @AxisContentBuilder
+    private var xAxisContent: some AxisContent {
+        AxisMarks(values: axisValues) { value in
+            AxisGridLine().foregroundStyle(Color.hairline)
+            AxisValueLabel {
+                if let score = value.as(Int.self) {
+                    Text(verbatim: String(score))
+                        .font(.scoreline(size: 9.0, weight: .bold))
                 }
             }
         }
-        .frame(height: 110.0)
+    }
+
+    private func barFill(highlighted: Bool) -> LinearGradient {
+        let color = highlighted ? Color.iidxScore : Color.primary
+        let top = highlighted ? 0.60 : 0.32
+        let bottom = highlighted ? 0.16 : 0.08
+        return LinearGradient(
+            colors: [color.opacity(top), color.opacity(bottom)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    private func interpolatedQuantile(_ quantile: Double) -> Double {
+        let total = Double(buckets.reduce(0) { $0 + $1.count })
+        guard total > 0, let last = buckets.last else { return 0.0 }
+        let target = total * quantile
+        var seen = 0.0
+        for bucket in buckets {
+            let count = Double(bucket.count)
+            if seen + count >= target {
+                let fraction = count > 0 ? (target - seen) / count : 0.0
+                return Double(bucket.start) + Double(bucket.end - bucket.start) * fraction
+            }
+            seen += count
+        }
+        return Double(last.end)
     }
 
     private func isYours(_ bucket: Bucket) -> Bool {
