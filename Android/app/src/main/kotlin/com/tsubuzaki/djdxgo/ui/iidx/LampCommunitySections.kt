@@ -66,7 +66,7 @@ fun LampCommunitySections(
     }
     val current = snapshot ?: return
     ClearRateSection(current, clearType)
-    if (current.scores.isNotEmpty()) ScoreDistributionSection(current, score)
+    if (current.scores.size >= 2) ScoreDistributionSection(current, score)
 }
 
 @Composable
