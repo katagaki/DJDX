@@ -45,7 +45,7 @@ struct LampScoreDistributionSection: View {
             VStack(alignment: .leading, spacing: DesignMetrics.gap) {
                 histogram
                     .padding(DesignMetrics.cardPadding)
-                    .padding(.top, 12.0)
+                    .padding(.top, yourScore > 0 ? 28.0 : 12.0)
                     .cardBackground()
                     .environment(\.cardRailColor, .iidxScore)
                 if let reportSheet {
@@ -86,7 +86,7 @@ struct LampScoreDistributionSection: View {
                     yStart: .value("Players", 0),
                     yEnd: .value("Players", bucket.count)
                 )
-                .foregroundStyle(isYours(bucket) ? AnyShapeStyle(Color.iidxScore)
+                .foregroundStyle(isYours(bucket) ? AnyShapeStyle(Color.iidxScore.opacity(0.45))
                                  : AnyShapeStyle(Color.primary.opacity(0.22)))
             }
             ForEach(visibleThresholds, id: \.label) { threshold in

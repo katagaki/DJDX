@@ -66,7 +66,7 @@ fun LampCommunitySections(
     }
     val current = snapshot ?: return
     ClearRateSection(current, clearType)
-    ScoreDistributionSection(current, score)
+    if (current.scores.isNotEmpty()) ScoreDistributionSection(current, score)
 }
 
 @Composable
@@ -227,7 +227,7 @@ private fun ScoreDistributionSection(snapshot: LampChartSnapshot, yourScore: Int
                     val height = bucket.count.toFloat() / maxCount * chartHeight
                     val isYours = yourScore >= bucket.start && (yourScore < end || end == snapshot.maxScore)
                     drawRect(
-                        if (isYours && yourScore > 0) IIDXColors.scoreColor else ink.copy(alpha = 0.22f),
+                        if (isYours && yourScore > 0) IIDXColors.scoreColor.copy(alpha = 0.45f) else ink.copy(alpha = 0.22f),
                         Offset(left, topArea + chartHeight - height),
                         Size(right - left, height)
                     )

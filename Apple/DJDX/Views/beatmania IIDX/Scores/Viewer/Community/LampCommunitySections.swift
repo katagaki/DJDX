@@ -33,11 +33,13 @@ struct LampCommunitySections: View {
 
     var body: some View {
         LampClearRateSection(snapshot: snapshot, yourLamp: clearType)
-        LampScoreDistributionSection(
-            snapshot: snapshot,
-            yourScore: score,
-            reportSheet: reportSheetBuilder
-        )
+        if !snapshot.scores.isEmpty {
+            LampScoreDistributionSection(
+                snapshot: snapshot,
+                yourScore: score,
+                reportSheet: reportSheetBuilder
+            )
+        }
     }
 }
 
