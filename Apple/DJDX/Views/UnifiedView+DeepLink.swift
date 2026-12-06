@@ -23,24 +23,32 @@ extension UnifiedView {
             Task { await ExternalDataReloader.reload(source, iidxVersion: iidxVersion) }
 
         case "open":
+            isPresentingImport = false
             let type = value(for: "type")?.lowercased()
             let game = value(for: "game")?.lowercased()
+            guard let game, let target = Self.game(named: game), target.isAvailable else { return }
             if type == "detail" {
-                guard game == "iidx", let songName = value(for: "songName"), !songName.isEmpty else {
-                    return
-                }
-                Task { await openIIDXScoreDetail(songName: songName) }
+                guard let songName = value(for: "songName"), !songName.isEmpty else { return }
+                let reference = ChartReference(game: target,
+                                               playStyle: value(for: "style") ?? "",
+                                               difficulty: value(for: "difficulty") ?? "",
+                                               title: songName)
+                Task { await openScoreDetail(reference) }
                 return
             }
-            if let game, let target = Self.game(named: game), target.isAvailable {
-                navigationManager.popToRoot()
-                selectedGame = target
+            navigationManager.popToRoot()
+            appMode = .imports
+            selectedGame = target
+            if value(for: "view")?.lowercased() == "analytics" {
+                Task { await openAnalytics(for: target) }
             }
 
         case "session":
             switch url.lastPathComponent.lowercased() {
             case "start":
+                isPresentingImport = false
                 navigationManager.popToRoot()
+                selectedGame = .iidxArcade
                 appMode = .sessions
                 if sessionStore.activeSession == nil { sessionStore.startSession() }
             case "capture":
@@ -97,6 +105,7 @@ extension UnifiedView {
     static func game(named name: String) -> Game? {
         switch name {
         case "iidx", "iidxarcade", "beatmania": .iidxArcade
+        case "infinitas", "iidxinfinitas": .iidxInfinitas
         case "sdvx", "soundvoltex": .soundVoltex
         case "polaris", "polarischord": .polarisChord
         case "ddr", "ddrworld", "dancedancerevolution": .danceDanceRevolution
@@ -105,22 +114,56 @@ extension UnifiedView {
         }
     }
 
-    func openIIDXScoreDetail(songName: String) async {
-        let reader = IIDXReader()
-        guard let record = await resolveIIDXSongRecord(named: songName, using: reader) else {
-            debugPrint("Deep link: no IIDX song record found for \(songName)")
+    func openScoreDetail(_ reference: ChartReference) async {
+        if reference.game.isIIDXFamily {
+            await openIIDXScoreDetail(reference)
             return
         }
-        await MainActor.run {
-            if selectedGame != .iidxArcade {
-                selectedGame = .iidxArcade
-            }
-            navigationManager.popToRoot()
+        guard let entry = await ChartCatalog.entry(for: reference) else {
+            debugPrint("Deep link: no \(reference.game.shortName) chart found for \(reference.title)")
+            return
         }
-        let level = highestDifficultyLevel(for: record)
+        navigationManager.popToRoot()
+        appMode = .imports
+        selectedGame = reference.game
+        if case .ddr(let record) = entry.record {
+            ddrStyleToShow = record.styleEnum
+        }
         try? await Task.sleep(for: .milliseconds(150))
-        await MainActor.run {
-            navigationManager.push(ScoresPath.scoreViewer(songRecord: record, initialLevel: level))
+        switch entry.record {
+        case .sdvx(let record): navigationManager.push(SDVXScoresPath.scoreViewer(songRecord: record))
+        case .ddr(let record): navigationManager.push(DDRScoresPath.scoreViewer(songRecord: record))
+        case .polarisChord(let record): navigationManager.push(PolarisChordScoresPath.scoreViewer(songRecord: record))
+        case .iidx: break
+        }
+    }
+
+    func openIIDXScoreDetail(_ reference: ChartReference) async {
+        navigationManager.popToRoot()
+        appMode = .imports
+        selectedGame = reference.game
+        if let playType = IIDXPlayType(rawValue: reference.playStyle) {
+            playTypeToShow = playType
+        }
+        let reader = IIDXReader()
+        guard let record = await resolveIIDXSongRecord(named: reference.title, using: reader) else {
+            debugPrint("Deep link: no IIDX song record found for \(reference.title)")
+            return
+        }
+        let requestedLevel = IIDXLevel(csvValue: reference.difficulty)
+        let level = requestedLevel == .unknown ? highestDifficultyLevel(for: record) : requestedLevel
+        try? await Task.sleep(for: .milliseconds(150))
+        navigationManager.push(ScoresPath.scoreViewer(songRecord: record, initialLevel: level))
+    }
+
+    func openAnalytics(for game: Game) async {
+        try? await Task.sleep(for: .milliseconds(150))
+        switch game {
+        case .iidxArcade, .iidxInfinitas: navigationManager.push(AnalyticsPath.clearTypeOverviewGraph)
+        case .soundVoltex: navigationManager.push(SDVXAnalyticsPath.clearBreakdownDetail)
+        case .polarisChord: navigationManager.push(PolarisChordAnalyticsPath.clearBreakdownDetail)
+        case .danceDanceRevolution: navigationManager.push(DDRAnalyticsPath.clearBreakdownDetail)
+        case .popn: navigationManager.push(PopnAnalyticsPath.medalBreakdownDetail)
         }
     }
 

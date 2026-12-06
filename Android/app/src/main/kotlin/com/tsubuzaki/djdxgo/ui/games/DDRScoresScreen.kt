@@ -69,13 +69,20 @@ fun DDRScoresScreen(
         .collectAsState(DDRPlayStyle.SINGLE.value)
     val playStyle = DDRPlayStyle.fromValue(playStyleValue)
 
+    val scoreAvailableOnly by context.settingFlow(SettingsKeys.ddrScoreAvailableOnly, true)
+        .collectAsState(true)
+
     var selectedDateEpoch by rememberSaveable { mutableLongStateOf(Instant.now().epochSecond) }
     var records by remember { mutableStateOf(listOf<DDRSongRecord>()) }
     var isLoaded by remember { mutableStateOf(false) }
     val dataVersion by container.dataVersion.collectAsState()
-    LaunchedEffect(selectedDateEpoch, playStyle, dataVersion) {
+    LaunchedEffect(selectedDateEpoch, playStyle, dataVersion, scoreAvailableOnly) {
         records = withContext(Dispatchers.IO) {
-            container.ddrRepository.songRecords(selectedDateEpoch, playStyle)
+            container.ddrRepository.songRecords(
+                selectedDateEpoch,
+                playStyle,
+                includeUnplayedCatalog = !scoreAvailableOnly
+            )
         }
         isLoaded = true
     }
@@ -92,8 +99,6 @@ fun DDRScoresScreen(
         .collectAsState(emptySet())
     val rankFilters by context.settingFlow(SettingsKeys.ddrRankFilters, emptySet())
         .collectAsState(emptySet())
-    val scoreAvailableOnly by context.settingFlow(SettingsKeys.ddrScoreAvailableOnly, true)
-        .collectAsState(true)
 
     val scoreDataVisible by context.settingFlow(SettingsKeys.sectionScoreDataVisible, true)
         .collectAsState(true)

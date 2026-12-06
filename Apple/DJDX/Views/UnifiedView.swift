@@ -1,3 +1,4 @@
+import CoreSpotlight
 import StoreKit
 import SwiftUI
 import TipKit
@@ -42,6 +43,7 @@ struct UnifiedView: View {
     @State var tierListShare: TierListShare?
 
     @State var migrationProgress = ProgressReporter()
+    @State var deepLinkRouter = DeepLinkRouter.shared
 
     @State var analyticsModel = AnalyticsModel()
     @State var sdvxAnalyticsModel = SDVXAnalyticsModel()
@@ -253,6 +255,19 @@ struct UnifiedView: View {
 #endif
             handleDeepLink(url)
         }
+        .onChange(of: deepLinkRouter.pendingURL, initial: true) { _, url in
+            guard let url else { return }
+            deepLinkRouter.pendingURL = nil
+            handleDeepLink(url)
+        }
+        .onContinueUserActivity(CSSearchableItemActionType) { activity in
+            guard let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+                  let reference = ChartReference(identifier: identifier) else { return }
+            handleDeepLink(reference.deepLinkURL)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .dataImported)) { _ in
+            Task.detached(priority: .utility) { await SpotlightIndexer.shared.refresh() }
+        }
         .onChange(of: selectedGame) { _, newValue in
             if !newValue.supportsSessions {
                 appMode = .imports
@@ -285,9 +300,11 @@ struct UnifiedView: View {
             Task {
                 hasDDRMetadata = await DDRMetadataImporter().songMetaCount() > 0
             }
+            Task.detached(priority: .utility) { await SpotlightIndexer.shared.refresh() }
         }
         .task {
             hasDDRMetadata = await DDRMetadataImporter().songMetaCount() > 0
+            Task.detached(priority: .utility) { await SpotlightIndexer.shared.refresh() }
             try? Tips.configure([
                 .displayFrequency(.immediate),
                 .datastoreLocation(.applicationDefault)

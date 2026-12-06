@@ -29,7 +29,7 @@ struct LampClearRateSection: View {
             HStack(spacing: 10.0) {
                 Text("Scores.Viewer.Community")
                     .sectionHeaderTitle()
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.primary)
                 Rectangle()
                     .fill(Color.hairline)
                     .frame(height: 1.0)

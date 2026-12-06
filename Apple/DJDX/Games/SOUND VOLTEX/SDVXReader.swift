@@ -88,9 +88,61 @@ actor SDVXReader {
         return songRecords(for: importGroupID)
     }
 
-    func latestSongRecords(for version: SDVXVersion) -> [SDVXSongRecord] {
+    func latestSongRecords(for version: SDVXVersion, includeUnplayedCatalog: Bool = false) -> [SDVXSongRecord] {
         guard let importGroupID = latestImportGroupID(for: version) else { return [] }
-        return songRecords(for: importGroupID)
+        let played = songRecords(for: importGroupID)
+        guard includeUnplayedCatalog else { return played }
+        return played + unplayedCatalogRecords(excluding: played)
+    }
+
+    private func unplayedCatalogRecords(excluding playedRecords: [SDVXSongRecord]) -> [SDVXSongRecord] {
+        guard let database = try? SDVXInDatabase.shared.getReadConnection(),
+              let rows = try? database.prepare(SDVXInDatabase.chartTable) else { return [] }
+
+        struct ChartKey: Hashable {
+            let titleKey: String
+            let slot: String
+        }
+
+        var existingKeys: Set<ChartKey> = []
+        existingKeys.reserveCapacity(playedRecords.count)
+        for record in playedRecords {
+            let key = SongTitleMatcher.key(for: record.title)
+            guard !key.isEmpty else { continue }
+            existingKeys.insert(ChartKey(titleKey: key, slot: record.difficultyEnum.sdvxInSlot))
+        }
+
+        let col = SDVXInDatabase.self
+        var unplayed: [SDVXSongRecord] = []
+        for row in rows {
+            let title = row[col.chartTitle]
+            let slot = row[col.chartSlot]
+            let level = row[col.chartLevel]
+            guard level > 0, let difficulty = Self.difficulty(forSDVXInSlot: slot) else { continue }
+            let titleKey = SongTitleMatcher.key(for: title)
+            guard !titleKey.isEmpty else { continue }
+            let chartKey = ChartKey(titleKey: titleKey, slot: slot)
+            guard !existingKeys.contains(chartKey) else { continue }
+            existingKeys.insert(chartKey)
+            let record = SDVXSongRecord()
+            record.title = title
+            record.difficulty = difficulty.rawValue
+            record.level = String(level)
+            record.clearType = SDVXClearType.noPlay.rawValue
+            unplayed.append(record)
+        }
+        return unplayed
+    }
+
+    private static func difficulty(forSDVXInSlot slot: String) -> SDVXDifficulty? {
+        switch slot {
+        case "n": return .novice
+        case "a": return .advanced
+        case "e": return .exhaust
+        case "m": return .maximum
+        case "u": return .ultimate
+        default: return nil
+        }
     }
 
     func songRecords(on date: Date) -> [SDVXSongRecord] {

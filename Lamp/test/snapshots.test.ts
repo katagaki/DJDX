@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeSmallBuckets } from "../src/snapshots";
+import { mergeSmallBuckets, publishedScores } from "../src/snapshots";
 
 describe("mergeSmallBuckets", () => {
   it("folds small buckets downward so no published bucket has fewer than 3 players", () => {
@@ -16,5 +16,12 @@ describe("mergeSmallBuckets", () => {
     const merged = mergeSmallBuckets(buckets);
     expect(merged.reduce((sum, [, n]) => sum + n, 0)).toBe(11);
     expect(merged.every(([, n]) => n >= 3)).toBe(true);
+  });
+});
+
+describe("publishedScores", () => {
+  it("withholds the distribution until enough players have a score", () => {
+    expect(publishedScores([[1500, 2], [1800, 2]])).toEqual([]);
+    expect(publishedScores([[1500, 2], [1800, 3]])).toEqual([[1500, 5]]);
   });
 });
