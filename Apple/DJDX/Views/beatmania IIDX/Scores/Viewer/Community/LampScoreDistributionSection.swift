@@ -40,6 +40,14 @@ struct LampScoreDistributionSection: View {
         return max(lower - Double(snapshot.maxScore) * 0.02, 0)...Double(snapshot.maxScore)
     }
 
+    private var axisValues: [Int] {
+        let width = xDomain.upperBound - xDomain.lowerBound
+        let step = [10, 20, 50, 100, 200, 250, 500, 1000].first { width / Double($0) <= 4.0 } ?? 1000
+        let first = Int((xDomain.lowerBound / Double(step)).rounded(.up)) * step
+        let last = Int(xDomain.upperBound - width * 0.08)
+        return first <= last ? Array(stride(from: first, through: last, by: step)) : []
+    }
+
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: DesignMetrics.gap) {
@@ -117,7 +125,7 @@ struct LampScoreDistributionSection: View {
         .chartXScale(domain: xDomain)
         .chartYAxis(.hidden)
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { value in
+            AxisMarks(values: axisValues) { value in
                 AxisGridLine().foregroundStyle(Color.hairline)
                 AxisValueLabel {
                     if let score = value.as(Int.self) {
