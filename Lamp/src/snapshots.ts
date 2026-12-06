@@ -69,7 +69,7 @@ export async function rebuildSnapshot(env: Env, game: string, source: string): P
   const cutoff = nowSeconds() - MIN_CONTRIBUTOR_AGE_SECONDS;
   const [lampRows, scoreRows] = await env.DB.batch<{ song_key: string; play_type: string; difficulty: string; bucket: number; n: number }>([
     env.DB.prepare(`SELECT s.song_key, s.play_type, s.difficulty, s.lamp AS bucket, COUNT(*) AS n ${chartFilter()} GROUP BY 1, 2, 3, 4`).bind(game, source, cutoff),
-    env.DB.prepare(`SELECT s.song_key, s.play_type, s.difficulty, s.ex_score / ? AS bucket, COUNT(*) AS n ${chartFilter()} AND s.ex_score > 0 GROUP BY 1, 2, 3, 4 ORDER BY 4`).bind(
+    env.DB.prepare(`SELECT s.song_key, s.play_type, s.difficulty, CAST(s.ex_score / ? AS INTEGER) AS bucket, COUNT(*) AS n ${chartFilter()} AND s.ex_score > 0 GROUP BY 1, 2, 3, 4 ORDER BY 4`).bind(
       SCORE_BUCKET_WIDTH,
       game,
       source,

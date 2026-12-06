@@ -238,6 +238,7 @@ await step("publishes a snapshot with n ≥ 5 charts only", async () => {
   assert.deepEqual(chart.lamps, [2, 2, 2, 2, 2, 1, 1]);
   assert.deepEqual(chart.rates, [1, 0.8333, 0.6667, 0.5, 0.3333, 0.1667, 0.0833]);
   assert.equal(chart.scores.reduce((sum, [, count]) => sum + count, 0), 12);
+  assert.ok(chart.scores.every(([start]) => start % result.json.scoreBucketWidth === 0));
   assert.ok(chart.scores.every(([, count]) => count >= 3));
   assert.equal(result.json.minSample, 5);
   assert.ok(chartOf(result.json, `${SONG} rare`));
