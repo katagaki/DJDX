@@ -133,12 +133,12 @@ final class IIDXPlayDataDatabase: Sendable {
     // MARK: - Connection
 
     func getReadConnection() throws -> Connection {
-        let connection = try Connection(databasePath, readonly: true)
+        let connection = try Connection.tracked(databasePath, readonly: true)
         return connection
     }
 
     func getWriteConnection() throws -> Connection {
-        let connection = try Connection(databasePath)
+        let connection = try Connection.tracked(databasePath)
         return connection
     }
 
@@ -146,7 +146,7 @@ final class IIDXPlayDataDatabase: Sendable {
 
     private func createTablesIfNeeded() {
         do {
-            let database = try Connection(databasePath)
+            let database = try Connection.tracked(databasePath)
 
             try database.run(Self.importGroupTable.create(ifNotExists: true) { table in
                 table.column(Self.igID, primaryKey: true)

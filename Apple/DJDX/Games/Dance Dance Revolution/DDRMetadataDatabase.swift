@@ -33,18 +33,18 @@ final class DDRMetadataDatabase: Sendable {
     // MARK: - Connection
 
     func getReadConnection() throws -> Connection {
-        try Connection(databasePath, readonly: true)
+        try Connection.tracked(databasePath, readonly: true)
     }
 
     func getWriteConnection() throws -> Connection {
-        try Connection(databasePath)
+        try Connection.tracked(databasePath)
     }
 
     // MARK: - Table Creation
 
     private func createTablesIfNeeded() {
         do {
-            let database = try Connection(databasePath)
+            let database = try Connection.tracked(databasePath)
             try database.run(Self.songMetaTable.create(ifNotExists: true) { table in
                 table.column(Self.smTitleCompact, primaryKey: true)
                 table.column(Self.smTitle, defaultValue: "")
