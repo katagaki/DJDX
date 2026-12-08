@@ -1,3 +1,4 @@
+import { log } from "../log";
 import { verifyAttestation } from "../appattest";
 import {
   TIER_RANK,
@@ -63,7 +64,7 @@ export async function enroll(request: Request, env: Env): Promise<Response> {
       attestedKey = { keyId, publicKey: verified.publicKey, environment: verified.environment };
       tier = verified.environment === "production" ? "attested_prod" : "attested_dev";
     } catch (error) {
-      console.warn("attestation rejected", error instanceof Error ? error.message : error);
+      log.warn("attestation_rejected", { reason: error instanceof Error ? error.message : String(error) });
       throw new HttpError(401, "invalid_attestation");
     }
   } else if (env.ALLOW_UNATTESTED !== "true") {
