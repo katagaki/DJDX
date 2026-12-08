@@ -22,7 +22,6 @@ export function errorResponse(error: unknown): Response {
     const headers: Record<string, string> = error.status === 429 && /^\d+$/.test(error.message) ? { "Retry-After": error.message } : {};
     return json({ error: error.code, message: error.message }, error.status, headers);
   }
-  console.error(error);
   return json({ error: "internal_error" }, 500);
 }
 
