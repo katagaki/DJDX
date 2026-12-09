@@ -82,7 +82,7 @@ struct MoreMenu: View {
                 }
             }
             Section {
-                Link(destination: URL(string: "https://forms.gle/G59rciD8dSbNhdqr5")!) {
+                Link(destination: SupportLink.url) {
                     Label("More.Feedback", systemImage: "text.bubble")
                 }
                 Link(destination: URL(string: "https://github.com/katagaki/DJDX")!) {

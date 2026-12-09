@@ -64,6 +64,7 @@ import androidx.navigation.navArgument
 import com.tsubuzaki.djdxgo.AppContainer
 import com.tsubuzaki.djdxgo.DJDXApplication
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.SupportLink
 import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.data.SettingsKeys
 import com.tsubuzaki.djdxgo.data.analyticsLayoutKeys
@@ -819,7 +820,7 @@ private fun MoreMenu(
             text = { Text(stringResource(R.string.more_feedback)) },
             onClick = {
                 onDismiss()
-                context.startActivity(Intent(Intent.ACTION_VIEW, "https://forms.gle/G59rciD8dSbNhdqr5".toUri()))
+                context.startActivity(Intent(Intent.ACTION_VIEW, SupportLink.uri))
             }
         )
         DropdownMenuItem(
