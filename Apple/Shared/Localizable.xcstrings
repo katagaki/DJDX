@@ -10127,29 +10127,6 @@
         }
       }
     },
-    "Scores.Viewer.Community.ClearLamps" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clear Lamps"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "クリアランプ"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通關燈"
-          }
-        }
-      }
-    },
     "Scores.Viewer.Community.EXScore" : {
       "extractionState" : "manual",
       "localizations" : {
