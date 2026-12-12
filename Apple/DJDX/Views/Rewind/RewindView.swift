@@ -10,6 +10,7 @@ struct RewindView: View {
     @AppStorage(wrappedValue: PolarisChordVersion.polarisChord, "Global.PolarisChord.Version")
     var polarisChordVersion: PolarisChordVersion
     @AppStorage(wrappedValue: DDRVersion.world, "Global.DDR.Version") var ddrVersion: DDRVersion
+    @AppStorage(wrappedValue: PopnVersion.highCheers, "Global.Popn.Version") var popnVersion: PopnVersion
     @AppStorage(wrappedValue: DDRPlayStyle.single, "Global.DDR.Style") var ddrStyle: DDRPlayStyle
     @AppStorage(wrappedValue: .single, "ScoresView.PlayTypeFilter") var playType: IIDXPlayType
 
@@ -36,7 +37,8 @@ struct RewindView: View {
 
     var accentColor: Color {
         game.accentColor(iidxVersion: iidxVersion, sdvxVersion: sdvxVersion,
-                         polarisChordVersion: polarisChordVersion, ddrVersion: ddrVersion)
+                         polarisChordVersion: polarisChordVersion, ddrVersion: ddrVersion,
+                         popnVersion: popnVersion)
     }
 
     var pages: [RewindPage] {
@@ -54,6 +56,7 @@ struct RewindView: View {
         case .soundVoltex: ShareCardProfile.sdvx().playerName
         case .danceDanceRevolution: ShareCardProfile.ddr(style: ddrStyle).playerName
         case .polarisChord: ShareCardProfile.polarisChord().playerName
+        case .popn: nil
         }
     }
 

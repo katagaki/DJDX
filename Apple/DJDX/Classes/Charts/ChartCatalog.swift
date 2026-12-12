@@ -71,6 +71,8 @@ enum ChartCatalog {
         case .danceDanceRevolution:
             guard let id = await DDRReader().latestImportGroupID(for: ddrVersion) else { return nil }
             return "\(id)|\(await DDRMetadataImporter().songMetaCount())"
+        case .popn:
+            return nil
         }
     }
 
@@ -104,6 +106,8 @@ enum ChartCatalog {
                     artist: "", level: record.level > 0 ? String(record.level) : "", record: .ddr(record)
                 )
             }
+        case .popn:
+            return []
         }
     }
 

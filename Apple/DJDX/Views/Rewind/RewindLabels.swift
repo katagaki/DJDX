@@ -24,6 +24,11 @@ struct RewindLampLabel: View {
             Text(verbatim: clearType.abbreviation)
                 .font(.playline(size: size))
                 .foregroundStyle(clearType.color)
+        case .popn:
+            let medal = PopnMedal(rawValue: lamp) ?? .noPlay
+            Text(verbatim: medal.abbreviation)
+                .font(.playline(size: size))
+                .foregroundStyle(medal.clearType.color)
         }
     }
 
@@ -40,6 +45,8 @@ struct RewindLampLabel: View {
             return AnyShapeStyle(DDRSongRecord.clearColor(for: lamp))
         case .polarisChord:
             return AnyShapeStyle((PolarisChordClearType(rawValue: lamp) ?? .unknown).color)
+        case .popn:
+            return AnyShapeStyle((PopnMedal(rawValue: lamp) ?? .noPlay).clearType.color)
         }
     }
 }
@@ -70,6 +77,12 @@ struct RewindGradeLabel: View {
                 .font(.system(size: size, weight: .black))
                 .fontWidth(.expanded)
                 .foregroundStyle(AnyShapeStyle(gradeEnum.style(colorScheme: .dark)))
+        case .popn:
+            let rank = PopnRank(rawValue: grade) ?? .none
+            Text(verbatim: grade)
+                .font(.system(size: size, weight: .black))
+                .fontWidth(.expanded)
+                .foregroundStyle(AnyShapeStyle(rank.style(colorScheme: .dark)))
         }
     }
 }
