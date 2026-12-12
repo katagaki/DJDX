@@ -50,6 +50,7 @@ import com.tsubuzaki.djdxgo.ui.common.OutlinedText
 import com.tsubuzaki.djdxgo.ui.common.SectionHeader
 import com.tsubuzaki.djdxgo.ui.common.cardFillColor
 import com.tsubuzaki.djdxgo.ui.games.ClearTypeLabel
+import com.tsubuzaki.djdxgo.ui.games.GITADORARankText
 import com.tsubuzaki.djdxgo.ui.games.GradientScoreText
 import com.tsubuzaki.djdxgo.ui.games.PolarisChordGradeText
 import com.tsubuzaki.djdxgo.ui.games.SDVXGradeText
@@ -62,6 +63,7 @@ import com.tsubuzaki.djdxgo.R
 import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.data.ddr.DDRClearLamp
 import com.tsubuzaki.djdxgo.data.ddr.DDRRank
+import com.tsubuzaki.djdxgo.data.gitadora.GITADORAClearType
 import com.tsubuzaki.djdxgo.data.iidx.IIDXClearType
 import com.tsubuzaki.djdxgo.data.iidx.IIDXLevel
 import com.tsubuzaki.djdxgo.data.importsummary.ImportSummary
@@ -70,6 +72,7 @@ import com.tsubuzaki.djdxgo.data.importsummary.ImportSummaryRating
 import com.tsubuzaki.djdxgo.data.polarischord.PolarisChordClearType
 import com.tsubuzaki.djdxgo.data.sdvx.SDVXClearType
 import com.tsubuzaki.djdxgo.ui.theme.DDRColors
+import com.tsubuzaki.djdxgo.ui.theme.GITADORAColors
 import com.tsubuzaki.djdxgo.ui.theme.IIDXColors
 import com.tsubuzaki.djdxgo.ui.theme.Palette
 import com.tsubuzaki.djdxgo.ui.theme.PolarisChordColors
@@ -364,7 +367,7 @@ private fun ScoreValue(game: Game, score: Int) {
             style = scoreline(LineSize.caption),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Game.DANCE_DANCE_REVOLUTION -> GradientScoreText(text)
+        Game.DANCE_DANCE_REVOLUTION, Game.GITADORA -> GradientScoreText(text)
     }
 }
 
@@ -379,6 +382,7 @@ private fun GradeValue(game: Game, value: String, darkTheme: Boolean) {
             style = playline(LineSize.caption),
             color = DDRColors.rankColor(value, darkTheme)
         )
+        Game.GITADORA -> GITADORARankText(value)
     }
 }
 
@@ -409,6 +413,7 @@ private fun difficultyColor(game: Game, difficulty: String): Color = when (game)
     Game.SOUND_VOLTEX -> SDVXColors.difficultyColor(difficulty)
     Game.POLARIS_CHORD -> PolarisChordColors.difficultyColor(difficulty)
     Game.DANCE_DANCE_REVOLUTION -> DDRColors.difficultyColor(difficulty)
+    Game.GITADORA -> GITADORAColors.difficultyColor(difficulty)
 }
 
 private fun lampStyle(game: Game, value: String, darkTheme: Boolean): ChangeStyle = when (game) {
@@ -427,5 +432,9 @@ private fun lampStyle(game: Game, value: String, darkTheme: Boolean): ChangeStyl
     Game.DANCE_DANCE_REVOLUTION -> ChangeStyle(
         DDRClearLamp.display(value),
         DDRColors.clearColor(value, darkTheme)
+    )
+    Game.GITADORA -> ChangeStyle(
+        GITADORAClearType.fromValue(value)?.abbreviation ?: value,
+        GITADORAColors.clearTypeColor(value)
     )
 }
