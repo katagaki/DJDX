@@ -20,6 +20,7 @@ struct LampClearRateSection: View {
                 }
                 LampDistributionBar(snapshot: snapshot, highlight: hasLamp ? yourLamp : nil)
                     .frame(height: DesignMetrics.barHeight)
+                clearRateStat
             }
             .padding(DesignMetrics.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -56,6 +57,18 @@ struct LampClearRateSection: View {
                 .cardLabel()
                 .foregroundStyle(.secondary)
             percentText(isFailed ? snapshot.share(of: yourLamp) : snapshot.rate(orBetter: yourLamp) ?? 0)
+                .font(.scoreline(size: 20.0))
+                .foregroundStyle(.primary)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private var clearRateStat: some View {
+        VStack(alignment: .trailing, spacing: 2.0) {
+            Text("Scores.Viewer.Community")
+                .cardLabel()
+                .foregroundStyle(.secondary)
+            percentText(snapshot.clearRate)
                 .font(.scoreline(size: 20.0))
                 .foregroundStyle(.primary)
         }
