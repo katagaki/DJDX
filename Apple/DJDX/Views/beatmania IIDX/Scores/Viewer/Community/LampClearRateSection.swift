@@ -14,13 +14,10 @@ struct LampClearRateSection: View {
 
     var body: some View {
         Section {
-            HStack(alignment: .center, spacing: 10.0) {
-                if hasLamp {
-                    standingStat
-                }
+            VStack(alignment: .leading, spacing: 8.0) {
+                summaryRow
                 LampDistributionBar(snapshot: snapshot, highlight: hasLamp ? yourLamp : nil)
                     .frame(height: DesignMetrics.barHeight)
-                clearRateStat
             }
             .padding(DesignMetrics.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -51,28 +48,27 @@ struct LampClearRateSection: View {
         .clearSection()
     }
 
-    private var standingStat: some View {
-        VStack(alignment: .leading, spacing: 2.0) {
-            Text(isFailed ? LocalizedStringKey("Scores.Viewer.Community.SameLamp") : "Scores.Viewer.Community.Top")
-                .cardLabel()
-                .foregroundStyle(.secondary)
-            percentText(isFailed ? snapshot.share(of: yourLamp) : snapshot.rate(orBetter: yourLamp) ?? 0)
-                .font(.scoreline(size: 20.0))
-                .foregroundStyle(.primary)
-        }
-        .fixedSize(horizontal: true, vertical: false)
-    }
-
-    private var clearRateStat: some View {
-        VStack(alignment: .trailing, spacing: 2.0) {
-            Text("Scores.Viewer.Community")
+    private var summaryRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6.0) {
+            if hasLamp {
+                Text(isFailed ? LocalizedStringKey("Scores.Viewer.Community.SameLamp") : "Scores.Viewer.Community.Top")
+                    .cardLabel()
+                    .foregroundStyle(.secondary)
+                percentText(isFailed ? snapshot.share(of: yourLamp) : snapshot.rate(orBetter: yourLamp) ?? 0)
+                    .font(.scoreline(size: 20.0))
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 8.0)
+            }
+            Text("Scores.Viewer.Community.Overall")
                 .cardLabel()
                 .foregroundStyle(.secondary)
             percentText(snapshot.clearRate)
                 .font(.scoreline(size: 20.0))
                 .foregroundStyle(.primary)
+            if !hasLamp {
+                Spacer(minLength: 0.0)
+            }
         }
-        .fixedSize(horizontal: true, vertical: false)
     }
 
     private func percentText(_ rate: Double) -> some View {
@@ -105,11 +101,6 @@ struct LampDistributionBar: View {
                     }
                     .frame(width: (geometry.size.width - gaps) * snapshot.share(of: lamp))
                     .opacity(highlight == nil || highlight == lamp ? 1.0 : 0.3)
-                    .overlay {
-                        if highlight == lamp {
-                            Rectangle().strokeBorder(.white, lineWidth: 1.5)
-                        }
-                    }
                 }
             }
         }

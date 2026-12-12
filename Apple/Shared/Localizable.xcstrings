@@ -10150,6 +10150,29 @@
         }
       }
     },
+    "Scores.Viewer.Community.Overall" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overall"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全体"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "整體"
+          }
+        }
+      }
+    },
     "Scores.Viewer.Community.SameLamp" : {
       "extractionState" : "manual",
       "localizations" : {
