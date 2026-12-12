@@ -10,7 +10,7 @@ struct SectionListHeaderModifier: ViewModifier {
                 .fill(Color.hairline)
                 .frame(height: 1.0)
         }
-        .padding(.top, 8.0)
+        .padding(.top, 14.0)
         .padding(.bottom, 6.0)
     }
 }
