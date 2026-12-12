@@ -8,17 +8,19 @@ struct LampClearRateSection: View {
         LampChartSnapshot.lampOrder.contains(yourLamp)
     }
 
-    private var isFailed: Bool {
-        yourLamp == LampChartSnapshot.lampOrder.first
-    }
-
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: 8.0) {
-                summaryRow
+            HStack(alignment: .center, spacing: 10.0) {
+                Text(snapshot.clearRate, format: .percent.precision(.fractionLength(1)))
+                    .font(.scoreline(size: 20.0))
+                    .fontWidth(.standard)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .fixedSize()
                 LampDistributionBar(snapshot: snapshot, highlight: hasLamp ? yourLamp : nil)
-                    .frame(height: DesignMetrics.barHeight)
+                    .padding(.vertical, 2.0)
             }
+            .fixedSize(horizontal: false, vertical: true)
             .padding(DesignMetrics.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .cardBackground()
@@ -46,36 +48,6 @@ struct LampClearRateSection: View {
             .padding(.bottom, 6.0)
         }
         .clearSection()
-    }
-
-    private var summaryRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6.0) {
-            if hasLamp {
-                Text(isFailed ? LocalizedStringKey("Scores.Viewer.Community.SameLamp") : "Scores.Viewer.Community.Top")
-                    .cardLabel()
-                    .foregroundStyle(.secondary)
-                percentText(isFailed ? snapshot.share(of: yourLamp) : snapshot.rate(orBetter: yourLamp) ?? 0)
-                    .font(.scoreline(size: 20.0))
-                    .foregroundStyle(.primary)
-                Spacer(minLength: 8.0)
-            }
-            Text("Scores.Viewer.Community.Overall")
-                .cardLabel()
-                .foregroundStyle(.secondary)
-            percentText(snapshot.clearRate)
-                .font(.scoreline(size: 20.0))
-                .foregroundStyle(.primary)
-            if !hasLamp {
-                Spacer(minLength: 0.0)
-            }
-        }
-    }
-
-    private func percentText(_ rate: Double) -> some View {
-        Text(rate, format: .percent.precision(.fractionLength(1)))
-            .fontWidth(.standard)
-            .lineLimit(1)
-            .fixedSize()
     }
 }
 
