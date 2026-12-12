@@ -25,7 +25,6 @@ struct LampClearRateSection: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .cardBackground()
             .environment(\.cardRailColor, hasLamp ? IIDXClearType.color(for: yourLamp) : .gray)
-            .listRowInsets(.init(top: 0.0, leading: 16.0, bottom: 0.0, trailing: 16.0))
         } header: {
             HStack(spacing: 10.0) {
                 Text("Scores.Viewer.Community")
@@ -44,10 +43,11 @@ struct LampClearRateSection: View {
                 .foregroundStyle(.secondary)
                 .fixedSize()
             }
-            .padding(.top, 8.0)
+            .padding(.top, 14.0)
             .padding(.bottom, 6.0)
         }
         .clearSection()
+        .listRowInsets(.vertical, 2.0)
     }
 }
 

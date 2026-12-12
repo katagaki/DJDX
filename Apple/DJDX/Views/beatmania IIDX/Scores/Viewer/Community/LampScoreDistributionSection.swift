@@ -85,12 +85,12 @@ struct LampScoreDistributionSection: View {
                     .padding(.top, 2.0)
                 }
             }
-            .listRowInsets(.init(top: 0.0, leading: 16.0, bottom: 0.0, trailing: 16.0))
         } header: {
             Text("Scores.Viewer.Community.EXScore")
                 .sectionListHeader()
         }
         .clearSection()
+        .listRowInsets(.vertical, 2.0)
     }
 
     @ViewBuilder
