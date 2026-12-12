@@ -4,26 +4,27 @@ struct LampClearRateSection: View {
     var snapshot: LampChartSnapshot
     var yourLamp: String
 
-    private var tiles: [String] {
-        LampChartSnapshot.lampOrder.dropFirst().reversed()
+    private var hasLamp: Bool {
+        LampChartSnapshot.lampOrder.contains(yourLamp)
     }
 
-    private let columns = [
-        GridItem(.flexible(), spacing: DesignMetrics.gap),
-        GridItem(.flexible(), spacing: DesignMetrics.gap),
-        GridItem(.flexible(), spacing: DesignMetrics.gap)
-    ]
+    private var isFailed: Bool {
+        yourLamp == LampChartSnapshot.lampOrder.first
+    }
 
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: DesignMetrics.gap) {
-                distributionCard
-                LazyVGrid(columns: columns, spacing: DesignMetrics.gap) {
-                    ForEach(tiles, id: \.self) { lamp in
-                        rateTile(lamp)
-                    }
+            VStack(alignment: .leading, spacing: 8.0) {
+                if hasLamp {
+                    standingRow
                 }
+                LampDistributionBar(snapshot: snapshot, highlight: hasLamp ? yourLamp : nil)
+                    .frame(height: DesignMetrics.barHeight)
             }
+            .padding(DesignMetrics.cardPadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .cardBackground()
+            .environment(\.cardRailColor, hasLamp ? IIDXClearType.color(for: yourLamp) : .gray)
             .listRowInsets(.init(top: 0.0, leading: 16.0, bottom: 0.0, trailing: 16.0))
         } header: {
             HStack(spacing: 10.0) {
@@ -49,39 +50,30 @@ struct LampClearRateSection: View {
         .clearSection()
     }
 
-    private var distributionCard: some View {
-        HStack(spacing: 6.0) {
-            Text("Scores.Viewer.Community.ClearLamps")
-                .cardLabel()
+    private var standingRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6.0) {
+            Image(systemName: "person.fill")
+                .font(.system(size: 11.0, weight: .bold))
                 .foregroundStyle(.secondary)
-            LampDistributionBar(snapshot: snapshot, highlight: yourLamp)
-                .frame(height: DesignMetrics.barHeight)
-        }
-        .padding(DesignMetrics.cardPadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cardBackground()
-        .environment(\.cardRailColor, .gray)
-    }
-
-    private func rateTile(_ lamp: String) -> some View {
-        let isYours = lamp == yourLamp
-        return VStack(alignment: .leading, spacing: 2.0) {
-            Text(snapshot.rate(orBetter: lamp) ?? 0, format: .percent.precision(.fractionLength(1)))
-                .font(.scoreline(size: 20.0))
-                .fontWidth(.standard)
-                .foregroundStyle(.primary)
+            IIDXMetallicText.clearType(yourLamp)
+                .playline(size: 14.0)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-            IIDXMetallicText.clearType(lamp, label: IIDXClearType.abbreviation(for: lamp))
-                .playline(size: 10.0)
-                .fixedSize()
+            Spacer(minLength: 8.0)
+            Text(isFailed ? LocalizedStringKey("Scores.Viewer.Community.SameLamp") : "Scores.Viewer.Community.Top")
+                .cardLabel()
+                .foregroundStyle(.secondary)
+            percentText(isFailed ? snapshot.share(of: yourLamp) : snapshot.rate(orBetter: yourLamp) ?? 0)
+                .font(.scoreline(size: 24.0))
+                .foregroundStyle(.primary)
         }
-        .padding(.horizontal, DesignMetrics.cardPadding)
-        .padding(.vertical, 4.0)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cardBackground()
-        .environment(\.cardRailColor, IIDXClearType.color(for: lamp))
-        .opacity(isYours || !tiles.contains(yourLamp) ? 1.0 : 0.35)
+    }
+
+    private func percentText(_ rate: Double) -> some View {
+        Text(rate, format: .percent.precision(.fractionLength(1)))
+            .fontWidth(.standard)
+            .lineLimit(1)
+            .fixedSize()
     }
 }
 
@@ -106,6 +98,7 @@ struct LampDistributionBar: View {
                         }
                     }
                     .frame(width: (geometry.size.width - gaps) * snapshot.share(of: lamp))
+                    .opacity(highlight == nil || highlight == lamp ? 1.0 : 0.3)
                     .overlay {
                         if highlight == lamp {
                             Rectangle().strokeBorder(.white, lineWidth: 1.5)

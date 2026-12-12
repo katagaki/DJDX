@@ -10127,29 +10127,6 @@
         }
       }
     },
-    "Scores.Viewer.Community.ClearLamps" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clear Lamps"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "クリアランプ"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通關燈"
-          }
-        }
-      }
-    },
     "Scores.Viewer.Community.EXScore" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10169,6 +10146,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分數分布"
+          }
+        }
+      }
+    },
+    "Scores.Viewer.Community.SameLamp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same Lamp"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同ランプ"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同燈"
+          }
+        }
+      }
+    },
+    "Scores.Viewer.Community.Top" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上位"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前"
           }
         }
       }
