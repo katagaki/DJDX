@@ -14,9 +14,9 @@ struct LampClearRateSection: View {
 
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: 8.0) {
+            HStack(alignment: .center, spacing: 10.0) {
                 if hasLamp {
-                    standingRow
+                    standingStat
                 }
                 LampDistributionBar(snapshot: snapshot, highlight: hasLamp ? yourLamp : nil)
                     .frame(height: DesignMetrics.barHeight)
@@ -50,16 +50,16 @@ struct LampClearRateSection: View {
         .clearSection()
     }
 
-    private var standingRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6.0) {
+    private var standingStat: some View {
+        VStack(alignment: .leading, spacing: 2.0) {
             Text(isFailed ? LocalizedStringKey("Scores.Viewer.Community.SameLamp") : "Scores.Viewer.Community.Top")
                 .cardLabel()
                 .foregroundStyle(.secondary)
             percentText(isFailed ? snapshot.share(of: yourLamp) : snapshot.rate(orBetter: yourLamp) ?? 0)
-                .font(.scoreline(size: 24.0))
+                .font(.scoreline(size: 20.0))
                 .foregroundStyle(.primary)
-            Spacer(minLength: 0.0)
         }
+        .fixedSize(horizontal: true, vertical: false)
     }
 
     private func percentText(_ rate: Double) -> some View {
