@@ -52,20 +52,13 @@ struct LampClearRateSection: View {
 
     private var standingRow: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6.0) {
-            Image(systemName: "person.fill")
-                .font(.system(size: 11.0, weight: .bold))
-                .foregroundStyle(.secondary)
-            IIDXMetallicText.clearType(yourLamp)
-                .playline(size: 14.0)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Spacer(minLength: 8.0)
             Text(isFailed ? LocalizedStringKey("Scores.Viewer.Community.SameLamp") : "Scores.Viewer.Community.Top")
                 .cardLabel()
                 .foregroundStyle(.secondary)
             percentText(isFailed ? snapshot.share(of: yourLamp) : snapshot.rate(orBetter: yourLamp) ?? 0)
                 .font(.scoreline(size: 24.0))
                 .foregroundStyle(.primary)
+            Spacer(minLength: 0.0)
         }
     }
 
