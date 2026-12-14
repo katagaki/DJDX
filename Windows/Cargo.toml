@@ -1,0 +1,50 @@
+[package]
+name = "djdx"
+version = "34.4.4"
+edition = "2024"
+description = "DJDX for Windows"
+
+[[bin]]
+name = "DJDX"
+path = "src/main.rs"
+
+[dependencies]
+gpui-kit = "0.13"
+gpui-webview = "0.13"
+wry = "0.57"
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = "0.4"
+uuid = { version = "1", features = ["v4"] }
+dirs = "6"
+anyhow = "1"
+ttf-parser = "0.25"
+rust-embed = "8"
+ureq = { version = "2", default-features = false, features = ["native-tls", "gzip"] }
+native-tls = "0.2"
+encoding_rs = "0.8"
+unicode-normalization = "0.1"
+scraper = "0.23"
+sys-locale = "0.3"
+flate2 = "1"
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Storage_Xps", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.dev]
+opt-level = 1
+debug = 0
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

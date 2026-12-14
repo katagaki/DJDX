@@ -1,0 +1,212 @@
+{
+  "Windows.Settings": {
+    "en": "Settings",
+    "ja": "設定",
+    "zh-Hant": "設定"
+  },
+  "Windows.ChartCount.%lld": {
+    "en": "%lld charts",
+    "ja": "%lld譜面",
+    "zh-Hant": "%lld 個譜面"
+  },
+  "Windows.NoData.Title": {
+    "en": "No Play Data",
+    "ja": "プレーデータがありません",
+    "zh-Hant": "沒有遊玩資料"
+  },
+  "Windows.NoData.Subtitle": {
+    "en": "Import your play data to get started.",
+    "ja": "プレーデータをインポートして始めましょう。",
+    "zh-Hant": "匯入遊玩資料即可開始使用。"
+  },
+  "Windows.OpenInBrowser": {
+    "en": "Open in Browser",
+    "ja": "ブラウザで開く",
+    "zh-Hant": "在瀏覽器中開啟"
+  },
+  "Windows.Import.UnknownFile": {
+    "en": "The file is not a supported play data CSV file.",
+    "ja": "このファイルは対応しているプレーデータCSVではありません。",
+    "zh-Hant": "此檔案不是支援的遊玩資料 CSV。"
+  },
+  "Windows.Import.Web.Title.%@": {
+    "en": "Import %@ Play Data From e-amusement",
+    "ja": "e-amusementから%@のプレーデータをインポート",
+    "zh-Hant": "從 e-amusement 匯入 %@ 遊玩資料"
+  },
+  "Windows.Import.Web.Description": {
+    "en": "Log in to the e-amusement website and DJDX will collect your play data automatically.",
+    "ja": "e-amusementサイトにログインすると、DJDXがプレーデータを自動的に取得します。",
+    "zh-Hant": "登入 e-amusement 網站後，DJDX 會自動取得遊玩資料。"
+  },
+  "Windows.Import.Sample": {
+    "en": "Sample Data",
+    "ja": "サンプルデータ",
+    "zh-Hant": "範例資料"
+  },
+  "Windows.Import.Sample.Title": {
+    "en": "Try DJDX With Sample Data",
+    "ja": "サンプルデータでDJDXを試す",
+    "zh-Hant": "使用範例資料試用 DJDX"
+  },
+  "Windows.Import.Sample.Description": {
+    "en": "Loads sample play data so that you can explore the app without an e-amusement account.",
+    "ja": "e-amusementアカウントがなくてもアプリを試せるよう、サンプルのプレーデータを読み込みます。",
+    "zh-Hant": "載入範例遊玩資料，無需 e-amusement 帳號即可體驗。"
+  },
+  "Windows.Import.Sample.Button": {
+    "en": "Load Sample Data",
+    "ja": "サンプルデータを読み込む",
+    "zh-Hant": "載入範例資料"
+  },
+  "Windows.Tower.Empty": {
+    "en": "Import your IIDX play data from e-amusement to see your tower.",
+    "ja": "e-amusementからIIDXのプレーデータをインポートすると、タワーが表示されます。",
+    "zh-Hant": "從 e-amusement 匯入 IIDX 遊玩資料後即可查看塔。"
+  },
+  "Windows.Settings.About": {
+    "en": "About",
+    "ja": "このアプリについて",
+    "zh-Hant": "關於"
+  },
+  "Windows.External.Entries.%lld": {
+    "en": "%lld entries",
+    "ja": "%lld件",
+    "zh-Hant": "%lld 筆"
+  },
+  "Windows.External.DDR": {
+    "en": "BEMANIWiki 2nd (DDR)",
+    "ja": "BEMANIWiki 2nd（DDR）",
+    "zh-Hant": "BEMANIWiki 2nd（DDR）"
+  },
+  "Windows.External.DDR.Description": {
+    "en": "Chart Levels, Song Versions",
+    "ja": "譜面レベル、収録バージョン",
+    "zh-Hant": "譜面等級、收錄版本"
+  },
+  "Windows.Import.WebViewUnavailable.%@": {
+    "en": "The web importer could not start. Make sure the Microsoft Edge WebView2 Runtime is installed. (%@)",
+    "ja": "Webインポーターを開始できませんでした。Microsoft Edge WebView2 ランタイムがインストールされていることを確認してください。（%@）",
+    "zh-Hant": "無法啟動網頁匯入工具。請確認已安裝 Microsoft Edge WebView2 Runtime。（%@）"
+  },
+  "Windows.Import.Web.LoginHint": {
+    "en": "Log in to continue. The import starts automatically.",
+    "ja": "ログインすると、インポートが自動的に始まります。",
+    "zh-Hant": "登入後會自動開始匯入。"
+  },
+  "Windows.Import.Web.Importing": {
+    "en": "Please wait while your play data is collected.",
+    "ja": "プレーデータを取得しています。しばらくお待ちください。",
+    "zh-Hant": "正在取得遊玩資料，請稍候。"
+  },
+  "Windows.DeleteImport.Title.%@": {
+    "en": "Delete the Import From %@?",
+    "ja": "%@のインポートを削除しますか？",
+    "zh-Hant": "要刪除 %@ 的匯入資料嗎？"
+  },
+  "Windows.DeleteImport.Message": {
+    "en": "The play data imported on this day will be deleted. Other imports are not affected.",
+    "ja": "この日にインポートしたプレーデータが削除されます。他のインポートには影響しません。",
+    "zh-Hant": "將刪除當天匯入的遊玩資料，其他匯入資料不受影響。"
+  },
+  "Windows.Import.CSV.Download.Description": {
+    "en": "First, download your CSV data from the e-amusement website.",
+    "ja": "まず、公式ウェブサイトからCSVファイルをダウンロードしてください。",
+    "zh-Hant": "請先從 e-amusement 網站下載 CSV 檔案。"
+  },
+  "Windows.History.NotEnough": {
+    "en": "Import your play data again after playing to see how your score changes.",
+    "ja": "プレー後にもう一度インポートすると、スコアの推移が表示されます。",
+    "zh-Hant": "遊玩後再次匯入，即可查看分數的變化。"
+  },
+  "Windows.Goals.Invalid": {
+    "en": "Enter a target above zero and a deadline in the future (YYYY-MM-DD).",
+    "ja": "0より大きい目標値と、未来の期限（YYYY-MM-DD）を入力してください。",
+    "zh-Hant": "請輸入大於 0 的目標值，以及未來的期限（YYYY-MM-DD）。"
+  },
+  "Windows.Goals.Preset.Week": {
+    "en": "1 Week",
+    "ja": "1週間",
+    "zh-Hant": "1 週"
+  },
+  "Windows.Goals.Preset.Month": {
+    "en": "1 Month",
+    "ja": "1か月",
+    "zh-Hant": "1 個月"
+  },
+  "Windows.Goals.Preset.Quarter": {
+    "en": "3 Months",
+    "ja": "3か月",
+    "zh-Hant": "3 個月"
+  },
+  "Windows.Share.Save": {
+    "en": "Save Image…",
+    "ja": "画像を保存…",
+    "zh-Hant": "儲存圖片…"
+  },
+  "Windows.Share.Copy": {
+    "en": "Copy",
+    "ja": "コピー",
+    "zh-Hant": "拷貝"
+  },
+  "Windows.Share.Copied": {
+    "en": "The image was copied to the clipboard.",
+    "ja": "画像をクリップボードにコピーしました。",
+    "zh-Hant": "圖片已拷貝到剪貼板。"
+  },
+  "Windows.TierList.Hint": {
+    "en": "Drag a chart between tiers, or click it to pick a tier.",
+    "ja": "譜面をドラッグしてティア間を移動するか、クリックしてティアを選択します。",
+    "zh-Hant": "拖移譜面到其他等級，或按一下以選擇等級。"
+  },
+  "Windows.TierList.Unplace": {
+    "en": "Remove from Tier",
+    "ja": "ティアから外す",
+    "zh-Hant": "從等級移除"
+  },
+  "Windows.TierList.LinkCopied": {
+    "en": "The tier list link was copied to the clipboard.",
+    "ja": "ティアリストのリンクをクリップボードにコピーしました。",
+    "zh-Hant": "等級表連結已拷貝到剪貼板。"
+  },
+  "Windows.TierList.ImportLink": {
+    "en": "Import Link from Clipboard",
+    "ja": "クリップボードからリンクを読み込む",
+    "zh-Hant": "從剪貼板輸入連結"
+  },
+  "Windows.TierList.ImportLink.Invalid": {
+    "en": "The clipboard does not contain a tier list link.",
+    "ja": "クリップボードにティアリストのリンクがありません。",
+    "zh-Hant": "剪貼板中沒有等級表連結。"
+  },
+  "Windows.TierList.More.%lld": {
+    "en": "%lld more charts are not shown. Search to find them.",
+    "ja": "ほか%lld譜面は表示されていません。検索して探してください。",
+    "zh-Hant": "還有 %lld 個譜面未顯示。請使用搜尋。"
+  },
+  "Windows.Settings.Tools": {
+    "en": "Tools",
+    "ja": "ツール",
+    "zh-Hant": "工具"
+  },
+  "Windows.RadarMaker.Description": {
+    "en": "Make a notes radar image with your own values.",
+    "ja": "好きな値でノーツレーダー画像を作成します。",
+    "zh-Hant": "以自訂數值製作 Notes Radar 圖片。"
+  },
+  "Windows.Settings.Open": {
+    "en": "Open",
+    "ja": "開く",
+    "zh-Hant": "打開"
+  },
+  "Windows.Onboarding.Description": {
+    "en": "See what DJDX can do.",
+    "ja": "DJDXでできることを確認します。",
+    "zh-Hant": "了解 DJDX 的功能。"
+  },
+  "Windows.Onboarding.Show": {
+    "en": "Show Welcome",
+    "ja": "ようこそ画面を表示",
+    "zh-Hant": "顯示歡迎畫面"
+  }
+}
