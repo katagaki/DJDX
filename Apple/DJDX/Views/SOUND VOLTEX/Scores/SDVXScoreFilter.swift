@@ -4,6 +4,7 @@ struct SDVXScoreFilterSheet: View {
 
     @Binding var sortMode: SDVXSortMode
     @Binding var sortOrder: SortOrder
+    @Binding var isShowingOnlyPlayedCharts: Bool
     @Binding var difficultiesToShow: Set<SDVXDifficulty>
     @Binding var levelBucketsToShow: Set<Double>
     @Binding var clearTypesToShow: Set<SDVXClearType>
@@ -169,6 +170,11 @@ struct SDVXScoreFilterSheet: View {
 
     @ViewBuilder
     var displayGroups: some View {
+        FilterChipGroup(title: Text("Shared.Filter")) {
+            FilterTextChip(title: Text(.scoresFilterShowWithScoreOnly), isOn: isShowingOnlyPlayedCharts) {
+                isShowingOnlyPlayedCharts.toggle()
+            }
+        }
         FilterChipGroup(title: Text("More.PlayDataDisplay.Sections")) {
             FilterTextChip(title: Text("Analytics.Section.Overview"), isOn: isOverviewVisible) {
                 isOverviewVisible.toggle()

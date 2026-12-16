@@ -83,10 +83,20 @@ actor DDRReader {
     }
 
     private func applyMetadata(to records: [DDRSongRecord]) -> [DDRSongRecord] {
-        let metaByTitle = loadMetaByTitle()
-        guard !metaByTitle.isEmpty else { return records }
+        let metas = loadAllMeta()
+        guard !metas.isEmpty else { return records }
+        var metaByCompact: [String: DDRSongMeta] = [:]
+        var metaByMatchKey: [String: DDRSongMeta] = [:]
+        for meta in metas {
+            metaByCompact[meta.titleCompact()] = meta
+            let matchKey = SongTitleMatcher.key(for: meta.title)
+            if !matchKey.isEmpty {
+                metaByMatchKey[matchKey] = meta
+            }
+        }
         for record in records {
-            if let meta = metaByTitle[record.titleCompact()] {
+            if let meta = metaByCompact[record.titleCompact()]
+                ?? metaByMatchKey[SongTitleMatcher.key(for: record.title)] {
                 record.level = meta.level(style: record.styleEnum, difficulty: record.difficultyEnum)
                 record.version = meta.version
             }
@@ -94,15 +104,10 @@ actor DDRReader {
         return records
     }
 
-    private func loadMetaByTitle() -> [String: DDRSongMeta] {
-        guard let database = try? DDRMetadataDatabase.shared.getReadConnection() else { return [:] }
-        var result: [String: DDRSongMeta] = [:]
-        if let rows = try? database.prepare(DDRMetadataDatabase.songMetaTable) {
-            for row in rows {
-                result[row[DDRMetadataDatabase.smTitleCompact]] = DDRMetadataImporter.meta(from: row)
-            }
-        }
-        return result
+    private func loadAllMeta() -> [DDRSongMeta] {
+        guard let database = try? DDRMetadataDatabase.shared.getReadConnection(),
+              let rows = try? database.prepare(DDRMetadataDatabase.songMetaTable) else { return [] }
+        return rows.map { DDRMetadataImporter.meta(from: $0) }
     }
 
     func latestSongRecords() -> [DDRSongRecord] {
@@ -110,9 +115,61 @@ actor DDRReader {
         return songRecords(for: importGroupID)
     }
 
-    func latestSongRecords(for version: DDRVersion) -> [DDRSongRecord] {
+    func latestSongRecords(for version: DDRVersion, includeUnplayedCatalog: Bool = false) -> [DDRSongRecord] {
         guard let importGroupID = latestImportGroupID(for: version) else { return [] }
-        return songRecords(for: importGroupID)
+        let played = songRecords(for: importGroupID)
+        guard includeUnplayedCatalog else { return played }
+        return played + unplayedCatalogRecords(excluding: played)
+    }
+
+    private func unplayedCatalogRecords(excluding playedRecords: [DDRSongRecord]) -> [DDRSongRecord] {
+        let metas = loadAllMeta()
+        guard !metas.isEmpty else { return [] }
+
+        struct ChartKey: Hashable {
+            let titleKey: String
+            let style: DDRPlayStyle
+            let difficulty: DDRDifficulty
+        }
+
+        var existingKeys: Set<ChartKey> = []
+        existingKeys.reserveCapacity(playedRecords.count)
+        for record in playedRecords {
+            let key = SongTitleMatcher.key(for: record.title)
+            guard !key.isEmpty else { continue }
+            existingKeys.insert(ChartKey(
+                titleKey: key,
+                style: record.styleEnum,
+                difficulty: record.difficultyEnum
+            ))
+        }
+
+        var unplayed: [DDRSongRecord] = []
+        let styleDifficulties: [(DDRPlayStyle, [DDRDifficulty])] = [
+            (.single, [.beginner, .basic, .difficult, .expert, .challenge]),
+            (.double, [.basic, .difficult, .expert, .challenge])
+        ]
+        for meta in metas {
+            let titleKey = SongTitleMatcher.key(for: meta.title)
+            guard !titleKey.isEmpty else { continue }
+            for (style, difficulties) in styleDifficulties {
+                for difficulty in difficulties {
+                    let level = meta.level(style: style, difficulty: difficulty)
+                    guard level > 0 else { continue }
+                    let chartKey = ChartKey(titleKey: titleKey, style: style, difficulty: difficulty)
+                    guard !existingKeys.contains(chartKey) else { continue }
+                    existingKeys.insert(chartKey)
+                    let record = DDRSongRecord()
+                    record.title = meta.title
+                    record.style = style.rawValue
+                    record.difficulty = difficulty.rawValue
+                    record.level = level
+                    record.version = meta.version
+                    unplayed.append(record)
+                }
+            }
+        }
+        return unplayed
     }
 
     func songRecords(on date: Date) -> [DDRSongRecord] {
@@ -145,7 +202,14 @@ actor DDRReader {
         guard let database = try? DB.shared.getReadConnection() else { return [] }
         let groups = importGroups(for: version)
         guard !groups.isEmpty else { return [] }
-        let metaByTitle = loadMetaByTitle()
+        let metas = loadAllMeta()
+        var metaByCompact: [String: DDRSongMeta] = [:]
+        var metaByMatchKey: [String: DDRSongMeta] = [:]
+        for meta in metas {
+            metaByCompact[meta.titleCompact()] = meta
+            let matchKey = SongTitleMatcher.key(for: meta.title)
+            if !matchKey.isEmpty { metaByMatchKey[matchKey] = meta }
+        }
         let query = DB.songRecordTable
             .select(DB.srImportGroupID, DB.srTitle, DB.srFlareSkill)
             .filter(groups.map(\.id).contains(DB.srImportGroupID)
@@ -156,7 +220,9 @@ actor DDRReader {
             let record = DDRSongRecord()
             record.title = row[DB.srTitle]
             record.flareSkill = row[DB.srFlareSkill]
-            record.version = metaByTitle[record.titleCompact()]?.version ?? 0
+            let meta = metaByCompact[record.titleCompact()]
+                ?? metaByMatchKey[SongTitleMatcher.key(for: record.title)]
+            record.version = meta?.version ?? 0
             recordsByGroup[row[DB.srImportGroupID], default: []].append(record)
         }
         return groups.reversed().compactMap { group in

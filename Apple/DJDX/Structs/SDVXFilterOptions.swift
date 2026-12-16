@@ -1,4 +1,5 @@
 struct SDVXFilterOptions: Equatable {
+    var onlyPlayedCharts: Bool = true
     var difficulties: Set<SDVXDifficulty>
     var levelBuckets: Set<Double>
     var clearTypes: Set<SDVXClearType>
@@ -15,6 +16,7 @@ struct SDVXFilterOptions: Equatable {
     }
 
     func matches(_ record: SDVXSongRecord) -> Bool {
+        if onlyPlayedCharts, record.highScore <= 0 && record.clearTypeEnum == .noPlay { return false }
         if !difficulties.isEmpty, !difficulties.contains(record.difficultyEnum) { return false }
         if !levelBuckets.isEmpty, !levelBuckets.contains(Self.levelBucket(record.level)) { return false }
         if !clearTypes.isEmpty, !clearTypes.contains(record.clearTypeEnum) { return false }

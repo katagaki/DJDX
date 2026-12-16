@@ -15,6 +15,9 @@ extension UnifiedView {
                 .padding(.horizontal)
                 .padding(.top, 8.0)
             }
+            if !isEditingAnalytics {
+                RewindBanner(game: selectedGame)
+            }
             if selectedGame.supportsProfile && showProfileHeader {
                 IIDXProfileHeaderView()
                     .padding(.horizontal)

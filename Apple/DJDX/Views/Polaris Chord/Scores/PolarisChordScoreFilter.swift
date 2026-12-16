@@ -117,7 +117,7 @@ struct PolarisChordScoreFilterSheet: View {
                     toggle(clearType, in: $clearTypesToShow)
                 } label: {
                     Text(verbatim: clearType.abbreviation)
-                        .chipFont(size: 12.0) { .playline(size: $0, weight: .regular) }
+                        .chipFont(size: 12.0) { .playline(size: $0, weight: .medium) }
                         .foregroundStyle(clearType.color)
                 }
             }
@@ -129,9 +129,8 @@ struct PolarisChordScoreFilterSheet: View {
                     toggle(grade, in: $gradesToShow)
                 } label: {
                     Text(verbatim: grade.rawValue)
-                        .fontWidth(.expanded)
                         .foregroundStyle(grade.style(colorScheme: .dark))
-                        .chipFont(size: 13.0, weight: .black)
+                        .chipFont(size: 12.0) { .playline(size: $0) }
                 }
             }
         }

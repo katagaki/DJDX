@@ -4,6 +4,9 @@ extension UnifiedView {
     @ViewBuilder
     var polarisChordHeader: some View {
         VStack(spacing: 0.0) {
+            if !isEditingAnalytics {
+                RewindBanner(game: selectedGame)
+            }
             if showProfileHeader {
                 PolarisChordProfileHeaderView()
                     .padding(.horizontal)

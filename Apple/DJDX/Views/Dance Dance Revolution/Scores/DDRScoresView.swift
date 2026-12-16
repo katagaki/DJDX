@@ -240,6 +240,9 @@ struct DDRScoresView<Header: View>: View {
         .onChange(of: ddrVersion) { _, _ in
             Task { await reload() }
         }
+        .onChange(of: isShowingOnlyPlayedCharts) { _, _ in
+            Task { await reload() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .dataImported)) { _ in
             Task { await reload() }
         }
@@ -250,7 +253,10 @@ struct DDRScoresView<Header: View>: View {
 
     func reload() async {
         dataState = .loading
-        let latest = await fetcher.latestSongRecords(for: ddrVersion)
+        let latest = await fetcher.latestSongRecords(
+            for: ddrVersion,
+            includeUnplayedCatalog: !isShowingOnlyPlayedCharts
+        )
         await MainActor.run {
             withAnimation(.smooth.speed(2.0)) {
                 records = latest

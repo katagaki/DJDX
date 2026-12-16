@@ -58,20 +58,20 @@ final class IIDXPlaySessionsDatabase: Sendable {
     }
 
     func getReadConnection() throws -> Connection {
-        let connection = try Connection(databasePath, readonly: true)
+        let connection = try Connection.tracked(databasePath, readonly: true)
         connection.busyTimeout = 5.0
         return connection
     }
 
     func getWriteConnection() throws -> Connection {
-        let connection = try Connection(databasePath)
+        let connection = try Connection.tracked(databasePath)
         connection.busyTimeout = 5.0
         return connection
     }
 
     private func createTablesIfNeeded() {
         do {
-            let database = try Connection(databasePath)
+            let database = try Connection.tracked(databasePath)
 
             try database.run(Self.sessionTable.create(ifNotExists: true) { table in
                 table.column(Self.sID, primaryKey: true)

@@ -2,6 +2,7 @@ import Foundation
 
 let charactersToReplace = [
     "Ø": "O",
+    "ø": "o",
     "！": "!",
     "？": "?",
     "（": "(",
@@ -25,8 +26,33 @@ let charactersToReplace = [
     "☆": "",
     "♥": "",
     "♡": "",
+    "♨": "",
+    "♫": "",
+    "♪": "",
+    "†": "",
+    "‡": "",
+    "§": "ss",
     "Ʞ": "K",
-    "И": "N"
+    "ꓘ": "K",
+    "И": "N",
+    "и": "n",
+    "Ё": "E",
+    "ё": "e",
+    "Ф": "O",
+    "ф": "o",
+    "Χ": "X",
+    "χ": "x",
+    "Τ": "T",
+    "τ": "t",
+    "Ε": "E",
+    "ε": "e",
+    "Λ": "L",
+    "λ": "l",
+    "Ο": "O",
+    "ο": "o",
+    "Σ": "S",
+    "σ": "s",
+    "ς": "s"
 ]
 
 private let characterReplacements: [Character: String] = charactersToReplace.reduce(into: [:]) {

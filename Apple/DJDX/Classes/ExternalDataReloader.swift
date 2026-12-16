@@ -103,10 +103,13 @@ struct ExternalDataReloader {
 
         var charts: [TextageChartViewerChart] = []
         for song in response.data {
+            let rawTitle = song.title + (song.subtitle ?? "")
+            let unescapedTitle = ((try? Entities.unescape(rawTitle)) ?? rawTitle)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
             let chart = TextageChartViewerChart(
                 songId: song.songId,
                 version: song.version,
-                title: song.title + (song.subtitle ?? ""),
+                title: unescapedTitle,
                 spBeginner: song.levels.spBeginner,
                 spNormal: song.levels.spNormal,
                 spHyper: song.levels.spHyper,

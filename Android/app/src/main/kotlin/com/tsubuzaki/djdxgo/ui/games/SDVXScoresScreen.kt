@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.tsubuzaki.djdxgo.R
 import com.tsubuzaki.djdxgo.ui.analytics.SuggestionCards
 import com.tsubuzaki.djdxgo.data.SettingsKeys
+import com.tsubuzaki.djdxgo.data.SongTitleMatcher
 import com.tsubuzaki.djdxgo.data.compact
 import com.tsubuzaki.djdxgo.data.sdvx.SDVXClearType
 import com.tsubuzaki.djdxgo.data.sdvx.SDVXDifficulty
@@ -67,13 +68,24 @@ fun SDVXScoresScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    val scoreAvailableOnly by context.settingFlow(SettingsKeys.sdvxScoreAvailableOnly, true)
+        .collectAsState(true)
+
     var selectedDateEpoch by rememberSaveable { mutableLongStateOf(Instant.now().epochSecond) }
     var records by remember { mutableStateOf(listOf<SDVXSongRecord>()) }
     var isLoaded by remember { mutableStateOf(false) }
     val dataVersion by container.dataVersion.collectAsState()
-    LaunchedEffect(selectedDateEpoch, dataVersion) {
+    LaunchedEffect(selectedDateEpoch, dataVersion, scoreAvailableOnly) {
         records = withContext(Dispatchers.IO) {
-            container.sdvxRepository.songRecords(selectedDateEpoch)
+            val played = container.sdvxRepository.songRecords(selectedDateEpoch)
+            if (scoreAvailableOnly || played.isEmpty()) {
+                played
+            } else {
+                played + unplayedSDVXCatalogRecords(
+                    charts = container.externalDataDao.allSDVXInCharts(),
+                    playedRecords = played
+                )
+            }
         }
         isLoaded = true
     }
@@ -102,23 +114,23 @@ fun SDVXScoresScreen(
 
     val displayed = remember(
         records, sortMode, sortDescending,
-        difficultyFilters, levelFilters, clearTypeFilters, gradeFilters, scoreBelow
+        difficultyFilters, levelFilters, clearTypeFilters, gradeFilters, scoreBelow, scoreAvailableOnly
     ) {
         sdvxDisplayRecords(
             records, "", sortMode, sortDescending,
-            difficultyFilters, levelFilters, clearTypeFilters, gradeFilters, scoreBelow
+            difficultyFilters, levelFilters, clearTypeFilters, gradeFilters, scoreBelow, scoreAvailableOnly
         )
     }
     val searchResults = remember(
         records, query, sortMode, sortDescending,
-        difficultyFilters, levelFilters, clearTypeFilters, gradeFilters, scoreBelow
+        difficultyFilters, levelFilters, clearTypeFilters, gradeFilters, scoreBelow, scoreAvailableOnly
     ) {
         if (query.isEmpty()) {
             emptyList()
         } else {
             sdvxDisplayRecords(
                 records, query, sortMode, sortDescending,
-                difficultyFilters, levelFilters, clearTypeFilters, gradeFilters, scoreBelow
+                difficultyFilters, levelFilters, clearTypeFilters, gradeFilters, scoreBelow, scoreAvailableOnly
             )
         }
     }
@@ -212,6 +224,7 @@ fun SDVXScoresScreen(
                     context.setSetting(SettingsKeys.sdvxClearTypeFilters, emptySet())
                     context.setSetting(SettingsKeys.sdvxGradeFilters, emptySet())
                     context.setSetting(SettingsKeys.sdvxScoreBelowFilter, 0)
+                    context.setSetting(SettingsKeys.sdvxScoreAvailableOnly, true)
                 }
             }
         ) {
@@ -262,9 +275,58 @@ fun SDVXScoresScreen(
                 }
             )
             SheetSectionHeader(stringResource(R.string.scores_display_header))
+            ToggleChipGroup(
+                title = stringResource(R.string.games_filter),
+                chips = listOf(
+                    ToggleChip(stringResource(R.string.ddr_only_played), scoreAvailableOnly) {
+                        scope.launch {
+                            context.setSetting(SettingsKeys.sdvxScoreAvailableOnly, !scoreAvailableOnly)
+                        }
+                    }
+                )
+            )
             SectionVisibilityChips(suggestions = listOf(SuggestionCards.SDVX_VOLFORCE to "VOLFORCE"))
         }
     }
+}
+
+private fun unplayedSDVXCatalogRecords(
+    charts: List<com.tsubuzaki.djdxgo.data.external.SDVXInChart>,
+    playedRecords: List<SDVXSongRecord>
+): List<SDVXSongRecord> {
+    if (charts.isEmpty()) return emptyList()
+    val existingKeys = HashSet<Pair<String, String>>(playedRecords.size)
+    for (record in playedRecords) {
+        val key = SongTitleMatcher.key(record.title)
+        val slot = SDVXDifficulty.fromValue(record.difficulty)?.sdvxInSlot ?: continue
+        if (key.isNotEmpty()) existingKeys.add(key to slot)
+    }
+    val unplayed = mutableListOf<SDVXSongRecord>()
+    for (chart in charts) {
+        if (chart.level <= 0) continue
+        val difficulty = when (chart.slot) {
+            "n" -> SDVXDifficulty.NOVICE
+            "a" -> SDVXDifficulty.ADVANCED
+            "e" -> SDVXDifficulty.EXHAUST
+            "m" -> SDVXDifficulty.MAXIMUM
+            "u" -> SDVXDifficulty.ULTIMATE
+            else -> null
+        } ?: continue
+        val titleKey = SongTitleMatcher.key(chart.title)
+        if (titleKey.isEmpty()) continue
+        if (!existingKeys.add(titleKey to chart.slot)) continue
+        unplayed.add(
+            SDVXSongRecord(
+                importGroupID = "",
+                title = chart.title,
+                difficulty = difficulty.value,
+                level = chart.level.toString(),
+                clearType = SDVXClearType.NO_PLAY.value,
+                grade = "---"
+            )
+        )
+    }
+    return unplayed
 }
 
 private fun sdvxDisplayRecords(
@@ -276,11 +338,13 @@ private fun sdvxDisplayRecords(
     levels: Set<String>,
     clearTypes: Set<String>,
     grades: Set<String>,
-    scoreBelow: Int
+    scoreBelow: Int,
+    scoreAvailableOnly: Boolean
 ): List<SDVXSongRecord> {
     val queryCompact = query.compact
     val filtered = records.filter { record ->
-        (queryCompact.isEmpty() || record.title.compact.contains(queryCompact)) &&
+        (!scoreAvailableOnly || record.highScore > 0 || record.clearType != SDVXClearType.NO_PLAY.value) &&
+            (queryCompact.isEmpty() || record.title.compact.contains(queryCompact)) &&
             (difficulties.isEmpty() || record.difficulty in difficulties) &&
             (levels.isEmpty() || sdvxLevelBucket(record.level) in levels) &&
             (clearTypes.isEmpty() || record.clearType in clearTypes) &&

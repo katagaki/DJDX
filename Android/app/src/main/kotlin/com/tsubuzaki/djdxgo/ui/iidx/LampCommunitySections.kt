@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -66,7 +67,7 @@ fun LampCommunitySections(
     }
     val current = snapshot ?: return
     ClearRateSection(current, clearType)
-    ScoreDistributionSection(current, score)
+    if (current.scores.size >= 2) ScoreDistributionSection(current, score)
 }
 
 @Composable
@@ -175,6 +176,8 @@ private fun LampDistributionBar(snapshot: LampChartSnapshot, highlight: String, 
     }
 }
 
+private const val MINIMUM_HISTOGRAM_BUCKETS = 5
+
 @Composable
 private fun ScoreDistributionSection(snapshot: LampChartSnapshot, yourScore: Int) {
     val textMeasurer = rememberTextMeasurer()
@@ -183,6 +186,7 @@ private fun ScoreDistributionSection(snapshot: LampChartSnapshot, yourScore: Int
     val axisStyle = scoreline(9.sp, LineWeight.bold).copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val youLabel = stringResource(R.string.scores_viewer_community_you)
     val youStyle = scoreline(10.sp).copy(color = IIDXColors.scoreColor)
+    val showsHistogram = snapshot.scores.size >= MINIMUM_HISTOGRAM_BUCKETS
     Column(verticalArrangement = Arrangement.spacedBy(DesignMetrics.gap)) {
         SectionHeader(title = stringResource(R.string.scores_viewer_community_ex_score), inset = 0.dp)
         RailCard(modifier = Modifier.fillMaxWidth(), railColor = IIDXColors.scoreColor) {
@@ -191,7 +195,7 @@ private fun ScoreDistributionSection(snapshot: LampChartSnapshot, yourScore: Int
                     .fillMaxWidth()
                     .padding(DesignMetrics.cardPadding)
                     .padding(top = 12.dp)
-                    .height(110.dp)
+                    .height(if (showsHistogram) 110.dp else 72.dp)
             ) {
                 val maxScore = snapshot.maxScore.toFloat().coerceAtLeast(1f)
                 val lowerSource = minOf(
@@ -204,7 +208,11 @@ private fun ScoreDistributionSection(snapshot: LampChartSnapshot, yourScore: Int
                 val axisArea = 14.dp.toPx()
                 val chartHeight = size.height - topArea - axisArea
                 fun xFor(value: Float): Float = ((value - lower) / span * size.width).coerceIn(0f, size.width)
-                val maxCount = snapshot.scores.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
+
+                val ranges = snapshot.scores.mapIndexed { index, bucket ->
+                    val end = minOf(snapshot.scores.getOrNull(index + 1)?.start ?: snapshot.maxScore, snapshot.maxScore)
+                    Triple(bucket.start, end, bucket.count)
+                }
 
                 (0..3).forEach { step ->
                     val value = lower + span * step / 3f
@@ -219,19 +227,73 @@ private fun ScoreDistributionSection(snapshot: LampChartSnapshot, yourScore: Int
                         )
                     )
                 }
-                snapshot.scores.forEachIndexed { index, bucket ->
-                    val end = minOf(snapshot.scores.getOrNull(index + 1)?.start ?: snapshot.maxScore, snapshot.maxScore)
-                    val left = xFor(maxOf(bucket.start.toFloat(), lower) + 0.5f)
-                    val right = xFor(end - 0.5f)
-                    if (right <= left) return@forEachIndexed
-                    val height = bucket.count.toFloat() / maxCount * chartHeight
-                    val isYours = yourScore >= bucket.start && (yourScore < end || end == snapshot.maxScore)
+
+                if (showsHistogram) {
+                    val maxDensity = ranges.maxOfOrNull { (start, end, count) ->
+                        count.toFloat() / (end - start).coerceAtLeast(1)
+                    }?.coerceAtLeast(1e-6f) ?: 1f
+                    ranges.forEach { (start, end, count) ->
+                        val width = (end - start).coerceAtLeast(1)
+                        val inset = minOf(0.5f, width * 0.1f)
+                        val left = xFor(maxOf(start.toFloat(), lower) + inset)
+                        val right = xFor(end - inset)
+                        if (right <= left) return@forEach
+                        val density = count.toFloat() / width
+                        val height = density / maxDensity * chartHeight
+                        val isYours = yourScore > 0 && yourScore >= start &&
+                            (yourScore < end || end == snapshot.maxScore) &&
+                            width <= span * 0.2f
+                        val base = if (isYours) IIDXColors.scoreColor else ink
+                        val top = topArea + chartHeight - height
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    base.copy(alpha = if (isYours) 0.60f else 0.32f),
+                                    base.copy(alpha = if (isYours) 0.16f else 0.08f)
+                                ),
+                                startY = top,
+                                endY = topArea + chartHeight
+                            ),
+                            topLeft = Offset(left, top),
+                            size = Size(right - left, height)
+                        )
+                    }
+                } else if (ranges.isNotEmpty()) {
+                    val total = ranges.sumOf { it.third }.toFloat().coerceAtLeast(1f)
+                    fun quantile(q: Float): Float {
+                        val target = total * q
+                        var seen = 0f
+                        for ((start, end, count) in ranges) {
+                            if (seen + count >= target) {
+                                val fraction = if (count > 0) (target - seen) / count else 0f
+                                return start + (end - start) * fraction
+                            }
+                            seen += count
+                        }
+                        return ranges.last().second.toFloat()
+                    }
+                    val midY = topArea + chartHeight / 2f
+                    val rangeLeft = xFor(maxOf(ranges.first().first.toFloat(), lower))
+                    val rangeRight = xFor(ranges.last().second.toFloat())
+                    val trackHeight = 3.dp.toPx()
+                    val capHeight = 12.dp.toPx()
+                    val bandHeight = 14.dp.toPx()
                     drawRect(
-                        if (isYours && yourScore > 0) IIDXColors.scoreColor else ink.copy(alpha = 0.22f),
-                        Offset(left, topArea + chartHeight - height),
-                        Size(right - left, height)
+                        ink.copy(alpha = 0.22f),
+                        Offset(rangeLeft, midY - trackHeight / 2f),
+                        Size((rangeRight - rangeLeft).coerceAtLeast(1f), trackHeight)
+                    )
+                    drawLine(ink.copy(alpha = 0.35f), Offset(rangeLeft, midY - capHeight / 2f), Offset(rangeLeft, midY + capHeight / 2f), 1.5.dp.toPx())
+                    drawLine(ink.copy(alpha = 0.35f), Offset(rangeRight, midY - capHeight / 2f), Offset(rangeRight, midY + capHeight / 2f), 1.5.dp.toPx())
+                    val q25X = xFor(quantile(0.25f))
+                    val q75X = xFor(quantile(0.75f))
+                    drawRect(
+                        ink.copy(alpha = 0.30f),
+                        Offset(q25X, midY - bandHeight / 2f),
+                        Size((q75X - q25X).coerceAtLeast(2.dp.toPx()), bandHeight)
                     )
                 }
+
                 listOf(
                     Triple("A", maxScore * 6f / 9f, Palette.teal),
                     Triple("AA", maxScore * 7f / 9f, Palette.gray),
@@ -257,6 +319,9 @@ private fun ScoreDistributionSection(snapshot: LampChartSnapshot, yourScore: Int
                 if (yourScore > 0) {
                     val x = xFor(yourScore.toFloat())
                     drawLine(IIDXColors.scoreColor, Offset(x, topArea), Offset(x, topArea + chartHeight), 1.5.dp.toPx())
+                    if (!showsHistogram) {
+                        drawCircle(IIDXColors.scoreColor, radius = 3.5.dp.toPx(), center = Offset(x, topArea + chartHeight / 2f))
+                    }
                     val layout = textMeasurer.measure("$youLabel $yourScore", youStyle)
                     drawText(
                         layout,

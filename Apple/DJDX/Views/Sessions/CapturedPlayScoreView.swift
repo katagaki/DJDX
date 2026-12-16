@@ -79,6 +79,7 @@ struct CapturedPlayScoreView: View {
         }
         .listStyle(.plain)
         .listSectionSpacing(0.0)
+        .environment(\.defaultMinListRowHeight, 0.0)
         .scrollContentBackground(.hidden)
         .background {
             AppBackgroundGradient()

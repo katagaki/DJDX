@@ -14,6 +14,13 @@ npm run e2e            # end-to-end checks against the running dev server
 npm run typecheck
 ```
 
+## Observability
+
+Workers Logs and Traces are enabled in `wrangler.jsonc` (100% sampling). Each request logs one JSON line
+(`event: "request"` with `ray`, `method`, `path`, `status`, `code`, `durationMs`) and each cron run logs
+`event: "scheduled"`. Errors include `error` and `stack`. Query them in the dashboard under
+Workers & Pages → djdx → Observability, or stream live with `npx wrangler tail djdx --format pretty`.
+
 ## Client protocol
 
 Every write uses a one-time challenge from `POST /v1/challenge` (valid 5 minutes).

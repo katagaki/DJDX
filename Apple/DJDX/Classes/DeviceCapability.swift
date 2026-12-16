@@ -15,7 +15,7 @@ enum DeviceCapability {
         return false
     }()
 
-    private static var modelIdentifier: String {
+    static var modelIdentifier: String {
         if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] {
             return simulated
         }

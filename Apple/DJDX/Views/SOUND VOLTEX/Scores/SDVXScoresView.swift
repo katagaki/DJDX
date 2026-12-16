@@ -8,6 +8,7 @@ struct SDVXScoresView<Header: View>: View {
     @Binding var isEditingAnalytics: Bool
 
     @AppStorage(wrappedValue: SDVXVersion.nabla, "Global.SDVX.Version") var sdvxVersion: SDVXVersion
+    @AppStorage(wrappedValue: true, "SDVXScoresView.ScoreAvailableOnlyFilter") var isShowingOnlyPlayedCharts: Bool
     @AppStorage(wrappedValue: SDVXSortMode.title, "SDVXScoresView.SortMode") var sortMode: SDVXSortMode
     @AppStorage(wrappedValue: SortOrder.ascending, "SDVXScoresView.SortOrder") var sortOrder: SortOrder
     @AppStorage(wrappedValue: [], "SDVXScoresView.DifficultyFilters") var difficultiesToShow: Set<SDVXDifficulty>
@@ -49,7 +50,8 @@ struct SDVXScoresView<Header: View>: View {
     }
 
     var filters: SDVXFilterOptions {
-        SDVXFilterOptions(difficulties: difficultiesToShow,
+        SDVXFilterOptions(onlyPlayedCharts: isShowingOnlyPlayedCharts,
+                          difficulties: difficultiesToShow,
                           levelBuckets: levelBucketsToShow,
                           clearTypes: clearTypesToShow,
                           grades: gradesToShow,
@@ -181,6 +183,7 @@ struct SDVXScoresView<Header: View>: View {
             SDVXScoreFilterSheet(
                 sortMode: $sortMode.animation(.smooth.speed(2.0)),
                 sortOrder: $sortOrder.animation(.smooth.speed(2.0)),
+                isShowingOnlyPlayedCharts: $isShowingOnlyPlayedCharts.animation(.smooth.speed(2.0)),
                 difficultiesToShow: $difficultiesToShow.animation(.smooth.speed(2.0)),
                 levelBucketsToShow: $levelBucketsToShow.animation(.smooth.speed(2.0)),
                 clearTypesToShow: $clearTypesToShow.animation(.smooth.speed(2.0)),
@@ -223,6 +226,9 @@ struct SDVXScoresView<Header: View>: View {
         .onChange(of: sdvxVersion) { _, _ in
             Task { await reload() }
         }
+        .onChange(of: isShowingOnlyPlayedCharts) { _, _ in
+            Task { await reload() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .dataImported)) { _ in
             Task { await reload() }
         }
@@ -233,7 +239,10 @@ struct SDVXScoresView<Header: View>: View {
 
     func reload() async {
         dataState = .loading
-        let latest = await fetcher.latestSongRecords(for: sdvxVersion)
+        let latest = await fetcher.latestSongRecords(
+            for: sdvxVersion,
+            includeUnplayedCatalog: !isShowingOnlyPlayedCharts
+        )
         await MainActor.run {
             withAnimation(.smooth.speed(2.0)) {
                 records = latest

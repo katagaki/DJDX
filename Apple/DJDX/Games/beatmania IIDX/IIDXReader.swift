@@ -5,6 +5,7 @@ actor IIDXReader {
 
     var previousFilters: FilterOptions?
     var previousSortOptions: SortOptions?
+    var previousIncludeUnplayedCatalog: Bool = false
 
     var importGroupID: String?
     var allSongRecords: [IIDXSongRecord] = []
@@ -13,6 +14,7 @@ actor IIDXReader {
 
     var songs: [IIDXSong] = []
     var songNoteCounts: [String: IIDXNoteCount] = [:]
+    var versionByMatchKey: [String: String]?
 
     // MARK: Import Groups
 
@@ -108,6 +110,7 @@ actor IIDXReader {
         importGroupID = nil
         songs = []
         songNoteCounts = [:]
+        versionByMatchKey = nil
     }
 
     func songRecords(for importGroupID: String) -> [IIDXSongRecord] {
@@ -161,7 +164,8 @@ actor IIDXReader {
         on playDataDate: Date,
         version: IIDXVersion? = nil,
         filters: FilterOptions?,
-        sortOptions: SortOptions?
+        sortOptions: SortOptions?,
+        includeUnplayedCatalog: Bool = false
     ) -> [IIDXSongRecord]? {
 
         guard let importGroup = importGroup(for: playDataDate, version: version) else {
@@ -172,6 +176,7 @@ actor IIDXReader {
             importGroupID = importGroup.id
             previousFilters = nil
             previousSortOptions = nil
+            previousIncludeUnplayedCatalog = false
 
             allSongRecords = songRecords(for: importGroup.id)
 
@@ -186,13 +191,22 @@ actor IIDXReader {
             }
         }
         var songRecords: [IIDXSongRecord] = []
+        let catalogModeChanged = includeUnplayedCatalog != previousIncludeUnplayedCatalog
 
-        if filters != previousFilters, let filters {
+        if (filters != previousFilters || catalogModeChanged), let filters {
             debugPrint("Filters were changed, filtering")
 
             filteredSongRecords = allSongRecords.filter({
                 $0.playType == filters.playType
             })
+
+            if includeUnplayedCatalog && !filters.onlyPlayDataWithScores {
+                let unplayedRecords = unplayedCatalogRecords(
+                    for: filters.playType,
+                    excluding: filteredSongRecords
+                )
+                filteredSongRecords.append(contentsOf: unplayedRecords)
+            }
 
             if !filters.versions.isEmpty {
                 filteredSongRecords.removeAll { !filters.versions.contains($0.version) }
@@ -247,7 +261,7 @@ actor IIDXReader {
             songRecords = filteredSongRecords
         }
 
-        if filters != previousFilters || sortOptions != previousSortOptions, let sortOptions {
+        if filters != previousFilters || sortOptions != previousSortOptions || catalogModeChanged, let sortOptions {
             debugPrint("Filters or sort options were changed, sorting")
 
             sortedSongRecords = songRecords
@@ -403,7 +417,180 @@ actor IIDXReader {
 
         previousFilters = filters
         previousSortOptions = sortOptions
+        previousIncludeUnplayedCatalog = includeUnplayedCatalog
         return songRecords
+    }
+
+    // MARK: Unplayed Catalog
+
+    private func unplayedCatalogRecords(
+        for playType: IIDXPlayType,
+        excluding playedRecords: [IIDXSongRecord]
+    ) -> [IIDXSongRecord] {
+        var playedIndex = SongTitleIndex()
+        for record in playedRecords {
+            let fp = SongTitleMatcher.LevelFingerprint(
+                normal: record.normalScore.difficulty,
+                hyper: record.hyperScore.difficulty,
+                another: record.anotherScore.difficulty,
+                leggendaria: record.leggendariaScore.difficulty
+            )
+            playedIndex.insert(title: record.title, fingerprint: fp)
+        }
+
+        let versions = loadVersionByMatchKey()
+        var seenKeys: Set<String> = []
+        var result: [IIDXSongRecord] = []
+
+        if !songs.isEmpty {
+            for song in songs {
+                let levels = playType == .single ? song.spLevels : song.dpLevels
+                guard !levels.isEmpty else { continue }
+                let fp = SongTitleMatcher.LevelFingerprint(
+                    normal: levels[.normal] ?? 0,
+                    hyper: levels[.hyper] ?? 0,
+                    another: levels[.another] ?? 0,
+                    leggendaria: levels[.leggendaria] ?? 0
+                )
+                let key = SongTitleMatcher.key(for: song.title)
+                guard !key.isEmpty,
+                      !seenKeys.contains(key),
+                      !playedIndex.contains(title: song.title, fingerprint: fp) else { continue }
+                seenKeys.insert(key)
+                result.append(Self.makeUnplayedRecord(
+                    title: song.title,
+                    version: versions[key] ?? "",
+                    playType: playType,
+                    levels: levels
+                ))
+            }
+            return result
+        }
+
+        for entry in loadTextageFallbackEntries() {
+            let levels = playType == .single ? entry.single : entry.double
+            guard !levels.isEmpty else { continue }
+            let fp = SongTitleMatcher.LevelFingerprint(
+                normal: levels[.normal] ?? 0,
+                hyper: levels[.hyper] ?? 0,
+                another: levels[.another] ?? 0,
+                leggendaria: levels[.leggendaria] ?? 0
+            )
+            let key = SongTitleMatcher.key(for: entry.title)
+            guard !key.isEmpty,
+                  !seenKeys.contains(key),
+                  !playedIndex.contains(title: entry.title, fingerprint: fp) else { continue }
+            seenKeys.insert(key)
+            result.append(Self.makeUnplayedRecord(
+                title: entry.title,
+                version: Self.versionName(for: entry.version),
+                playType: playType,
+                levels: levels
+            ))
+        }
+        return result
+    }
+
+    private func loadVersionByMatchKey() -> [String: String] {
+        if let cached = versionByMatchKey { return cached }
+        var map: [String: String] = [:]
+        if let database = try? TextageDatabase.shared.getReadConnection(),
+           let rows = try? database.prepare(TextageDatabase.chartTable) {
+            let col = TextageDatabase.self
+            for row in rows {
+                let name = Self.versionName(for: row[col.chartVersion])
+                guard !name.isEmpty else { continue }
+                let key = SongTitleMatcher.key(for: row[col.chartTitle])
+                if !key.isEmpty { map[key] = name }
+            }
+        }
+        if let database = try? TextageChartViewerDatabase.shared.getReadConnection(),
+           let rows = try? database.prepare(TextageChartViewerDatabase.chartTable) {
+            let col = TextageChartViewerDatabase.self
+            for row in rows {
+                let name = Self.versionName(for: row[col.chartVersion])
+                guard !name.isEmpty else { continue }
+                let key = SongTitleMatcher.key(for: row[col.chartTitle])
+                if !key.isEmpty { map[key] = name }
+            }
+        }
+        versionByMatchKey = map
+        return map
+    }
+
+    private func loadTextageFallbackEntries() -> [(title: String, version: Int, single: [IIDXLevel: Int], double: [IIDXLevel: Int])] {
+        if let database = try? TextageChartViewerDatabase.shared.getReadConnection(),
+           let rows = try? database.prepare(TextageChartViewerDatabase.chartTable) {
+            let col = TextageChartViewerDatabase.self
+            let entries: [(title: String, version: Int, single: [IIDXLevel: Int], double: [IIDXLevel: Int])] = rows.map { row in
+                var single: [IIDXLevel: Int] = [:]
+                if row[col.chartSPBeginner] > 0 { single[.beginner] = row[col.chartSPBeginner] }
+                if row[col.chartSPNormal] > 0 { single[.normal] = row[col.chartSPNormal] }
+                if row[col.chartSPHyper] > 0 { single[.hyper] = row[col.chartSPHyper] }
+                if row[col.chartSPAnother] > 0 { single[.another] = row[col.chartSPAnother] }
+                if row[col.chartSPLeggendaria] > 0 { single[.leggendaria] = row[col.chartSPLeggendaria] }
+                var double: [IIDXLevel: Int] = [:]
+                if row[col.chartDPBeginner] > 0 { double[.beginner] = row[col.chartDPBeginner] }
+                if row[col.chartDPNormal] > 0 { double[.normal] = row[col.chartDPNormal] }
+                if row[col.chartDPHyper] > 0 { double[.hyper] = row[col.chartDPHyper] }
+                if row[col.chartDPAnother] > 0 { double[.another] = row[col.chartDPAnother] }
+                if row[col.chartDPLeggendaria] > 0 { double[.leggendaria] = row[col.chartDPLeggendaria] }
+                return (row[col.chartTitle], row[col.chartVersion], single, double)
+            }
+            if !entries.isEmpty { return entries }
+        }
+        if let database = try? TextageDatabase.shared.getReadConnection(),
+           let rows = try? database.prepare(TextageDatabase.chartTable) {
+            let col = TextageDatabase.self
+            return rows.map { row in
+                var single: [IIDXLevel: Int] = [:]
+                if row[col.chartSPNormal] > 0 { single[.normal] = row[col.chartSPNormal] }
+                if row[col.chartSPHyper] > 0 { single[.hyper] = row[col.chartSPHyper] }
+                if row[col.chartSPAnother] > 0 { single[.another] = row[col.chartSPAnother] }
+                if row[col.chartSPLeggendaria] > 0 { single[.leggendaria] = row[col.chartSPLeggendaria] }
+                var double: [IIDXLevel: Int] = [:]
+                if row[col.chartDPNormal] > 0 { double[.normal] = row[col.chartDPNormal] }
+                if row[col.chartDPHyper] > 0 { double[.hyper] = row[col.chartDPHyper] }
+                if row[col.chartDPAnother] > 0 { double[.another] = row[col.chartDPAnother] }
+                if row[col.chartDPLeggendaria] > 0 { double[.leggendaria] = row[col.chartDPLeggendaria] }
+                return (row[col.chartTitle], row[col.chartVersion], single, double)
+            }
+        }
+        return []
+    }
+
+    private static func versionName(for rawVersion: Int) -> String {
+        if rawVersion == 35 { return IIDXVersion.iidx1stStyle.marketingName }
+        return IIDXVersion(rawValue: rawVersion)?.marketingName ?? ""
+    }
+
+    private static func makeUnplayedRecord(
+        title: String,
+        version: String,
+        playType: IIDXPlayType,
+        levels: [IIDXLevel: Int]
+    ) -> IIDXSongRecord {
+        let record = IIDXSongRecord()
+        record.title = title
+        record.version = version
+        record.playType = playType
+        record.lastPlayDate = .distantPast
+        if let difficulty = levels[.beginner], difficulty > 0 {
+            record.beginnerScore = IIDXLevelScore(level: .beginner, difficulty: difficulty)
+        }
+        if let difficulty = levels[.normal], difficulty > 0 {
+            record.normalScore = IIDXLevelScore(level: .normal, difficulty: difficulty)
+        }
+        if let difficulty = levels[.hyper], difficulty > 0 {
+            record.hyperScore = IIDXLevelScore(level: .hyper, difficulty: difficulty)
+        }
+        if let difficulty = levels[.another], difficulty > 0 {
+            record.anotherScore = IIDXLevelScore(level: .another, difficulty: difficulty)
+        }
+        if let difficulty = levels[.leggendaria], difficulty > 0 {
+            record.leggendariaScore = IIDXLevelScore(level: .leggendaria, difficulty: difficulty)
+        }
+        return record
     }
 
     // MARK: Song Metadata

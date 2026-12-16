@@ -32,6 +32,9 @@ interface ExternalDataDao {
     @Query("SELECT * FROM TextageChart WHERE titleCompact = :titleCompact LIMIT 1")
     suspend fun textageChart(titleCompact: String): TextageChart?
 
+    @Query("SELECT * FROM TextageChart")
+    suspend fun allTextageCharts(): List<TextageChart>
+
     @Query("SELECT COUNT(*) FROM TextageChart")
     suspend fun textageChartCount(): Int
 
@@ -81,6 +84,9 @@ interface ExternalDataDao {
     @Query("SELECT * FROM TextageChartViewerChart WHERE titleCompact = :titleCompact LIMIT 1")
     suspend fun textageChartViewerChart(titleCompact: String): TextageChartViewerChart?
 
+    @Query("SELECT * FROM TextageChartViewerChart")
+    suspend fun allTextageChartViewerCharts(): List<TextageChartViewerChart>
+
     @Query("SELECT COUNT(*) FROM TextageChartViewerChart")
     suspend fun textageChartViewerChartCount(): Int
 
@@ -92,6 +98,9 @@ interface ExternalDataDao {
 
     @Query("SELECT * FROM SDVXInChart WHERE titleCompact = :titleCompact AND slot = :slot LIMIT 1")
     suspend fun sdvxInChart(titleCompact: String, slot: String): SDVXInChart?
+
+    @Query("SELECT * FROM SDVXInChart")
+    suspend fun allSDVXInCharts(): List<SDVXInChart>
 
     @Query("SELECT COUNT(*) FROM SDVXInChart")
     suspend fun sdvxInChartCount(): Int

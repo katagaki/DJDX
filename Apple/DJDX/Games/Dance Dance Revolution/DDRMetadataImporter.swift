@@ -52,7 +52,7 @@ actor DDRMetadataImporter {
                 }
                 guard count >= 14 else { continue }
                 let texts = cells.array().map { (try? $0.text()) ?? "" }
-                let title = texts[count - 14].trimmingCharacters(in: .whitespacesAndNewlines)
+                let title = SongTitleMatcher.stripWikiFootnote(texts[count - 14])
                 guard !title.isEmpty else { continue }
                 let levels = Array(texts[(count - 9)...])
                 result.append(DDRSongMeta(

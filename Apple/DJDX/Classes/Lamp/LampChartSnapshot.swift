@@ -1,7 +1,7 @@
 import Foundation
 
 struct LampChartSnapshot: Equatable, Sendable {
-    static let minimumSampleSize = 10
+    static let minimumSampleSize = 5
     static let lampOrder: [String] = [
         "FAILED", "ASSIST CLEAR", "EASY CLEAR", "CLEAR", "HARD CLEAR", "EX HARD CLEAR", "FULLCOMBO CLEAR"
     ]
@@ -11,6 +11,13 @@ struct LampChartSnapshot: Equatable, Sendable {
     let scores: [LampScoreBucket]
     let maxScore: Int
     let generatedAt: Int?
+
+    static let clearRateWeights: [Double] = [0.0, 0.6, 0.8, 1.0, 1.0, 1.0, 1.0]
+
+    var clearRate: Double {
+        let weighted = zip(lamps, Self.clearRateWeights).reduce(0.0) { $0 + Double($1.0) * $1.1 }
+        return weighted / Double(max(players, 1))
+    }
 
     var rates: [Double] {
         lamps.indices.map { index in

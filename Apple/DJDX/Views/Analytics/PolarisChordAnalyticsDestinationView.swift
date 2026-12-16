@@ -321,7 +321,7 @@ struct PolarisChordNewHighScoresDetailView: View {
                                 .fontWidth(.condensed)
                             HStack(spacing: 4.0) {
                                 Text("\(entry.previousScore)")
-                                    .font(.scoreline(.caption, weight: .medium))
+                                    .font(.scoreline(.caption, weight: .bold))
                                     .fontWidth(.standard)
                                     .foregroundStyle(.secondary)
                                     .strikethrough()

@@ -1,0 +1,64 @@
+name: Build Windows App
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'Windows/**'
+      - '!Windows/README.md'
+      - '.github/workflows/windows-build.yml'
+  pull_request:
+    paths:
+      - 'Windows/**'
+      - '!Windows/README.md'
+      - '.github/workflows/windows-build.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+          - arch: arm64
+            runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+    defaults:
+      run:
+        working-directory: Windows
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: Windows
+          key: ${{ matrix.target }}
+
+      - name: Build release
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: DJDX-windows-${{ matrix.arch }}
+          path: Windows/target/${{ matrix.target }}/release/DJDX.exe
+          if-no-files-found: error
