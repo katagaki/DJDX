@@ -33,7 +33,7 @@
  "Alert.KonamiIDEmail.Save": "Save",
  "Alert.KonamiIDEmail.Subtitle": "When your login session expires during a web import, this email will be entered automatically to try logging in. It is stored only on this device and is not sent anywhere else.",
  "Alert.KonamiIDEmail.Title": "KONAMI ID Email",
- "Alert.PopnNotice.Subtitle": "The developer mains beatmania IIDX, so pop'n music support may have a few rough edges or mistakes. If you spot any issues, feel free to report them via \"Send Feedback…\" in the \"・・・\" menu.",
+ "Alert.PopnNotice.Subtitle": "The developer mains beatmania IIDX, so pop'n music support may have a few rough edges or mistakes. If you spot any issues, feel free to report them via \"Send Feedback…\" in the \"•••\" menu.",
  "Alert.PopnNotice.Title": "A Note on pop'n music",
  "Alert.Prune.Completed.Title": "Cleanup Complete",
  "Alert.Prune.Freed": "Freed",

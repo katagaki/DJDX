@@ -31,7 +31,7 @@
  "Alert.KonamiIDEmail.Save": "保存",
  "Alert.KonamiIDEmail.Subtitle": "Webインポート中にログインセッションが切れた場合、このメールアドレスを自動で入力してログインを試みます。メールアドレスはこの端末にのみ保存され、他の場所に送信されることはありません。",
  "Alert.KonamiIDEmail.Title": "KONAMI IDメールアドレス",
- "Alert.PopnNotice.Subtitle": "開発者は普段beatmania IIDXをメインにプレイしているため、pop'n musicの対応には細かな誤りや抜けがあるかもしれません。お気づきの点があれば、「・・・」メニューの「フィードバックを送信…」からぜひお知らせください。",
+ "Alert.PopnNotice.Subtitle": "開発者は普段beatmania IIDXをメインにプレイしているため、pop'n musicの対応には細かな誤りや抜けがあるかもしれません。お気づきの点があれば、「•••」メニューの「フィードバックを送信…」からぜひお知らせください。",
  "Alert.PopnNotice.Title": "pop'n musicの対応について",
  "Alert.Prune.Completed.Title": "クリーンアップ完了",
  "Alert.Prune.Freed": "解放済み",

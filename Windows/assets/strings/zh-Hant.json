@@ -30,7 +30,7 @@
  "Alert.KonamiIDEmail.Save": "儲存",
  "Alert.KonamiIDEmail.Subtitle": "當網頁匯入時登入工作階段過期，將自動輸入此電子郵件以嘗試登入。電子郵件僅儲存在此裝置上，不會傳送至其他任何地方。",
  "Alert.KonamiIDEmail.Title": "KONAMI ID 電子郵件",
- "Alert.PopnNotice.Subtitle": "開發者平常主要遊玩 beatmania IIDX，因此 pop'n music 的支援可能會有不夠完善或有誤的地方。若發現任何問題，歡迎透過「・・・」選單中的「傳送意見回饋…」回報。",
+ "Alert.PopnNotice.Subtitle": "開發者平常主要遊玩 beatmania IIDX，因此 pop'n music 的支援可能會有不夠完善或有誤的地方。若發現任何問題，歡迎透過「•••」選單中的「傳送意見回饋…」回報。",
  "Alert.PopnNotice.Title": "關於 pop'n music 支援",
  "Alert.Prune.Completed.Title": "清理完成",
  "Alert.Prune.Freed": "已釋放",
