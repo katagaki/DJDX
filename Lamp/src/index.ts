@@ -3,6 +3,7 @@ import type { Env } from "./env";
 import { HttpError, errorResponse, json, nowSeconds } from "./http";
 import { purgeExpiredIPWindows } from "./iplimit";
 import { limitByIP, today } from "./limits";
+import { log } from "./log";
 import { handleAdmin } from "./routes/admin";
 import { deleteSelf, deleteWithCode, enroll, heartbeat, purgeInactiveContributors } from "./routes/contributors";
 import { submitReport } from "./routes/reports";
@@ -40,27 +41,58 @@ async function route(request: Request, env: Env): Promise<Response> {
   throw new HttpError(404, "not_found");
 }
 
+async function runScheduled(cron: string, env: Env): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM challenges WHERE expires_at <= ?").bind(nowSeconds()),
+    env.DB.prepare("DELETE FROM usage_counters WHERE day < ?").bind(today() - 2),
+    env.DB.prepare("DELETE FROM reports WHERE status != 'open' AND resolved_at < ?").bind(nowSeconds() - CLOSED_REPORT_RETENTION_SECONDS),
+    purgeExpiredIPWindows(env),
+  ]);
+  if (cron !== DAILY_REBUILD_CRON) return;
+  await purgeInactiveContributors(env, INACTIVITY_LIMIT_SECONDS);
+  await rebuildAllSnapshots(env);
+}
+
 export default {
   async fetch(request, env): Promise<Response> {
+    const started = Date.now();
+    const url = new URL(request.url);
+    const fields = {
+      ray: request.headers.get("CF-Ray"),
+      method: request.method,
+      path: url.pathname,
+      country: request.cf?.country,
+      userAgent: request.headers.get("User-Agent"),
+    };
     try {
-      return await route(request, env);
+      const response = await route(request, env);
+      log.info("request", { ...fields, status: response.status, durationMs: Date.now() - started });
+      return response;
     } catch (error) {
-      return errorResponse(error);
+      const response = errorResponse(error);
+      if (error instanceof HttpError) {
+        const entry = { ...fields, status: response.status, code: error.code, message: error.message, durationMs: Date.now() - started };
+        if (error.status >= 500) log.error("request", error, entry);
+        else log.warn("request", entry);
+      } else {
+        log.error("request", error, { ...fields, status: response.status, durationMs: Date.now() - started });
+      }
+      return response;
     }
   },
 
   async scheduled(controller, env, ctx): Promise<void> {
     ctx.waitUntil(
       (async () => {
-        await env.DB.batch([
-          env.DB.prepare("DELETE FROM challenges WHERE expires_at <= ?").bind(nowSeconds()),
-          env.DB.prepare("DELETE FROM usage_counters WHERE day < ?").bind(today() - 2),
-          env.DB.prepare("DELETE FROM reports WHERE status != 'open' AND resolved_at < ?").bind(nowSeconds() - CLOSED_REPORT_RETENTION_SECONDS),
-          purgeExpiredIPWindows(env),
-        ]);
-        if (controller.cron !== DAILY_REBUILD_CRON) return;
-        await purgeInactiveContributors(env, INACTIVITY_LIMIT_SECONDS);
-        await rebuildAllSnapshots(env);
+        const started = Date.now();
+        const fields = { cron: controller.cron, scheduledTime: new Date(controller.scheduledTime).toISOString() };
+        try {
+          await runScheduled(controller.cron, env);
+          log.info("scheduled", { ...fields, durationMs: Date.now() - started });
+        } catch (error) {
+          log.error("scheduled", error, { ...fields, durationMs: Date.now() - started });
+          throw error;
+        }
       })(),
     );
   },

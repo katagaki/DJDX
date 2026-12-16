@@ -24,7 +24,7 @@ final class ChartNotesDatabase: Sendable {
 
     private func createTablesIfNeeded() {
         do {
-            let database = try Connection(databasePath)
+            let database = try Connection.tracked(databasePath)
             try database.run(Self.noteTable.create(ifNotExists: true) { table in
                 table.column(Self.nGame)
                 table.column(Self.nTitle)
@@ -43,7 +43,7 @@ final class ChartNotesDatabase: Sendable {
 
     func note(game: Game, title: String, chart: String) -> ChartNote {
         let empty = ChartNote(game: game, title: title, chart: chart)
-        guard let database = try? Connection(databasePath, readonly: true),
+        guard let database = try? Connection.tracked(databasePath, readonly: true),
               let row = try? database.pluck(Self.noteTable.filter(
                 Self.nGame == game.rawValue && Self.nTitle == title && Self.nChart == chart
               )) else { return empty }
@@ -57,7 +57,7 @@ final class ChartNotesDatabase: Sendable {
     }
 
     func save(_ note: ChartNote) {
-        guard let database = try? Connection(databasePath) else { return }
+        guard let database = try? Connection.tracked(databasePath) else { return }
         database.busyTimeout = 5.0
         let row = Self.noteTable.filter(
             Self.nGame == note.game.rawValue && Self.nTitle == note.title && Self.nChart == note.chart

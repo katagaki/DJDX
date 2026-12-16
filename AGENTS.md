@@ -6,6 +6,7 @@
   training/exporting the Core ML models used by the iOS app (SwiftPM + Python).
 - `Lamp/` — the opt-in community score server (Cloudflare Workers + D1 + R2) at
   `djdx.ktgk.app`.
+- `Windows/` — DJDX for Windows, a standalone port of the iOS app (Cargo, Rust, GPUI).
 
 Run build commands from inside the relevant folder.
 
@@ -72,6 +73,30 @@ Run build commands from inside the relevant folder.
   reads community snapshots; uploads and reports need App Attest and are iOS-only.
 - `.github/workflows/android-deploy.yml` deploys to the Play Store internal track on
   pushes to `main` that touch `Android/**`.
+
+# Windows
+
+- Rust with GPUI through `gpui-kit` (which re-exports GPUI and `gpui-component`); never
+  depend on the `gpui` crate directly. The toolchain is pinned in `Windows/rust-toolchain.toml`.
+- Type-check on the Mac from `Windows/` with `CARGO_TARGET_DIR=/tmp/DJDXWinTarget cargo check`;
+  build and run only in the Parallels `Windows 11` VM. Never build into `Windows/target` on the Mac.
+- App chrome follows Windows 11 (Mica, custom title bar, navigation pane, Fluent controls in
+  `ui/widgets.rs` and `ui/theme.rs`); play data, analytics and score screens keep the Playline
+  design shared with iOS and Android.
+- Interactive elements never use the hand cursor (`cursor_pointer`); hover states show what is clickable.
+- Game data is styled through `ui/rows.rs` and `ui/widgets.rs` (`iidx_row`, `level_badge`,
+  `metallic_text`, lamps), never with ad-hoc colors or fonts. Playline, Scoreline, Radarline and
+  Hitline text is drawn from glyph outlines by `ui/glyphs.rs`, because GPUI cannot select font widths.
+- Strings come from `Apple/Shared/Localizable.xcstrings` plus `Windows/tools/strings-extra.json`;
+  regenerate `Windows/assets/strings` with `python3 tools/sync-strings.py` instead of editing them.
+- The web importers share one WebView2 flow (`ui/web_import.rs`) and the extraction scripts in
+  `Windows/assets/js`, which mirror `Android/.../importer/ImporterJavaScript.kt`.
+- Every WebView is built through `platform::plain_webview`, which turns off the right-click menu
+  and DevTools.
+- Image export (share card, Tier List, radar maker) captures the window with Win32 in
+  `platform.rs` and stitches a scrolled preview in `ui/share.rs`, because GPUI cannot render
+  an element to an image.
+- Sessions, community features (Lamp), Rewind and iCloud Backup are intentionally not ported.
 
 # Studio
 

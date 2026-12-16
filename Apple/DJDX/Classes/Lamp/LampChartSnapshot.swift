@@ -12,6 +12,13 @@ struct LampChartSnapshot: Equatable, Sendable {
     let maxScore: Int
     let generatedAt: Int?
 
+    static let clearRateWeights: [Double] = [0.0, 0.6, 0.8, 1.0, 1.0, 1.0, 1.0]
+
+    var clearRate: Double {
+        let weighted = zip(lamps, Self.clearRateWeights).reduce(0.0) { $0 + Double($1.0) * $1.1 }
+        return weighted / Double(max(players, 1))
+    }
+
     var rates: [Double] {
         lamps.indices.map { index in
             Double(lamps[index...].reduce(0, +)) / Double(max(players, 1))
