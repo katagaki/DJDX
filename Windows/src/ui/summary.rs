@@ -4,7 +4,7 @@ use super::glyphs::*;
 use super::rows::*;
 use super::theme::*;
 use super::widgets::*;
-use crate::data::db::{self, DdrRecord, IidxRecord, ImportGroup, PolarisRecord, SdvxRecord};
+use crate::data::db::{self, DdrRecord, IidxRecord, ImportGroup, PolarisRecord, PopnRecord, SdvxRecord};
 use crate::data::import::DdrMetaIndex;
 use crate::data::profile;
 use crate::data::text::compact;
@@ -17,6 +17,7 @@ pub enum SummaryRow {
     Iidx(IidxRecord, IidxLevel, Option<i32>),
     Sdvx(SdvxRecord),
     Polaris(PolarisRecord),
+    Popn(PopnRecord),
     Ddr(DdrRecord),
 }
 
@@ -175,6 +176,37 @@ impl Summary {
                     }
                 }
             }
+            Game::Popn => {
+                let latest = db::popn_records(&group.id);
+                let previous_group = earlier.first();
+                let previous = previous_group.map(|group| db::popn_records(&group.id)).unwrap_or_default();
+                summary.previous_date = previous_group.map(|group| group.import_date);
+                summary.ratings.push(Rating {
+                    name: t("Shared.Popn.PopnClass"),
+                    previous: previous_group.map(|_| popn::class_value(previous.iter().map(PopnRecord::class_point))),
+                    value: popn::class_value(latest.iter().map(PopnRecord::class_point)),
+                    digits: 2,
+                });
+                if previous_group.is_some() {
+                    let key = |record: &PopnRecord| format!("{}|{}|{}", compact(&record.title), record.genre, record.difficulty);
+                    let previous: HashMap<String, PopnRecord> = previous.into_iter().map(|record| (key(&record), record)).collect();
+                    let grades = popn::RANKS.len() - 1;
+                    for record in latest {
+                        let old = previous.get(&key(&record));
+                        let new_score = record.score > old.map(|old| old.score).unwrap_or(0);
+                        let new_lamp =
+                            better(old.map(|old| popn::medal_sort_index(&old.medal)), popn::medal_sort_index(&record.medal), 9);
+                        let new_grade =
+                            better(old.map(|old| popn::rank_sort_index(&old.rank)), popn::rank_sort_index(&record.rank), grades);
+                        if new_score || new_lamp || new_grade {
+                            summary.counts[0] += new_score as usize;
+                            summary.counts[1] += new_lamp as usize;
+                            summary.counts[2] += new_grade as usize;
+                            rows.push((record.level as f64, record.title.clone(), SummaryRow::Popn(record)));
+                        }
+                    }
+                }
+            }
             Game::Ddr => {
                 let meta = DdrMetaIndex::load();
                 for (style, short) in [("SINGLE", "SP"), ("DOUBLE", "DP")] {
@@ -293,7 +325,7 @@ impl AppView {
         if summary.previous_date.is_some() {
             let grade_title = match summary.game {
                 Game::IidxArcade | Game::IidxInfinitas => "DJ LEVEL",
-                Game::Ddr => "RANK",
+                Game::Ddr | Game::Popn => "RANK",
                 _ => "GRADE",
             };
             let tiles = [("SCORE", palette::CYAN), ("CLEAR TYPE", palette::GREEN), (grade_title, palette::YELLOW)];
@@ -313,6 +345,7 @@ impl AppView {
                         }
                         SummaryRow::Sdvx(record) => div().h(px(GAME_ROW_HEIGHT)).child(sdvx_row(record, p)),
                         SummaryRow::Polaris(record) => div().h(px(GAME_ROW_HEIGHT)).child(polaris_row(record, p)),
+                        SummaryRow::Popn(record) => div().h(px(GAME_ROW_HEIGHT)).child(popn_row(record, p)),
                         SummaryRow::Ddr(record) => div().h(px(GAME_ROW_HEIGHT)).child(ddr_row(record, p)),
                     };
                     list = list.child(element.border_b_1().border_color(p.hairline.opacity(0.08)));

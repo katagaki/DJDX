@@ -138,6 +138,13 @@ impl AppView {
                 data.links.push(youtube(&format!("ポラリスコード {} {}", record.title, record.difficulty)));
                 key = format!("{}|{}|{}", self.game.id(), record.title, record.difficulty);
             }
+            (Row::Index(index), Game::Popn) => {
+                let record = &self.data.popn[index];
+                data.history =
+                    db::popn_score_history(&record.title, &record.genre, &record.difficulty).into_iter().map(|point| point.1).collect();
+                data.links.push(youtube(&format!("pop'n music {} {}", record.title, record.difficulty)));
+                key = format!("{}|{}|{}|{}", self.game.id(), record.title, record.genre, record.difficulty);
+            }
             (Row::Index(index), _) => {
                 let record = &self.data.ddr[index];
                 data.history =
@@ -367,6 +374,28 @@ impl AppView {
                             .child(gradient_score(format!("{}%", record.achievement_rate), 28.0)),
                     );
                     column = column.child(div().flex().gap(px(GAP)).child(self.stat(t("Shared.Score"), record.score.to_string(), p)));
+                }
+            }
+            Game::Popn => {
+                let record = &self.data.popn[index];
+                column = column.child(self.game_header(
+                    &record.title,
+                    level_badge(record.difficulty.clone(), &popn_level(record), hex(popn::difficulty_color(&record.difficulty)), BadgeLayout::Horizontal),
+                    p,
+                ));
+                if record.played() {
+                    let mut line = div().flex().items_center().gap(px(12.0)).px(px(4.0));
+                    if record.rank != "---" {
+                        line = line.child(popn_rank_text(&record.rank, 34.0, p));
+                    }
+                    column = column.child(
+                        line.child(clear_label(&popn::medal_abbreviation(&record.medal), hex(popn::clear_color(record.clear_type())), 12.0))
+                            .child(div().flex_1())
+                            .child(gradient_score(record.score.to_string(), 28.0)),
+                    );
+                    column = column.child(
+                        div().flex().gap(px(GAP)).child(self.stat(t("Shared.Popn.PopnClass"), format!("{:.2}", record.class_point()), p)),
+                    );
                 }
             }
             _ => {

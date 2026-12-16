@@ -1,7 +1,7 @@
 use super::theme::*;
 use super::widgets::*;
 use crate::data::catalog;
-use crate::data::db::{self, DdrRecord, IidxRecord, ImportGroup, PolarisRecord, SdvxRecord};
+use crate::data::db::{self, DdrRecord, IidxRecord, ImportGroup, PolarisRecord, PopnRecord, SdvxRecord};
 use crate::data::import::{ChartLookup, DdrMetaIndex};
 use crate::data::types::*;
 use crate::l10n::t;
@@ -69,6 +69,7 @@ pub struct Loaded {
     pub iidx: Vec<IidxRecord>,
     pub sdvx: Vec<SdvxRecord>,
     pub polaris: Vec<PolarisRecord>,
+    pub popn: Vec<PopnRecord>,
     pub ddr: Vec<DdrRecord>,
     pub lookup: Option<ChartLookup>,
     pub ddr_meta: Option<DdrMetaIndex>,
@@ -203,6 +204,9 @@ impl AppView {
                 if dark { polaris::ACCENT_DARK } else { polaris::ACCENT_LIGHT }
             }
             Game::Ddr => ddr::ACCENT,
+            Game::Popn => {
+                if dark { popn::ACCENT_DARK } else { popn::ACCENT_LIGHT }
+            }
         }
     }
 
@@ -246,6 +250,7 @@ impl AppView {
             }
             Game::PolarisChord => db::groups("polaris_import_group"),
             Game::Ddr => db::groups("ddr_import_group"),
+            Game::Popn => db::groups("popn_import_group"),
         };
         if self.data.group >= self.data.groups.len() {
             self.data.group = 0;
@@ -276,6 +281,10 @@ impl AppView {
                 Game::PolarisChord => {
                     self.data.polaris = db::polaris_records(&group.id);
                     self.data.played = self.data.polaris.len();
+                }
+                Game::Popn => {
+                    self.data.popn = db::popn_records(&group.id);
+                    self.data.played = self.data.popn.len();
                 }
                 Game::Ddr => {
                     let mut records = db::ddr_records(&group.id, self.ddr_style());

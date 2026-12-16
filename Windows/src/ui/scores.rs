@@ -62,10 +62,12 @@ impl Sort {
             (Sort::Title, _) => t("Shared.Sort.Title"),
             (Sort::ClearType, Game::Ddr) => t("Shared.DDR.ClearType"),
             (Sort::ClearType, Game::PolarisChord) => t("Shared.PolarisChord.ClearType"),
+            (Sort::ClearType, Game::Popn) => t("Shared.Popn.Medal"),
             (Sort::ClearType, _) => t("Shared.IIDX.ClearType"),
             (Sort::Grade, Game::SoundVoltex) => t("Shared.SDVX.Grade"),
             (Sort::Grade, Game::PolarisChord) => t("Shared.PolarisChord.Grade"),
             (Sort::Grade, Game::Ddr) => t("Shared.DDR.Rank"),
+            (Sort::Grade, Game::Popn) => t("Shared.Popn.Rank"),
             (Sort::Grade, _) => t("Shared.IIDX.DJLevel"),
             (Sort::Rate, Game::PolarisChord) => t("Shared.Sort.Rate"),
             (Sort::Rate, _) => t("Shared.Sort.ScoreRate"),
@@ -195,6 +197,20 @@ impl AppView {
                 ),
                 group("Shared.PolarisChord.Grade", "GradeFilters", plain(&polaris::GRADES)),
             ],
+            Game::Popn => vec![
+                group("Shared.Level", "DifficultyFilters", plain(&popn::DIFFICULTIES)),
+                group(
+                    "Shared.Difficulty",
+                    "LevelFilters",
+                    level_options(self.data.popn.iter().map(|record| record.level.to_string())),
+                ),
+                group(
+                    "Shared.Popn.Medal",
+                    "ClearTypeFilters",
+                    popn::CLEAR_TYPES.iter().map(|value| (value.to_string(), popn::clear_abbreviation(value).to_string())).collect(),
+                ),
+                group("Shared.Popn.Rank", "GradeFilters", plain(&popn::RANKS)),
+            ],
             Game::Ddr => vec![
                 group("Shared.Level", "DifficultyFilters", plain(&ddr::DIFFICULTIES)),
                 group(
@@ -236,6 +252,7 @@ impl AppView {
             (Row::Iidx { record, .. }, _) => &self.data.iidx[record].title,
             (Row::Index(index), Game::SoundVoltex) => &self.data.sdvx[index].title,
             (Row::Index(index), Game::PolarisChord) => &self.data.polaris[index].title,
+            (Row::Index(index), Game::Popn) => &self.data.popn[index].title,
             (Row::Index(index), _) => &self.data.ddr[index].title,
         }
     }
@@ -249,6 +266,7 @@ impl AppView {
             }
             (Row::Index(index), Game::SoundVoltex) => sdvx_row(&self.data.sdvx[index], p),
             (Row::Index(index), Game::PolarisChord) => polaris_row(&self.data.polaris[index], p),
+            (Row::Index(index), Game::Popn) => popn_row(&self.data.popn[index], p),
             (Row::Index(index), _) => ddr_row(&self.data.ddr[index], p),
         };
         let selected = self.selected == Some(index);
@@ -346,12 +364,15 @@ label: format_date(group.import_date).into(),
             (_, "LevelFilters") => number(),
             (Game::SoundVoltex, "DifficultyFilters") => tinted(sdvx::difficulty_color(value)),
             (Game::PolarisChord, "DifficultyFilters") => tinted(polaris::difficulty_color(value)),
+            (Game::Popn, "DifficultyFilters") => tinted(popn::difficulty_color(value)),
             (_, "DifficultyFilters") => tinted(ddr::difficulty_color(value)),
             (Game::SoundVoltex, "ClearTypeFilters") => plain(clear_label(label, hex(sdvx::clear_color(value)), 12.0).into_any_element()),
             (Game::PolarisChord, "ClearTypeFilters") => plain(clear_label(label, hex(polaris::clear_color(value)), 12.0).into_any_element()),
+            (Game::Popn, "ClearTypeFilters") => plain(clear_label(label, hex(popn::clear_color(value)), 12.0).into_any_element()),
             (_, "ClearTypeFilters") => plain(clear_label(label, hex(ddr::clear_color(value, true)), 12.0).into_any_element()),
             (Game::SoundVoltex, _) => plain(sdvx_grade_text(value, 13.0).into_any_element()),
             (Game::PolarisChord, _) => plain(polaris_grade_text(value, 12.0, &dark).into_any_element()),
+            (Game::Popn, _) => plain(popn_rank_text(value, 12.0, &dark).into_any_element()),
             _ => playline(ddr::rank_color(value, true), 13.0),
         }
     }
@@ -691,6 +712,34 @@ pub fn compute_rows(view: &AppView, term: &str) -> Vec<Row> {
                 directional(primary, descending)
                     .then_with(|| title_a.cmp(title_b))
                     .then_with(|| ra.level_value().partial_cmp(&rb.level_value()).unwrap_or(Ordering::Equal))
+            });
+            rows.into_iter().map(|row| Row::Index(row.0)).collect()
+        }
+        Game::Popn => {
+            let data = &view.data.popn;
+            let mut rows: Vec<(usize, String)> = data
+                .iter()
+                .enumerate()
+                .filter(|(_, record)| {
+                    (matches(&record.title, &record.artist) || matches(&record.genre, ""))
+                        && passes(&difficulties, &record.difficulty)
+                        && passes(&levels, &record.level.to_string())
+                        && passes(&clears, record.clear_type())
+                        && passes(&grades, &record.rank)
+                        && !(score_only && !record.played())
+                })
+                .map(|(index, record)| (index, compact(&record.title)))
+                .collect();
+            rows.sort_by(|(a, title_a), (b, title_b)| {
+                let (ra, rb) = (&data[*a], &data[*b]);
+                let primary = match sort {
+                    Sort::ClearType => popn::medal_sort_index(&rb.medal).cmp(&popn::medal_sort_index(&ra.medal)),
+                    Sort::Grade => popn::rank_sort_index(&rb.rank).cmp(&popn::rank_sort_index(&ra.rank)),
+                    Sort::Score => ra.score.cmp(&rb.score),
+                    Sort::Level => ra.level.cmp(&rb.level),
+                    _ => title_a.cmp(title_b),
+                };
+                directional(primary, descending).then_with(|| title_a.cmp(title_b)).then_with(|| ra.level.cmp(&rb.level))
             });
             rows.into_iter().map(|row| Row::Index(row.0)).collect()
         }

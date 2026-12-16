@@ -1,8 +1,9 @@
 use super::csv::{self, Row};
-use super::db::{self, DdrRecord, IidxRecord, IidxSong, LevelScore, PolarisRecord, SdvxRecord, TowerEntry};
+use super::db::{self, DdrRecord, IidxRecord, IidxSong, LevelScore, PolarisRecord, PopnRecord, SdvxRecord, TowerEntry};
 use super::text::{compact, ddr_compact, title_key};
-use super::types::{Game, IidxLevel, PlayType, ddr, iidx, polaris};
+use super::types::{Game, IidxLevel, PlayType, ddr, iidx, polaris, popn};
 use chrono::{Local, NaiveDate, NaiveDateTime, TimeZone};
+use crate::settings;
 use serde::Deserialize;
 use std::collections::HashMap;
 
@@ -293,6 +294,83 @@ pub fn import_polaris_json(payload: &str, import_date: i64) -> usize {
         return 0;
     };
     db::polaris_insert_records(&transaction, &group_id, &records).ok();
+    transaction.commit().ok();
+    records.len()
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct PopnProfile {
+    name: String,
+    #[serde(rename = "popnClass")]
+    popn_class: String,
+    #[serde(rename = "popnClassIcon")]
+    popn_class_icon: String,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct PopnRow {
+    title: String,
+    genre: String,
+    artist: String,
+    difficulty: String,
+    level: serde_json::Value,
+    score: serde_json::Value,
+    medal: String,
+    rank: String,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct PopnPayload {
+    profile: PopnProfile,
+    rows: Vec<PopnRow>,
+}
+
+pub fn import_popn_json(payload: &str, import_date: i64) -> usize {
+    let Ok(payload) = serde_json::from_str::<PopnPayload>(payload) else { return 0 };
+    let records: Vec<PopnRecord> = payload
+        .rows
+        .into_iter()
+        .filter_map(|row| {
+            let difficulty = popn::difficulty_from_label(&row.difficulty);
+            if row.title.is_empty() || difficulty.is_empty() {
+                return None;
+            }
+            Some(PopnRecord {
+                id: 0,
+                title: row.title,
+                genre: row.genre,
+                artist: row.artist,
+                difficulty: difficulty.into(),
+                level: loose_int(&row.level) as i32,
+                score: loose_int(&row.score) as i32,
+                medal: popn::medal_code(&row.medal).into(),
+                rank: popn::rank_from_code(&row.rank).into(),
+            })
+        })
+        .collect();
+    if records.is_empty() {
+        return 0;
+    }
+    for (key, value) in [
+        ("PopnProfile.PlayerName", payload.profile.name.trim()),
+        ("PopnProfile.PopnClass", payload.profile.popn_class.trim()),
+        ("PopnProfile.PopnClassIconURL", payload.profile.popn_class_icon.trim()),
+    ] {
+        if !value.is_empty() {
+            settings::set_string(key, value);
+        }
+    }
+    let mut connection = db::conn();
+    let Ok(transaction) = connection.transaction() else { return 0 };
+    let Ok(group_id) =
+        db::prepare_group(&transaction, "popn_import_group", "popn_song_record", import_date, popn::VERSION)
+    else {
+        return 0;
+    };
+    db::popn_insert_records(&transaction, &group_id, &records).ok();
     transaction.commit().ok();
     records.len()
 }

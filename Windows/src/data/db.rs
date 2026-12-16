@@ -71,6 +71,14 @@ fn schema() -> String {
             clear_type TEXT NOT NULL DEFAULT 'NO PLAY', grade TEXT NOT NULL DEFAULT '---');
         CREATE INDEX IF NOT EXISTS polaris_song_record_group ON polaris_song_record (group_id);
 
+        CREATE TABLE IF NOT EXISTS popn_import_group (id TEXT PRIMARY KEY, import_date INTEGER NOT NULL, version INTEGER);
+        CREATE TABLE IF NOT EXISTS popn_song_record (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, group_id TEXT NOT NULL, title TEXT NOT NULL DEFAULT '',
+            genre TEXT NOT NULL DEFAULT '', artist TEXT NOT NULL DEFAULT '', difficulty TEXT NOT NULL DEFAULT '',
+            level INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0, medal TEXT NOT NULL DEFAULT 'none',
+            rank TEXT NOT NULL DEFAULT '---');
+        CREATE INDEX IF NOT EXISTS popn_song_record_group ON popn_song_record (group_id);
+
         CREATE TABLE IF NOT EXISTS ddr_import_group (id TEXT PRIMARY KEY, import_date INTEGER NOT NULL, version INTEGER);
         CREATE TABLE IF NOT EXISTS ddr_song_record (
             id INTEGER PRIMARY KEY AUTOINCREMENT, group_id TEXT NOT NULL, song_index TEXT NOT NULL DEFAULT '',
@@ -417,6 +425,7 @@ pub fn group_tables(game: Game) -> (&'static str, &'static str) {
         Game::SoundVoltex => ("sdvx_import_group", "sdvx_song_record"),
         Game::PolarisChord => ("polaris_import_group", "polaris_song_record"),
         Game::Ddr => ("ddr_import_group", "ddr_song_record"),
+        Game::Popn => ("popn_import_group", "popn_song_record"),
     }
 }
 
@@ -642,6 +651,82 @@ pub fn polaris_rate_history(title: &str, difficulty: &str) -> Vec<(i64, f64)> {
          ON r.group_id = g.id WHERE r.title = ?1 AND r.difficulty = ?2 AND r.achievement_rate != ''
          ORDER BY g.import_date",
         &[title, difficulty],
+    )
+}
+
+// MARK: pop'n music
+
+#[derive(Clone, Debug, Default)]
+pub struct PopnRecord {
+    pub id: i64,
+    pub title: String,
+    pub genre: String,
+    pub artist: String,
+    pub difficulty: String,
+    pub level: i32,
+    pub score: i32,
+    pub medal: String,
+    pub rank: String,
+}
+
+impl PopnRecord {
+    pub fn clear_type(&self) -> &'static str {
+        super::types::popn::medal_clear_type(&self.medal)
+    }
+
+    pub fn played(&self) -> bool {
+        self.medal != "none"
+    }
+
+    pub fn class_point(&self) -> f64 {
+        super::types::popn::class_point(self.level, self.score, &self.medal)
+    }
+}
+
+pub fn popn_insert_records(connection: &Connection, group_id: &str, records: &[PopnRecord]) -> rusqlite::Result<()> {
+    let mut statement = connection.prepare(
+        "INSERT INTO popn_song_record (group_id, title, genre, artist, difficulty, level, score, medal, rank)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+    )?;
+    for r in records {
+        statement.execute(params![group_id, r.title, r.genre, r.artist, r.difficulty, r.level, r.score, r.medal, r.rank])?;
+    }
+    Ok(())
+}
+
+pub fn popn_records(group_id: &str) -> Vec<PopnRecord> {
+    let connection = conn();
+    let mut statement = connection
+        .prepare(
+            "SELECT id, title, genre, artist, difficulty, level, score, medal, rank
+             FROM popn_song_record WHERE group_id = ?1 ORDER BY title",
+        )
+        .unwrap();
+    statement
+        .query_map(params![group_id], |row| {
+            Ok(PopnRecord {
+                id: row.get(0)?,
+                title: row.get(1)?,
+                genre: row.get(2)?,
+                artist: row.get(3)?,
+                difficulty: row.get(4)?,
+                level: row.get(5)?,
+                score: row.get(6)?,
+                medal: row.get(7)?,
+                rank: row.get(8)?,
+            })
+        })
+        .unwrap()
+        .flatten()
+        .collect()
+}
+
+pub fn popn_score_history(title: &str, genre: &str, difficulty: &str) -> Vec<(i64, f64)> {
+    score_history(
+        "SELECT g.import_date, r.score FROM popn_song_record r JOIN popn_import_group g
+         ON r.group_id = g.id WHERE r.title = ?1 AND r.genre = ?2 AND r.difficulty = ?3 AND r.medal != 'none'
+         ORDER BY g.import_date",
+        &[title, genre, difficulty],
     )
 }
 
