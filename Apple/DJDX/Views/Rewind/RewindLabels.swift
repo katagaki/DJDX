@@ -24,6 +24,11 @@ struct RewindLampLabel: View {
             Text(verbatim: clearType.abbreviation)
                 .font(.playline(size: size))
                 .foregroundStyle(clearType.color)
+        case .gitadora:
+            let clearType = GITADORAClearType(rawValue: lamp) ?? .unknown
+            Text(verbatim: clearType.abbreviation)
+                .font(.playline(size: size))
+                .foregroundStyle(clearType.color)
         }
     }
 
@@ -40,6 +45,8 @@ struct RewindLampLabel: View {
             return AnyShapeStyle(DDRSongRecord.clearColor(for: lamp))
         case .polarisChord:
             return AnyShapeStyle((PolarisChordClearType(rawValue: lamp) ?? .unknown).color)
+        case .gitadora:
+            return AnyShapeStyle((GITADORAClearType(rawValue: lamp) ?? .unknown).color)
         }
     }
 }
@@ -70,6 +77,11 @@ struct RewindGradeLabel: View {
                 .font(.system(size: size, weight: .black))
                 .fontWidth(.expanded)
                 .foregroundStyle(AnyShapeStyle(gradeEnum.style(colorScheme: .dark)))
+        case .gitadora:
+            Text(verbatim: grade)
+                .font(.system(size: size, weight: .black))
+                .fontWidth(.expanded)
+                .foregroundStyle(GITADORARank.color(for: grade))
         }
     }
 }

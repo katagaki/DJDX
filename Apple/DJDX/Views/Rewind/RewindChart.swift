@@ -5,6 +5,7 @@ enum RewindChartSource: @unchecked Sendable {
     case sdvx(SDVXSongRecord)
     case ddr(DDRSongRecord)
     case polarisChord(PolarisChordSongRecord)
+    case gitadora(GITADORASongRecord)
 }
 
 struct RewindChart: @unchecked Sendable {
@@ -26,6 +27,7 @@ struct RewindChart: @unchecked Sendable {
         case .sdvx(let record): record.title
         case .ddr(let record): record.title
         case .polarisChord(let record): record.title
+        case .gitadora(let record): record.title
         }
     }
 
@@ -42,6 +44,8 @@ struct RewindChart: @unchecked Sendable {
             entry = ShareCardEntry(ddrSongRecord: record)
         case .polarisChord(let record):
             entry = ShareCardEntry(polarisChordSongRecord: record)
+        case .gitadora(let record):
+            entry = ShareCardEntry(gitadoraSongRecord: record)
         }
         if let scoreDelta, scoreDelta > 0 {
             entry.metrics.append(ShareCardMetric("+\(scoreDelta)", style: Color.orange, typeface: .score))
@@ -146,6 +150,28 @@ extension RewindChart {
                 score: record.score,
                 songPlayCount: 0,
                 source: .polarisChord(record)
+            )
+        }
+    }
+
+    static func charts(from records: [GITADORASongRecord]) -> [RewindChart] {
+        let lamps = GITADORAClearType.sorted.map(\.rawValue)
+        let ranks = GITADORARank.sortedStrings
+        return records.map { record in
+            let key = record.titleCompact() + "\u{1}" + record.instrument + "\u{1}" + record.difficulty
+            let lampRank = lamps.firstIndex(of: record.clearType).map { lamps.count - 1 - $0 } ?? 0
+            return RewindChart(
+                key: key,
+                songKey: key,
+                levelValue: record.levelValue,
+                lamp: record.clearType,
+                lampRank: lampRank,
+                isCleared: lampRank >= 2,
+                grade: record.rank,
+                gradeRank: ranks.firstIndex(of: record.rank).map { ranks.count - $0 } ?? 0,
+                score: record.score,
+                songPlayCount: 0,
+                source: .gitadora(record)
             )
         }
     }

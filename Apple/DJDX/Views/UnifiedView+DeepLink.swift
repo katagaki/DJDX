@@ -163,6 +163,7 @@ extension UnifiedView {
         case .soundVoltex: navigationManager.push(SDVXAnalyticsPath.clearBreakdownDetail)
         case .polarisChord: navigationManager.push(PolarisChordAnalyticsPath.clearBreakdownDetail)
         case .danceDanceRevolution: navigationManager.push(DDRAnalyticsPath.clearBreakdownDetail)
+        case .gitadora: navigationManager.push(GITADORAAnalyticsPath.clearBreakdownDetail)
         }
     }
 

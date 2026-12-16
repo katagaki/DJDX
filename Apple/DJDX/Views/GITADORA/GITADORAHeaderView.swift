@@ -4,6 +4,9 @@ extension UnifiedView {
     @ViewBuilder
     var gitadoraHeader: some View {
         VStack(spacing: 0.0) {
+            if !isEditingAnalytics {
+                RewindBanner(game: selectedGame)
+            }
             Picker("Shared.GITADORA.Instrument", selection: $gitadoraInstrument) {
                 ForEach(GITADORAInstrument.allCases, id: \.self) { instrument in
                     Text(verbatim: instrument.displayName)

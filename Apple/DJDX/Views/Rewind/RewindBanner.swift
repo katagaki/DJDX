@@ -7,6 +7,8 @@ struct RewindBanner: View {
     @AppStorage(wrappedValue: PolarisChordVersion.polarisChord, "Global.PolarisChord.Version")
     var polarisChordVersion: PolarisChordVersion
     @AppStorage(wrappedValue: DDRVersion.world, "Global.DDR.Version") var ddrVersion: DDRVersion
+    @AppStorage(wrappedValue: GITADORAVersion.galaxyWaveDelta, "Global.GITADORA.Version")
+    var gitadoraVersion: GITADORAVersion
     @AppStorage(wrappedValue: 0, "Rewind.DismissedYear") var dismissedYear: Int
 
     let game: Game
@@ -18,7 +20,8 @@ struct RewindBanner: View {
 
     var accentColor: Color {
         game.accentColor(iidxVersion: iidxVersion, sdvxVersion: sdvxVersion,
-                         polarisChordVersion: polarisChordVersion, ddrVersion: ddrVersion)
+                         polarisChordVersion: polarisChordVersion, ddrVersion: ddrVersion,
+                         gitadoraVersion: gitadoraVersion)
     }
 
     var isVisible: Bool {

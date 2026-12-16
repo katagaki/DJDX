@@ -27,6 +27,9 @@ struct RewindAnalyzer: Sendable {
         case .danceDanceRevolution:
             return await DDRReader().allImportGroups().map { Group(id: $0.id, date: $0.date) }
                 .sorted { $0.date < $1.date }
+        case .gitadora:
+            return await GITADORAReader().allImportGroups().map { Group(id: $0.id, date: $0.date) }
+                .sorted { $0.date < $1.date }
         }
     }
 
@@ -42,6 +45,8 @@ struct RewindAnalyzer: Sendable {
             charts = RewindChart.charts(from: await PolarisChordReader().songRecords(for: group.id))
         case .danceDanceRevolution:
             charts = RewindChart.charts(from: await DDRReader().songRecords(for: group.id), style: ddrStyle)
+        case .gitadora:
+            charts = RewindChart.charts(from: await GITADORAReader().songRecords(for: group.id))
         }
         return Dictionary(charts.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
     }
