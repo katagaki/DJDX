@@ -129,11 +129,15 @@ extension UnifiedView {
         if case .ddr(let record) = entry.record {
             ddrStyleToShow = record.styleEnum
         }
+        if case .gitadora(let record) = entry.record {
+            gitadoraInstrument = record.instrumentEnum
+        }
         try? await Task.sleep(for: .milliseconds(150))
         switch entry.record {
         case .sdvx(let record): navigationManager.push(SDVXScoresPath.scoreViewer(songRecord: record))
         case .ddr(let record): navigationManager.push(DDRScoresPath.scoreViewer(songRecord: record))
         case .polarisChord(let record): navigationManager.push(PolarisChordScoresPath.scoreViewer(songRecord: record))
+        case .gitadora(let record): navigationManager.push(GITADORAScoresPath.scoreViewer(songRecord: record))
         case .iidx: break
         }
     }

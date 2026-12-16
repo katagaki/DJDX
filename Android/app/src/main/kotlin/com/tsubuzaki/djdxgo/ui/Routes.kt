@@ -16,6 +16,8 @@ object Routes {
     const val IIDX_VIEWER = "viewer/iidx?title={title}&playType={playType}&level={level}&date={date}"
     const val SDVX_VIEWER = "viewer/sdvx?title={title}&date={date}&difficulty={difficulty}"
     const val POLARIS_CHORD_VIEWER = "viewer/polaris?title={title}&date={date}&difficulty={difficulty}"
+    const val GITADORA_VIEWER =
+        "viewer/gitadora?title={title}&date={date}&instrument={instrument}&difficulty={difficulty}"
     const val DDR_VIEWER = "viewer/ddr?songIndex={songIndex}&date={date}&style={style}&difficulty={difficulty}"
     const val TEXTAGE_VIEWER = "viewer/textage?legacy={legacy}&chart={chart}"
     const val SDVX_IN_VIEWER = "viewer/sdvxin?legacy={legacy}&viewer={viewer}&data={data}"
@@ -50,6 +52,10 @@ object Routes {
 
     fun polarisChordViewer(title: String, date: Long, difficulty: String): String =
         "viewer/polaris?title=${Uri.encode(title)}&date=$date&difficulty=${Uri.encode(difficulty)}"
+
+    fun gitadoraViewer(title: String, date: Long, instrument: String, difficulty: String): String =
+        "viewer/gitadora?title=${Uri.encode(title)}&date=$date&instrument=${Uri.encode(instrument)}" +
+            "&difficulty=${Uri.encode(difficulty)}"
 
     fun ddrViewer(songIndex: String, date: Long, style: String, difficulty: String): String =
         "viewer/ddr?songIndex=${Uri.encode(songIndex)}&date=$date" +

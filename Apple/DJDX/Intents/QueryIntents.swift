@@ -131,6 +131,8 @@ struct GetChartScoreIntent: AppIntent {
             return details.isEmpty ? "\(record.score)" : "\(record.score) (\(details))"
         case .polarisChord(let record):
             return "\(record.achievementRate)% (\(record.grade), \(record.clearTypeEnum.abbreviation))"
+        case .gitadora(let record):
+            return "\(record.achievementRate)% (\(record.rank), \(record.clearTypeEnum.abbreviation))"
         }
     }
 }

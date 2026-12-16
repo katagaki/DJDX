@@ -33,7 +33,6 @@ struct GITADORAScoresView<Header: View>: View {
     @State var searchTerm: String = ""
     @State var isShowingFilterSheet: Bool = false
     @State var isShowingShareCard: Bool = false
-    @State private var noteRecord: GITADORASongRecord?
 
     @Namespace var gitadoraNamespace
 
@@ -108,6 +107,16 @@ struct GITADORAScoresView<Header: View>: View {
         return ordered.filter(hasClear) + ordered.filter { !hasClear($0) }
     }
 
+    func siblingCharts(of record: GITADORASongRecord) -> [GITADORASongRecord] {
+        records
+            .filter { $0.titleCompact() == record.titleCompact() && $0.instrument == record.instrument }
+            .sorted { lhs, rhs in
+                let lhsRank = GITADORADifficulty.sorted.firstIndex(of: lhs.difficultyEnum) ?? Int.max
+                let rhsRank = GITADORADifficulty.sorted.firstIndex(of: rhs.difficultyEnum) ?? Int.max
+                return lhsRank < rhsRank
+            }
+    }
+
     func clearRank(_ record: GITADORASongRecord) -> Int {
         GITADORAClearType.sorted.firstIndex(of: record.clearTypeEnum)
             ?? GITADORAClearType.sorted.count
@@ -118,10 +127,6 @@ struct GITADORAScoresView<Header: View>: View {
             isShowingFilterSheet = true
         }
         .matchedTransitionSource(id: "GITADORAScoreFilterSheet", in: gitadoraNamespace)
-    }
-
-    var isShowingNotes: Binding<Bool> {
-        Binding(get: { noteRecord != nil }, set: { if !$0 { noteRecord = nil } })
     }
 
     var body: some View {
@@ -157,7 +162,7 @@ struct GITADORAScoresView<Header: View>: View {
                     LazyVStack(spacing: 0.0) {
                         ForEach(sortedRecords, id: \.self) { record in
                             Button {
-                                noteRecord = record
+                                navigationManager.push(GITADORAScoresPath.scoreViewer(songRecord: record))
                             } label: {
                                 GITADORAScoreRow(record: record)
                                     .contentShape(.rect)
@@ -194,12 +199,6 @@ struct GITADORAScoresView<Header: View>: View {
                 playStyle: instrument.displayName
             )
         }
-        .sheet(isPresented: isShowingNotes) {
-            if let noteRecord {
-                GITADORAChartNotesSheet(record: noteRecord)
-                    .presentationDetents([.medium, .large])
-            }
-        }
         .sheet(isPresented: $isShowingFilterSheet) {
             GITADORAScoreFilterSheet(
                 sortMode: $sortMode.animation(.smooth.speed(2.0)),
@@ -219,6 +218,13 @@ struct GITADORAScoresView<Header: View>: View {
         .background {
             if dataState == .presenting && records.isEmpty {
                 ContentUnavailableView("Shared.NoData", systemImage: "questionmark.square.dashed")
+            }
+        }
+        .navigationDestination(for: GITADORAScoresPath.self) { viewPath in
+            switch viewPath {
+            case .scoreViewer(let songRecord):
+                GITADORAScoreViewer(songRecords: siblingCharts(of: songRecord),
+                                    initialDifficulty: songRecord.difficultyEnum)
             }
         }
         .task {

@@ -38,9 +38,29 @@ interface GITADORADao {
     @Query("SELECT * FROM GITADORASongRecord WHERE importGroupID = :groupID ORDER BY title")
     suspend fun songRecords(groupID: String): List<GITADORASongRecord>
 
+    @Query(
+        "SELECT * FROM GITADORASongRecord WHERE importGroupID = :groupID AND title = :title " +
+            "AND instrument = :instrument ORDER BY id"
+    )
+    suspend fun songRecordsForTitle(groupID: String, title: String, instrument: String): List<GITADORASongRecord>
+
+    @Query(
+        "SELECT g.importDate AS date, r.achievementRate AS achievementRate FROM GITADORASongRecord r " +
+            "JOIN GITADORAImportGroup g ON r.importGroupID = g.id " +
+            "WHERE r.title = :title AND r.instrument = :instrument AND r.difficulty = :difficulty " +
+            "AND r.achievementRate != '' ORDER BY g.importDate"
+    )
+    suspend fun achievementRateHistory(
+        title: String,
+        instrument: String,
+        difficulty: String
+    ): List<GITADORARatePoint>
+
     @Query("DELETE FROM GITADORASongRecord")
     suspend fun deleteAllScoreData()
 
     @Query("DELETE FROM GITADORAImportGroup")
     suspend fun deleteAllImportGroups()
 }
+
+data class GITADORARatePoint(val date: Long, val achievementRate: String)

@@ -97,6 +97,7 @@ import com.tsubuzaki.djdxgo.ui.analytics.SDVXAnalyticsSection
 import com.tsubuzaki.djdxgo.ui.analytics.TowerDetailScreen
 import com.tsubuzaki.djdxgo.ui.games.DDRScoreViewerScreen
 import com.tsubuzaki.djdxgo.ui.games.DDRScoresScreen
+import com.tsubuzaki.djdxgo.ui.games.GITADORAScoreViewerScreen
 import com.tsubuzaki.djdxgo.ui.games.GITADORAScoresScreen
 import com.tsubuzaki.djdxgo.ui.games.PolarisChordScoreViewerScreen
 import com.tsubuzaki.djdxgo.ui.games.PolarisChordScoresScreen
@@ -238,6 +239,25 @@ fun DJDXApp() {
                 container = container,
                 title = args.getString("title").orEmpty(),
                 dateEpoch = args.getLong("date"),
+                initialDifficulty = args.getString("difficulty").orEmpty(),
+                onBack = back
+            )
+        }
+        composable(
+            route = Routes.GITADORA_VIEWER,
+            arguments = listOf(
+                navArgument("title") { type = NavType.StringType; defaultValue = "" },
+                navArgument("date") { type = NavType.LongType; defaultValue = 0L },
+                navArgument("instrument") { type = NavType.StringType; defaultValue = "" },
+                navArgument("difficulty") { type = NavType.StringType; defaultValue = "" }
+            )
+        ) { entry ->
+            val args = entry.arguments!!
+            GITADORAScoreViewerScreen(
+                container = container,
+                title = args.getString("title").orEmpty(),
+                dateEpoch = args.getLong("date"),
+                instrument = args.getString("instrument").orEmpty(),
                 initialDifficulty = args.getString("difficulty").orEmpty(),
                 onBack = back
             )
@@ -714,7 +734,10 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                         container = container,
                         contentPadding = PaddingValues(),
                         instrument = gitadoraInstrument,
-                        analyticsContent = header
+                        analyticsContent = header,
+                        onOpenSong = { title, date, instrument, difficulty ->
+                            onNavigate(Routes.gitadoraViewer(title, date, instrument, difficulty))
+                        }
                     )
                 }
             }

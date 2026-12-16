@@ -1,19 +1,13 @@
 package com.tsubuzaki.djdxgo.ui.games
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -41,10 +35,8 @@ import com.tsubuzaki.djdxgo.data.gitadora.GITADORADifficulty
 import com.tsubuzaki.djdxgo.data.gitadora.GITADORAInstrument
 import com.tsubuzaki.djdxgo.data.gitadora.GITADORARank
 import com.tsubuzaki.djdxgo.data.gitadora.GITADORASongRecord
-import com.tsubuzaki.djdxgo.data.notes.ChartNotesRepository
 import com.tsubuzaki.djdxgo.data.setSetting
 import com.tsubuzaki.djdxgo.data.settingFlow
-import com.tsubuzaki.djdxgo.ui.common.ChartNotesCard
 import com.tsubuzaki.djdxgo.ui.share.ShareCardSheet
 import com.tsubuzaki.djdxgo.ui.share.toShareCardEntry
 import com.tsubuzaki.djdxgo.ui.share.toShareCardProfile
@@ -65,7 +57,8 @@ fun GITADORAScoresScreen(
     container: AppContainer,
     contentPadding: PaddingValues,
     instrument: GITADORAInstrument,
-    analyticsContent: (@Composable () -> Unit)? = null
+    analyticsContent: (@Composable () -> Unit)? = null,
+    onOpenSong: (title: String, dateEpoch: Long, instrument: String, difficulty: String) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -103,7 +96,6 @@ fun GITADORAScoresScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var showFilterSheet by remember { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
-    var noteTarget by remember { mutableStateOf<GITADORASongRecord?>(null) }
 
     val displayed = remember(
         records, sortMode, sortDescending,
@@ -158,7 +150,7 @@ fun GITADORAScoresScreen(
                     }
                 }
                 items(displayed, key = { it.id }) { record ->
-                    GITADORAScoreRow(record = record, onClick = { noteTarget = record })
+                    GITADORAScoreRow(record = record, onClick = { onOpenSong(record.title, selectedDateEpoch, record.instrument, record.difficulty) })
                     HorizontalDivider()
                 }
             }
@@ -172,7 +164,7 @@ fun GITADORAScoresScreen(
             onQueryChange = { query = it },
             searchResults = searchResults,
             searchResultContent = { record ->
-                GITADORAScoreRow(record = record, onClick = { noteTarget = record })
+                GITADORAScoreRow(record = record, onClick = { onOpenSong(record.title, selectedDateEpoch, record.instrument, record.difficulty) })
             },
             sortOptions = listOf(
                 SortOption(SORT_TITLE, stringResource(R.string.games_sort_title)),
@@ -201,14 +193,6 @@ fun GITADORAScoresScreen(
             profile = profile.toShareCardProfile(instrument),
             entries = (if (query.isEmpty()) displayed else searchResults).map { it.toShareCardEntry() },
             onDismiss = { showShareSheet = false }
-        )
-    }
-
-    noteTarget?.let { target ->
-        GITADORAChartNotesSheet(
-            repository = container.chartNotesRepository,
-            target = target,
-            onDismiss = { noteTarget = null }
         )
     }
 
@@ -296,34 +280,4 @@ private fun gitadoraDisplayRecords(
     if (sortMode != SORT_CLEAR_TYPE) return sorted
     val (cleared, uncleared) = sorted.partition { GITADORAClearType.sortIndex(it.clearType) < GITADORAClearType.sorted.size - 1 }
     return cleared + uncleared
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun GITADORAChartNotesSheet(
-    repository: ChartNotesRepository,
-    target: GITADORASongRecord,
-    onDismiss: () -> Unit
-) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 16.dp)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            GITADORAScoreRow(record = target, onClick = null)
-            ChartNotesCard(
-                repository = repository,
-                game = Game.GITADORA,
-                title = target.title,
-                chart = "${target.instrument}-${target.difficulty}"
-            )
-        }
-    }
 }
