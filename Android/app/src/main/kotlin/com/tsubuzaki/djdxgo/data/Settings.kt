@@ -112,6 +112,7 @@ object SettingsKeys {
     val analyticsGoalsCollapsed = booleanPreferencesKey("Analytics.Goals.Collapsed")
 
     val onboardingLastSeenVersion = stringPreferencesKey("Onboarding.LastSeenVersion")
+    val popnNoticeSeen = booleanPreferencesKey("Popn.HasSeenNotice")
 
     val shareCardCustomColor = intPreferencesKey("ShareCard.CustomColor")
 }

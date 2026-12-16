@@ -26,6 +26,7 @@ struct UnifiedView: View {
     @AppStorage(wrappedValue: false, ICloudBackupManager.restorePromptCompletedKey)
     var hasCompletedRestorePrompt: Bool
     @AppStorage(wrappedValue: "", "Onboarding.LastSeenVersion") var lastSeenOnboardingVersion: String
+    @AppStorage(wrappedValue: false, "Popn.HasSeenNotice") var hasSeenPopnNotice: Bool
 
     @State var isPresentingImport: Bool = false
     @State var isPresentingOnboarding: Bool = false
@@ -39,6 +40,7 @@ struct UnifiedView: View {
     @State var isBackupRestoreCompleted: Bool = false
     @State var isBackupRestoreFailed: Bool = false
     @State var isPruneCompleted: Bool = false
+    @State var isPresentingPopnNotice: Bool = false
     @State var storageReport = StorageReport()
     @State var tierListShare: TierListShare?
 
@@ -272,6 +274,9 @@ struct UnifiedView: View {
             if !newValue.supportsSessions {
                 appMode = .imports
             }
+            if newValue == .popn && !hasSeenPopnNotice {
+                isPresentingPopnNotice = true
+            }
         }
         .onChange(of: appMode) { _, _ in
             isEditingAnalytics = false
@@ -371,6 +376,13 @@ struct UnifiedView: View {
             }
         } message: {
             Text(storageReportSummary)
+        }
+        .alert("Alert.PopnNotice.Title", isPresented: $isPresentingPopnNotice) {
+            Button("Shared.OK", role: .cancel) {
+                hasSeenPopnNotice = true
+            }
+        } message: {
+            Text("Alert.PopnNotice.Subtitle")
         }
     }
 }

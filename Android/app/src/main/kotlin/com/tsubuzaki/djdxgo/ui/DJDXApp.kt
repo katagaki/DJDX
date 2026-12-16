@@ -125,7 +125,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class PendingDialog { FREE_UP_SPACE, DELETE_WEB, DELETE_SCORE_CODE, DELETE_SCORE, RESET_LAYOUT, DISCLAIMER }
+private enum class PendingDialog { FREE_UP_SPACE, DELETE_WEB, DELETE_SCORE_CODE, DELETE_SCORE, RESET_LAYOUT, DISCLAIMER, POPN_NOTICE }
 
 internal fun gameIconRes(game: Game): Int = when (game) {
     Game.IIDX_ARCADE -> R.drawable.ic_game_iidx
@@ -457,6 +457,7 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
     val ddrPlayStyleValue by context.settingFlow(SettingsKeys.ddrPlayStyle, DDRPlayStyle.SINGLE.value)
         .collectAsState(initial = DDRPlayStyle.SINGLE.value)
     val ddrPlayStyle = DDRPlayStyle.fromValue(ddrPlayStyleValue)
+    val hasSeenPopnNotice by context.settingFlow(SettingsKeys.popnNoticeSeen, false).collectAsState(initial = true)
 
     var isGameMenuExpanded by remember { mutableStateOf(false) }
     var isMoreMenuExpanded by remember { mutableStateOf(false) }
@@ -522,6 +523,9 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                                 },
                                 onClick = {
                                     scope.launch { context.setSetting(SettingsKeys.selectedGame, game.id) }
+                                    if (game == Game.POPN && game != selectedGame && !hasSeenPopnNotice) {
+                                        pendingDialog = PendingDialog.POPN_NOTICE
+                                    }
                                 }
                             )
                         }
@@ -756,6 +760,21 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                 TextButton(onClick = { pendingDialog = null }) { Text(stringResource(R.string.shared_ok)) }
             }
         )
+        PendingDialog.POPN_NOTICE -> {
+            val dismiss = {
+                pendingDialog = null
+                scope.launch { context.setSetting(SettingsKeys.popnNoticeSeen, true) }
+                Unit
+            }
+            AlertDialog(
+                onDismissRequest = dismiss,
+                title = { Text(stringResource(R.string.popn_notice_title)) },
+                text = { Text(stringResource(R.string.popn_notice_text)) },
+                confirmButton = {
+                    TextButton(onClick = dismiss) { Text(stringResource(R.string.shared_ok)) }
+                }
+            )
+        }
         null -> Unit
     }
 }

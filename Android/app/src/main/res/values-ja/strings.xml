@@ -22,6 +22,8 @@
     <string name="more_attributions">著者権表記</string>
     <string name="more_disclaimer">免責事項</string>
     <string name="more_disclaimer_text">このアプリはコナミとは一切関係がありません。アプリ内に表示される内容について、コナミは一切の責任を負いません。</string>
+    <string name="popn_notice_title">pop\'n musicの対応について</string>
+    <string name="popn_notice_text">開発者は普段beatmania IIDXをメインにプレイしているため、pop\'n musicの対応には細かな誤りや抜けがあるかもしれません。お気づきの点があれば、「⋮」メニューの「フィードバックを送信…」からぜひお知らせください。</string>
 
     <string name="game_version_sdvx">バージョン</string>
 
