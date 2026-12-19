@@ -19,6 +19,8 @@ struct ChartScoreSnippet: View {
                 DDRScoreRow(record: record)
             case .polarisChord(let record):
                 PolarisChordScoreRow(record: record)
+            case .gitadora(let record):
+                GITADORAScoreRow(record: record)
             }
         }
         .fixedSize(horizontal: false, vertical: true)

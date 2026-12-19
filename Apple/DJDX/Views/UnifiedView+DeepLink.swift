@@ -109,6 +109,7 @@ extension UnifiedView {
         case "sdvx", "soundvoltex": .soundVoltex
         case "polaris", "polarischord": .polarisChord
         case "ddr", "ddrworld", "dancedancerevolution": .danceDanceRevolution
+        case "gitadora", "gfdm", "guitarfreaks", "drummania": .gitadora
         default: nil
         }
     }
@@ -128,11 +129,15 @@ extension UnifiedView {
         if case .ddr(let record) = entry.record {
             ddrStyleToShow = record.styleEnum
         }
+        if case .gitadora(let record) = entry.record {
+            gitadoraInstrument = record.instrumentEnum
+        }
         try? await Task.sleep(for: .milliseconds(150))
         switch entry.record {
         case .sdvx(let record): navigationManager.push(SDVXScoresPath.scoreViewer(songRecord: record))
         case .ddr(let record): navigationManager.push(DDRScoresPath.scoreViewer(songRecord: record))
         case .polarisChord(let record): navigationManager.push(PolarisChordScoresPath.scoreViewer(songRecord: record))
+        case .gitadora(let record): navigationManager.push(GITADORAScoresPath.scoreViewer(songRecord: record))
         case .iidx: break
         }
     }
@@ -162,6 +167,7 @@ extension UnifiedView {
         case .soundVoltex: navigationManager.push(SDVXAnalyticsPath.clearBreakdownDetail)
         case .polarisChord: navigationManager.push(PolarisChordAnalyticsPath.clearBreakdownDetail)
         case .danceDanceRevolution: navigationManager.push(DDRAnalyticsPath.clearBreakdownDetail)
+        case .gitadora: navigationManager.push(GITADORAAnalyticsPath.clearBreakdownDetail)
         }
     }
 

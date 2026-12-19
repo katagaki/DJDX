@@ -45,6 +45,10 @@ enum PolarisChordScoresPath: Hashable {
     case scoreViewer(songRecord: PolarisChordSongRecord)
 }
 
+enum GITADORAScoresPath: Hashable {
+    case scoreViewer(songRecord: GITADORASongRecord)
+}
+
 enum SDVXAnalyticsPath: Hashable {
     case clearBreakdownDetail
     case gradeBreakdownDetail
@@ -60,6 +64,15 @@ enum PolarisChordAnalyticsPath: Hashable {
     case newHighScoresDetail
     case newClearsDetail(clearType: String)
     case newGradesDetail(grade: String)
+}
+
+enum GITADORAAnalyticsPath: Hashable {
+    case skillDetail
+    case clearBreakdownDetail
+    case rankBreakdownDetail
+    case newHighScoresDetail
+    case newClearsDetail(clearType: String)
+    case newRanksDetail(rank: String)
 }
 
 enum ImportPath: Hashable {

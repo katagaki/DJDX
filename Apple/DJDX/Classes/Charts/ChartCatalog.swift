@@ -6,6 +6,7 @@ enum ChartRecord: Sendable {
     case sdvx(SDVXSongRecord)
     case ddr(DDRSongRecord)
     case polarisChord(PolarisChordSongRecord)
+    case gitadora(GITADORASongRecord)
 }
 
 struct ChartEntry: Sendable {
@@ -28,13 +29,15 @@ struct ChartEntry: Sendable {
         case .sdvx(let record): record.highScore > 0
         case .ddr(let record): record.hasScore
         case .polarisChord(let record): record.achievementRateValue > 0
+        case .gitadora(let record): record.achievementRateValue > 0
         }
     }
 }
 
 enum ChartCatalog {
 
-    static let games: [Game] = [.iidxArcade, .iidxInfinitas, .soundVoltex, .polarisChord, .danceDanceRevolution]
+    static let games: [Game] = [.iidxArcade, .iidxInfinitas, .soundVoltex, .polarisChord, .danceDanceRevolution,
+                               .gitadora]
 
     // MARK: Versions
 
@@ -54,6 +57,10 @@ enum ChartCatalog {
         storedVersion("Global.DDR.Version") ?? .world
     }
 
+    static var gitadoraVersion: GITADORAVersion {
+        storedVersion("Global.GITADORA.Version") ?? .galaxyWaveDelta
+    }
+
     private static func storedVersion<V: RawRepresentable>(_ key: String) -> V? where V.RawValue == Int {
         (UserDefaults.standard.object(forKey: key) as? Int).flatMap(V.init(rawValue:))
     }
@@ -71,6 +78,8 @@ enum ChartCatalog {
         case .danceDanceRevolution:
             guard let id = await DDRReader().latestImportGroupID(for: ddrVersion) else { return nil }
             return "\(id)|\(await DDRMetadataImporter().songMetaCount())"
+        case .gitadora:
+            return await GITADORAReader().latestImportGroupID(for: gitadoraVersion)
         }
     }
 
@@ -102,6 +111,14 @@ enum ChartCatalog {
                     reference: ChartReference(game: game, playStyle: record.style, difficulty: record.difficulty,
                                               title: record.title),
                     artist: "", level: record.level > 0 ? String(record.level) : "", record: .ddr(record)
+                )
+            }
+        case .gitadora:
+            return await GITADORAReader().latestSongRecords(for: gitadoraVersion).map { record in
+                ChartEntry(
+                    reference: ChartReference(game: game, playStyle: record.instrument,
+                                              difficulty: record.difficulty, title: record.title),
+                    artist: "", level: record.level, record: .gitadora(record)
                 )
             }
         }

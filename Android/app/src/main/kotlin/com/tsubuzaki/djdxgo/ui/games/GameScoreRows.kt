@@ -30,6 +30,9 @@ import androidx.compose.ui.unit.dp
 import com.tsubuzaki.djdxgo.data.ddr.DDRClearLamp
 import com.tsubuzaki.djdxgo.data.ddr.DDRRank
 import com.tsubuzaki.djdxgo.data.ddr.DDRSongRecord
+import com.tsubuzaki.djdxgo.data.gitadora.GITADORAClearType
+import com.tsubuzaki.djdxgo.data.gitadora.GITADORARank
+import com.tsubuzaki.djdxgo.data.gitadora.GITADORASongRecord
 import com.tsubuzaki.djdxgo.data.polarischord.PolarisChordClearType
 import com.tsubuzaki.djdxgo.data.polarischord.PolarisChordGrade
 import com.tsubuzaki.djdxgo.data.polarischord.PolarisChordSongRecord
@@ -41,12 +44,14 @@ import com.tsubuzaki.djdxgo.ui.common.LevelBadgeLayout
 import com.tsubuzaki.djdxgo.ui.common.MetaDivider
 import com.tsubuzaki.djdxgo.ui.common.OutlinedText
 import com.tsubuzaki.djdxgo.ui.theme.DDRColors
+import com.tsubuzaki.djdxgo.ui.theme.GITADORAColors
 import com.tsubuzaki.djdxgo.ui.theme.LineSize
 import com.tsubuzaki.djdxgo.ui.theme.LineWeight
 import com.tsubuzaki.djdxgo.ui.theme.PolarisChordColors
 import com.tsubuzaki.djdxgo.ui.theme.SDVXColors
 import com.tsubuzaki.djdxgo.ui.theme.playline
 import com.tsubuzaki.djdxgo.ui.theme.scoreline
+import java.util.Locale
 
 @Composable
 private fun GameScoreRow(
@@ -281,6 +286,74 @@ internal fun PolarisChordScoreRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
+            }
+        } else {
+            null
+        },
+        accessory = null
+    )
+}
+
+@Composable
+internal fun GITADORARankText(rank: String, size: TextUnit = LineSize.caption) {
+    Text(
+        text = rank,
+        style = playline(size).merge(
+            TextStyle(brush = GITADORAColors.rankBrush(rank, isSystemInDarkTheme()))
+        ),
+        maxLines = 1
+    )
+}
+
+@Composable
+internal fun GITADORAScoreRow(
+    record: GITADORASongRecord,
+    verticalPadding: Dp = 8.dp,
+    onClick: (() -> Unit)?
+) {
+    val clearType = GITADORAClearType.fromValue(record.clearType)
+    val isPlayed = clearType != null && clearType != GITADORAClearType.NO_PLAY
+    GameScoreRow(
+        title = record.title,
+        lampColor = if (isPlayed) GITADORAColors.clearTypeColor(record.clearType) else Color.Transparent,
+        badgeName = record.difficulty,
+        badgeLevel = record.level,
+        badgeTint = GITADORAColors.difficultyColor(record.difficulty),
+        verticalPadding = verticalPadding,
+        onClick = onClick,
+        metadata = if (isPlayed) {
+            {
+                if (record.achievementRate.isNotEmpty()) {
+                    GradientScoreText("${record.achievementRate}%")
+                    MetaDivider()
+                }
+                val rank = GITADORARank.fromValue(record.rank)
+                if (rank != null && rank != GITADORARank.NONE) {
+                    GITADORARankText(record.rank)
+                    MetaDivider()
+                }
+                ClearTypeLabel(
+                    clearType?.abbreviation ?: record.clearType,
+                    GITADORAColors.clearTypeColor(record.clearType)
+                )
+                if (record.skillValue > 0) {
+                    MetaDivider()
+                    Text(
+                        text = String.format(Locale.US, "%.2f", record.skillValue),
+                        style = scoreline(LineSize.caption, LineWeight.medium),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+                if (record.score > 0) {
+                    MetaDivider()
+                    Text(
+                        text = record.score.toString(),
+                        style = scoreline(LineSize.caption, LineWeight.medium),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
             }
         } else {
             null
