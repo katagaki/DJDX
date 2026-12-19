@@ -4,11 +4,13 @@ import { HttpError, errorResponse, json, nowSeconds } from "./http";
 import { purgeExpiredIPWindows } from "./iplimit";
 import { limitByIP, today } from "./limits";
 import { log } from "./log";
+import { isPublicPath, servePage } from "./pages";
 import { handleAdmin } from "./routes/admin";
 import { deleteSelf, deleteWithCode, enroll, heartbeat, purgeInactiveContributors } from "./routes/contributors";
 import { submitReport } from "./routes/reports";
 import { uploadScores } from "./routes/scores";
 import { rebuildAllSnapshots, serveSnapshot } from "./snapshots";
+import { STATS_KEY } from "./stats";
 
 const INACTIVITY_LIMIT_SECONDS = 180 * 86400;
 const CLOSED_REPORT_RETENTION_SECONDS = 90 * 86400;
@@ -19,10 +21,11 @@ async function route(request: Request, env: Env): Promise<Response> {
   const { pathname } = url;
   const method = request.method;
 
-  if (pathname === "/" && (method === "GET" || method === "HEAD")) return Response.redirect(env.REPOSITORY_URL, 302);
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return handleAdmin(request, env, url);
 
   if (method === "GET" || method === "HEAD") {
+    if (isPublicPath(pathname)) return servePage(request, env, "public, max-age=300");
+    if (pathname === "/v1/stats.json") return serveSnapshot(request, env, STATS_KEY);
     const snapshot = pathname.match(/^\/v1\/snapshots\/((?:index)|(?:[a-z]+\/[a-z0-9-]+))\.json$/);
     if (snapshot) return serveSnapshot(request, env, `${snapshot[1]}.json`);
   }

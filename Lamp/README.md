@@ -49,7 +49,7 @@ Contributors count towards snapshots only once they are 3 days old. Snapshots re
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| `GET` | `/` | Redirects to the GitHub repository |
+| `GET` | `/` | Public dashboard (`public/index.html`), drawn from `/v1/stats.json`, in English and Japanese (follows the browser language) |
 | `POST` | `/v1/challenge` | `{ challenge, expiresAt }` |
 | `POST` | `/v1/contributors` | Enrol or add an App Attest key: `{ publicKey, deletionCodeHash, attestation?: { keyId, object } }` |
 | `DELETE` | `/v1/contributors/me` | Signed; deletes the contributor and all their rows |
@@ -57,6 +57,7 @@ Contributors count towards snapshots only once they are 3 days old. Snapshots re
 | `POST` | `/v1/deletions` | `{ deletionCode }`; deletes without the key |
 | `POST` | `/v1/scores` | Signed; `{ game: "iidx", source, records: [...] }`, at most 5000 records |
 | `POST` | `/v1/reports` | Signed; `{ game, source, title, playType, difficulty, reason, note?, snapshotAt? }` |
+| `GET` | `/v1/stats.json` | Community totals, breakdowns, top charts and 90 days of daily history |
 | `GET` | `/v1/snapshots/index.json` | Available snapshots |
 | `GET` | `/v1/snapshots/iidx/{source}.json` | Per-version aggregates, no authentication |
 
@@ -67,6 +68,7 @@ Contributors count towards snapshots only once they are 3 days old. Snapshots re
 - `source`: `arcade-{version}` (e.g. `arcade-33`) or `infinitas`.
 - Score record: `{ title, playType: "SP"|"DP", difficulty, clearType, exScore, pgreat?, great?, missCount? }`, with `clearType` using `IIDXClearType` raw values except `NO PLAY`.
 - Snapshot song keys: title → NFKC → lowercase → whitespace removed.
+- Stats are rebuilt together with the snapshots and hold aggregates only, never per-contributor rows. Rebuilding twice on the same day (JST) replaces that day's history entry. Display titles and SP levels come from `src/games/iidx-titles.json`; after updating `Apple/DJDX/SampleData.csv`, regenerate it with `npm run songs`. Songs missing from it show their song key.
 - Snapshot charts: `lamps` holds the player count per lamp and `rates` the share of players with that lamp or better, both in `lampOrder` (so `rates[3]` is CLEAR+ and `rates[6]` is FC).
 - Snapshot `scores`: `[start, count]` pairs in ascending order. Each bucket covers EX scores from `start` up to the next bucket's `start` (the last is open-ended), and holds at least 3 players.
 
@@ -77,7 +79,7 @@ The admin page is at `/admin/` (locally http://127.0.0.1:8787/admin/). In produc
 1. Create a self-hosted Access application for `djdx.ktgk.app/admin` with a policy allowing your email.
 2. Set `ACCESS_TEAM_DOMAIN` (e.g. `<team>.cloudflareaccess.com`) and `ACCESS_AUD` (the application's AUD tag) in `wrangler.jsonc`.
 
-The Worker verifies the `Cf-Access-Jwt-Assertion` token on every admin request, and admin routes return 404 while those values are empty. Locally, open `http://127.0.0.1:8787/admin/?dev=<ADMIN_DEV_TOKEN>` once to get a sign-in cookie; this only works on `localhost`/`127.0.0.1` while Access is not configured. Admin writes must be same-origin JSON requests.
+The Worker verifies the `Cf-Access-Jwt-Assertion` token on every admin request, and admin routes return 404 while those values are empty. Locally, open `http://127.0.0.1:8787/admin/?dev=<ADMIN_DEV_TOKEN>` once to get a sign-in cookie; this only works on `localhost`/`127.0.0.1` while Access is not configured, so `.dev.vars` leaves both Access values empty. Admin writes must be same-origin JSON requests.
 
 Set the IP hashing secret with `npx wrangler secret put IP_HASH_SECRET` (generate it with `openssl rand -hex 32`); uploads return `503` without it.
 

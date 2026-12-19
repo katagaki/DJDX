@@ -1,11 +1,11 @@
+import { ELIGIBLE_SCORES, MIN_CONTRIBUTOR_AGE_SECONDS, MIN_SAMPLE } from "./eligibility";
 import type { Env } from "./env";
 import { LAMP_COUNT } from "./games/iidx";
 import { nowSeconds } from "./http";
+import { rebuildStats } from "./stats";
 
-export const MIN_SAMPLE = 5;
 export const SCORE_BUCKET_WIDTH = 10;
 export const MIN_BUCKET_COUNT = 3;
-export const MIN_CONTRIBUTOR_AGE_SECONDS = 3 * 86400;
 const INDEX_KEY = "index.json";
 
 interface ChartSnapshot {
@@ -29,12 +29,7 @@ export function markDirtyForContributor(env: Env, contributorId: string): D1Prep
   ).bind(Date.now(), contributorId);
 }
 
-function chartFilter(): string {
-  return `FROM scores s
-    JOIN contributors c ON c.id = s.contributor_id
-    LEFT JOIN chart_rules r ON r.game = s.game AND r.song_key = s.song_key AND r.play_type = s.play_type AND r.difficulty = s.difficulty
-    WHERE s.game = ? AND s.source = ? AND c.excluded = 0 AND c.created_at <= ? AND COALESCE(r.hidden, 0) = 0`;
-}
+const CHART_FILTER = `${ELIGIBLE_SCORES} AND s.game = ? AND s.source = ?`;
 
 export function mergeSmallBuckets(buckets: [number, number][], minimum = MIN_BUCKET_COUNT): [number, number][] {
   const merged: [number, number][] = [];
@@ -68,12 +63,12 @@ function round(value: number): number {
 export async function rebuildSnapshot(env: Env, game: string, source: string): Promise<number> {
   const cutoff = nowSeconds() - MIN_CONTRIBUTOR_AGE_SECONDS;
   const [lampRows, scoreRows] = await env.DB.batch<{ song_key: string; play_type: string; difficulty: string; bucket: number; n: number }>([
-    env.DB.prepare(`SELECT s.song_key, s.play_type, s.difficulty, s.lamp AS bucket, COUNT(*) AS n ${chartFilter()} GROUP BY 1, 2, 3, 4`).bind(game, source, cutoff),
-    env.DB.prepare(`SELECT s.song_key, s.play_type, s.difficulty, CAST(s.ex_score / ? AS INTEGER) AS bucket, COUNT(*) AS n ${chartFilter()} AND s.ex_score > 0 GROUP BY 1, 2, 3, 4 ORDER BY 4`).bind(
+    env.DB.prepare(`SELECT s.song_key, s.play_type, s.difficulty, s.lamp AS bucket, COUNT(*) AS n ${CHART_FILTER} GROUP BY 1, 2, 3, 4`).bind(cutoff, game, source),
+    env.DB.prepare(`SELECT s.song_key, s.play_type, s.difficulty, CAST(s.ex_score / ? AS INTEGER) AS bucket, COUNT(*) AS n ${CHART_FILTER} AND s.ex_score > 0 GROUP BY 1, 2, 3, 4 ORDER BY 4`).bind(
       SCORE_BUCKET_WIDTH,
+      cutoff,
       game,
       source,
-      cutoff,
     ),
   ]);
 
@@ -162,7 +157,10 @@ export async function rebuildSnapshots(env: Env, sources: { game: string; source
     rebuilt.push({ game, source, charts: await rebuildSnapshot(env, game, source) });
     await env.DB.prepare("DELETE FROM dirty_snapshots WHERE game = ? AND source = ?").bind(game, source).run();
   }
-  if (rebuilt.length > 0) await rebuildIndex(env);
+  if (rebuilt.length > 0) {
+    await rebuildIndex(env);
+    await rebuildStats(env);
+  }
   return rebuilt;
 }
 

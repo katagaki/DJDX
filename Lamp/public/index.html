@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DJDX Community</title>
+  <meta name="description" content="Daily community statistics from DJDX players.">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <link rel="preload" href="/fonts/Scoreline-Heavy.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <img src="/icon.png" width="48" height="48" alt="">
+      <div>
+        <h1>DJDX</h1>
+        <p id="updated" class="label"></p>
+      </div>
+      <nav id="badges" class="badges"></nav>
+    </header>
+    <div id="content" aria-live="polite"></div>
+  </main>
+</body>
+</html>

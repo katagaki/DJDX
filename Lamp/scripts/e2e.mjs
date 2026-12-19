@@ -107,10 +107,19 @@ const chartOf = (json, title = SONG) => json.songs[title.normalize("NFKC").toLow
 const LAMPS = ["FAILED", "ASSIST CLEAR", "EASY CLEAR", "CLEAR", "HARD CLEAR", "EX HARD CLEAR", "FULLCOMBO CLEAR"];
 const contributors = [];
 
-await step("GET / redirects to the repository", async () => {
-  const response = await fetch(`${BASE}/`, { redirect: "manual" });
-  assert.equal(response.status, 302);
-  assert.equal(response.headers.get("Location"), "https://github.com/katagaki/DJDX");
+await step("only the dashboard, stats and snapshots answer without credentials", async () => {
+  const status = async (method, path) =>
+    (await fetch(`${BASE}${path}`, { method, redirect: "manual", headers: { "Content-Type": "application/json", "CF-Connecting-IP": "10.2.0.1" }, body: method === "GET" ? undefined : "{}" })).status;
+  for (const path of ["/admin", "/admin/", "/admin/index.html", "/admin/app.js", "/admin/app.css", "/admin/api/me", "/admin/reports", "/admin/charts", "//admin/app.js", "/%61dmin/app.js"]) {
+    assert.equal(await status("GET", path), 404, path);
+  }
+  assert.equal(await status("POST", "/admin/rebuild"), 404);
+  for (const [method, path] of [["POST", "/v1/scores"], ["POST", "/v1/reports"], ["POST", "/v1/heartbeat"], ["DELETE", "/v1/contributors/me"]]) {
+    const code = await status(method, path);
+    assert.ok(code === 400 || code === 401 || code === 403, `${method} ${path} returned ${code}`);
+  }
+  for (const path of ["/v1/stats", "/v1/scores", "/v1/reports", "/v1/contributors", "/stats.json"]) assert.equal(await status("GET", path), 404, path);
+  assert.equal(await status("POST", "/v1/stats.json"), 404);
 });
 
 await step("enrolls 12 unattested contributors", async () => {
@@ -261,6 +270,26 @@ await step("accepts a report and deduplicates repeats", async () => {
   assert.equal(second.json.duplicate, true);
   const invalid = await signed(contributors[2], "POST", "/v1/reports", { ...payload, reason: "spam" });
   assert.equal(invalid.status, 400);
+});
+
+await step("publishes aggregate stats with the snapshot", async () => {
+  const response = await fetch(`${BASE}/v1/stats.json`);
+  assert.equal(response.status, 200);
+  const text = await response.text();
+  const stats = JSON.parse(text);
+  assert.ok(stats.charts >= 1 && stats.eligible >= 5);
+  assert.equal(stats.history.at(-1).charts, stats.charts);
+  assert.ok(stats.top.length >= 1 && stats.top.length <= 10);
+  assert.ok(contributors.every(({ id }) => !id || !text.includes(id)));
+});
+
+await step("public dashboard is served with a strict CSP", async () => {
+  const response = await fetch(`${BASE}/`, { redirect: "manual" });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("Content-Security-Policy"), /default-src 'self'/);
+  for (const path of ["/app.css", "/app.js", "/icon.png", "/fonts/Playline-Heavy.ttf", "/fonts/Scoreline-Heavy.ttf", "/fonts/Hitline-Black.woff2", "/badges/apple.svg", "/badges/windows.svg"]) {
+    assert.equal((await fetch(`${BASE}${path}`)).status, 200, path);
+  }
 });
 
 await step("admin requires the dev sign-in cookie locally", async () => {

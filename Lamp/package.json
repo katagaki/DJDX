@@ -7,6 +7,7 @@
     "db:migrate:local": "wrangler d1 migrations apply djdx-lamp --local",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "songs": "node scripts/song-titles.mjs",
     "e2e": "node scripts/e2e.mjs"
   },
   "devDependencies": {

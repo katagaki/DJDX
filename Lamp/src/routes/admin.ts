@@ -2,6 +2,7 @@ import { devSignIn, requireAdmin, requireSameOrigin } from "../access";
 import type { Env } from "../env";
 import { DIFFICULTIES, PLAY_TYPES, normalizeSongKey } from "../games/iidx";
 import { HttpError, json, nowSeconds, parseJSON, readBody, requireString } from "../http";
+import { servePage } from "../pages";
 import { rebuildAllSnapshots, rebuildSnapshots } from "../snapshots";
 import { requireGameAndSource } from "./scores";
 
@@ -25,20 +26,6 @@ function queryObject(url: URL): Record<string, unknown> {
   return Object.fromEntries(url.searchParams.entries());
 }
 
-const ADMIN_PAGE_HEADERS = {
-  "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-  "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "no-referrer",
-  "Cache-Control": "no-store",
-};
-
-async function serveAdminAsset(request: Request, env: Env): Promise<Response> {
-  const asset = await env.ASSETS.fetch(request);
-  const response = new Response(asset.body, asset);
-  for (const [name, value] of Object.entries(ADMIN_PAGE_HEADERS)) response.headers.set(name, value);
-  return response;
-}
-
 export async function handleAdmin(request: Request, env: Env, url: URL): Promise<Response> {
   const signIn = await devSignIn(request, env, url);
   if (signIn) return signIn;
@@ -49,7 +36,7 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
 
   if (method === "GET" && (path === "" || path === "/" || path === "/app.js" || path === "/app.css")) {
     if (path === "") return Response.redirect(`${url.origin}/admin/`, 301);
-    return serveAdminAsset(request, env);
+    return servePage(request, env, "no-store");
   }
   if (method === "GET" && path === "/api/me") return json({ admin });
 

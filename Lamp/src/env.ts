@@ -5,7 +5,6 @@ export interface Env {
   IP_LIMITER?: RateLimit;
   APP_ATTEST_APP_IDS: string;
   ALLOW_UNATTESTED: string;
-  REPOSITORY_URL: string;
   ACCESS_TEAM_DOMAIN: string;
   ACCESS_AUD: string;
   ADMIN_DEV_TOKEN?: string;
