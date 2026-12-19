@@ -6,7 +6,7 @@ const PAGE_HEADERS = {
   "Referrer-Policy": "no-referrer",
 };
 
-const PUBLIC_PATHS = /^\/(?:|app\.css|app\.js|icon\.png|fonts\/[A-Za-z-]+\.(?:ttf|woff2)|badges\/[a-z]+\.svg)$/;
+const PUBLIC_PATHS = /^\/(?:|app\.css|app\.js|icon\.png|og\.png|fonts\/[A-Za-z-]+\.(?:ttf|woff2)|badges\/[a-z]+\.svg)$/;
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.test(pathname);

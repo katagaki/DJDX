@@ -287,7 +287,7 @@ await step("public dashboard is served with a strict CSP", async () => {
   const response = await fetch(`${BASE}/`, { redirect: "manual" });
   assert.equal(response.status, 200);
   assert.match(response.headers.get("Content-Security-Policy"), /default-src 'self'/);
-  for (const path of ["/app.css", "/app.js", "/icon.png", "/fonts/Playline-Heavy.ttf", "/fonts/Scoreline-Heavy.ttf", "/fonts/Hitline-Black.woff2", "/badges/apple.svg", "/badges/windows.svg"]) {
+  for (const path of ["/app.css", "/app.js", "/icon.png", "/og.png", "/fonts/Playline-Heavy.ttf", "/fonts/Scoreline-Heavy.ttf", "/fonts/Hitline-Black.woff2", "/badges/apple.svg", "/badges/windows.svg"]) {
     assert.equal((await fetch(`${BASE}${path}`)).status, 200, path);
   }
 });
