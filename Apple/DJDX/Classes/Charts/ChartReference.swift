@@ -53,7 +53,7 @@ struct ChartReference: Hashable, Sendable {
             return "\(playType) \(difficulty)"
         case .danceDanceRevolution:
             return "\(playStyle.uppercased()) \(difficulty)"
-        case .soundVoltex, .polarisChord:
+        case .soundVoltex, .polarisChord, .popn:
             return difficulty
         }
     }
@@ -67,6 +67,7 @@ extension Game {
         case .soundVoltex: "sdvx"
         case .polarisChord: "polaris"
         case .danceDanceRevolution: "ddr"
+        case .popn: "popn"
         }
     }
 }

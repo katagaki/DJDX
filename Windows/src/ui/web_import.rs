@@ -17,6 +17,7 @@ const LOGIN_DARK: &str = include_str!("../../assets/js/login.js");
 const IIDX_BODY: &str = include_str!("../../assets/js/iidx.js");
 const SDVX_BODY: &str = include_str!("../../assets/js/sdvx.js");
 const POLARIS_BODY: &str = include_str!("../../assets/js/polaris.js");
+const POPN_BODY: &str = include_str!("../../assets/js/popn.js");
 const KONAMI_ID: &str = include_str!("../../assets/js/konami_id.js");
 const DDR_BODY: &str = include_str!("../../assets/js/ddr.js");
 
@@ -58,8 +59,8 @@ fn failure_key(game: Game, sentinel: &str) -> &'static str {
         ("maintenance", _) => "Alert.Import.Error.Subtitle.Maintenance",
         ("empty", _) => data,
         ("1", _) | ("5", Game::IidxArcade | Game::IidxInfinitas | Game::PolarisChord) => premium,
-        ("2", Game::IidxArcade | Game::IidxInfinitas | Game::PolarisChord) | ("3", Game::SoundVoltex | Game::Ddr) => pass,
-        ("3", Game::IidxArcade | Game::IidxInfinitas | Game::PolarisChord) | ("4", Game::SoundVoltex | Game::Ddr) => data,
+        ("2", Game::IidxArcade | Game::IidxInfinitas | Game::PolarisChord) | ("3", Game::SoundVoltex | Game::Ddr | Game::Popn) => pass,
+        ("3", Game::IidxArcade | Game::IidxInfinitas | Game::PolarisChord) | ("4", Game::SoundVoltex | Game::Ddr | Game::Popn) => data,
         _ => "Alert.Import.Error.Subtitle.ServerError",
     }
 }
@@ -73,6 +74,7 @@ impl WebImport {
             Game::SoundVoltex => sdvx::login_redirect_url(sdvx::version(self.version).slug),
             Game::PolarisChord => polaris::login_redirect_url(),
             Game::Ddr => ddr::login_redirect_url(),
+            Game::Popn => popn::login_redirect_url(),
         }
     }
 
@@ -82,6 +84,7 @@ impl WebImport {
             Game::SoundVoltex => "/playdata/download/index.html",
             Game::PolarisChord => "/playdata/music_data.html",
             Game::Ddr => "/playdata/music_data_single.html",
+            Game::Popn => "/game/popn/popn29/playdata/index.html",
         })
     }
 
@@ -92,6 +95,7 @@ impl WebImport {
             Game::SoundVoltex => url.starts_with(&sdvx::error_page_url(sdvx::version(self.version).slug)),
             Game::PolarisChord => false,
             Game::Ddr => url.contains("/error/"),
+            Game::Popn => url.starts_with(&popn::error_page_prefix()),
         }
     }
 
@@ -101,11 +105,12 @@ impl WebImport {
             Game::SoundVoltex => SDVX_BODY,
             Game::PolarisChord => POLARIS_BODY,
             Game::Ddr => DDR_BODY,
+            Game::Popn => POPN_BODY,
         }
     }
 
     fn watchdog(&self) -> Duration {
-        Duration::from_secs(if self.game == Game::Ddr { 120 } else { 25 })
+        Duration::from_secs(if matches!(self.game, Game::Ddr | Game::Popn) { 120 } else { 25 })
     }
 
     fn evaluate(&self, script: &str, cx: &App) {
@@ -230,6 +235,7 @@ impl AppView {
                         match message["type"].as_str() {
                             Some("progress") => {
                                 web.pages = message["pages"].as_i64().unwrap_or(0);
+                                web.deadline = Some(Instant::now() + web.watchdog());
                                 cx.notify();
                             }
                             Some("result") if message["token"].as_str() == Some(web.token.as_str()) && !web.token.is_empty() => {
@@ -289,6 +295,7 @@ impl AppView {
                     Game::SoundVoltex => import::import_sdvx_csv(&payload, now, web.version),
                     Game::PolarisChord => import::import_polaris_json(&payload, now),
                     Game::Ddr => import::import_ddr_json(&payload, now),
+                    Game::Popn => import::import_popn_json(&payload, now),
                 };
                 if let Some(tower) = tower {
                     import::import_tower_csv(&tower);

@@ -15,6 +15,7 @@ struct UnifiedView: View {
     @AppStorage(wrappedValue: PolarisChordVersion.polarisChord, "Global.PolarisChord.Version")
     var polarisChordVersion: PolarisChordVersion
     @AppStorage(wrappedValue: DDRVersion.world, "Global.DDR.Version") var ddrVersion: DDRVersion
+    @AppStorage(wrappedValue: PopnVersion.highCheers, "Global.Popn.Version") var popnVersion: PopnVersion
     @AppStorage(wrappedValue: DDRPlayStyle.single, "Global.DDR.Style") var ddrStyleToShow: DDRPlayStyle
     @AppStorage(wrappedValue: .single, "ScoresView.PlayTypeFilter") var playTypeToShow: IIDXPlayType
     @AppStorage(wrappedValue: true, "More.General.ShowProfileHeader") var showProfileHeader: Bool
@@ -25,6 +26,7 @@ struct UnifiedView: View {
     @AppStorage(wrappedValue: false, ICloudBackupManager.restorePromptCompletedKey)
     var hasCompletedRestorePrompt: Bool
     @AppStorage(wrappedValue: "", "Onboarding.LastSeenVersion") var lastSeenOnboardingVersion: String
+    @AppStorage(wrappedValue: false, "Popn.HasSeenNotice") var hasSeenPopnNotice: Bool
 
     @State var isPresentingImport: Bool = false
     @State var isPresentingOnboarding: Bool = false
@@ -38,6 +40,7 @@ struct UnifiedView: View {
     @State var isBackupRestoreCompleted: Bool = false
     @State var isBackupRestoreFailed: Bool = false
     @State var isPruneCompleted: Bool = false
+    @State var isPresentingPopnNotice: Bool = false
     @State var storageReport = StorageReport()
     @State var tierListShare: TierListShare?
 
@@ -48,6 +51,7 @@ struct UnifiedView: View {
     @State var sdvxAnalyticsModel = SDVXAnalyticsModel()
     @State var polarisChordAnalyticsModel = PolarisChordAnalyticsModel()
     @State var ddrAnalyticsModel = DDRAnalyticsModel()
+    @State var popnAnalyticsModel = PopnAnalyticsModel()
     @State var sessionStore: IIDXSessionStore
     @State var sessionAnalyticsModel: AnalyticsModel
 
@@ -61,6 +65,7 @@ struct UnifiedView: View {
     @Namespace var sdvxAnalyticsNamespace
     @Namespace var polarisChordAnalyticsNamespace
     @Namespace var ddrAnalyticsNamespace
+    @Namespace var popnAnalyticsNamespace
     @Namespace var towerNamespace
     @Namespace var importNamespace
 
@@ -88,6 +93,10 @@ struct UnifiedView: View {
                 } else if selectedGame == .danceDanceRevolution {
                     DDRScoresView(isEditingAnalytics: $isEditingAnalytics) {
                         ddrHeader
+                    }
+                } else if selectedGame == .popn {
+                    PopnScoresView(isEditingAnalytics: $isEditingAnalytics) {
+                        popnHeader
                     }
                 } else {
                     IIDXScoresView(isEditingAnalytics: $isEditingAnalytics) {
@@ -178,6 +187,9 @@ struct UnifiedView: View {
             .navigationDestination(for: DDRAnalyticsPath.self) { path in
                 DDRAnalyticsDestinationView(model: ddrAnalyticsModel, path: path, namespace: ddrAnalyticsNamespace)
             }
+            .navigationDestination(for: PopnAnalyticsPath.self) { path in
+                PopnAnalyticsDestinationView(model: popnAnalyticsModel, path: path, namespace: popnAnalyticsNamespace)
+            }
             .navigationDestination(for: AnalyticsGoalPath.self) { path in
                 switch path {
                 case .detail(let id):
@@ -195,6 +207,8 @@ struct UnifiedView: View {
                     PolarisChordImportView()
                 } else if selectedGame == .danceDanceRevolution {
                     DDRImportView()
+                } else if selectedGame == .popn {
+                    PopnImportView()
                 } else {
                     IIDXImportView()
                 }
@@ -259,6 +273,9 @@ struct UnifiedView: View {
         .onChange(of: selectedGame) { _, newValue in
             if !newValue.supportsSessions {
                 appMode = .imports
+            }
+            if newValue == .popn && !hasSeenPopnNotice {
+                isPresentingPopnNotice = true
             }
         }
         .onChange(of: appMode) { _, _ in
@@ -359,6 +376,13 @@ struct UnifiedView: View {
             }
         } message: {
             Text(storageReportSummary)
+        }
+        .alert("Alert.PopnNotice.Title", isPresented: $isPresentingPopnNotice) {
+            Button("Shared.OK", role: .cancel) {
+                hasSeenPopnNotice = true
+            }
+        } message: {
+            Text("Alert.PopnNotice.Subtitle")
         }
     }
 }

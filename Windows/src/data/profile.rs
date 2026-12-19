@@ -244,6 +244,14 @@ fn refresh_polaris(cookie: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+fn refresh_popn(cookie: &str) -> anyhow::Result<()> {
+    let url = settings::string("PopnProfile.PopnClassIconURL", "");
+    if !url.is_empty() {
+        save_image("PopnClassIcon", &url, cookie);
+    }
+    Ok(())
+}
+
 fn refresh_ddr(cookie: &str) -> anyhow::Result<()> {
     let document = page(&format!("{EAGATE}/game/ddr/{}/playdata/index.html", ddr::SLUG), cookie)?;
     let (header, cell) = (selector("th"), selector("td"));
@@ -280,5 +288,6 @@ pub fn refresh(game: Game, version: i32, cookie: &str, group_id: Option<&str>) -
         Game::SoundVoltex => refresh_sdvx(version, cookie),
         Game::PolarisChord => refresh_polaris(cookie),
         Game::Ddr => refresh_ddr(cookie),
+        Game::Popn => refresh_popn(cookie),
     }
 }

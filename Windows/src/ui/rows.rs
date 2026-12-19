@@ -1,7 +1,7 @@
 use super::glyphs::*;
 use super::theme::*;
 use super::widgets::*;
-use crate::data::db::{DdrRecord, IidxRecord, LevelScore, PolarisRecord, SdvxRecord};
+use crate::data::db::{DdrRecord, IidxRecord, LevelScore, PolarisRecord, PopnRecord, SdvxRecord};
 use crate::data::types::*;
 use crate::l10n::tf;
 use crate::settings;
@@ -269,6 +269,33 @@ pub fn polaris_row(record: &PolarisRecord, p: &Pal) -> Div {
         &record.title,
         played.then(|| hex(polaris::clear_color(&record.clear_type))),
         level_badge(record.difficulty.clone(), &record.level, hex(polaris::difficulty_color(&record.difficulty)), BadgeLayout::Horizontal),
+        meta,
+        p,
+    )
+}
+
+pub fn popn_rank_text(rank: &str, size: f32, p: &Pal) -> GlyphText {
+    let colors: Vec<Hsla> = popn::rank_gradient(rank, p.dark).into_iter().map(hex).collect();
+    glyph_text(rank.to_string(), PLAYLINE, size, GlyphFill::Horizontal(colors))
+}
+
+pub fn popn_level(record: &PopnRecord) -> String {
+    if record.level > 0 { record.level.to_string() } else { "-".to_string() }
+}
+
+pub fn popn_row(record: &PopnRecord, p: &Pal) -> Div {
+    let color = hex(popn::clear_color(record.clear_type()));
+    let meta = record.played().then(|| {
+        let mut meta = meta_row().child(gradient_score(record.score.to_string(), CAPTION));
+        if record.rank != "---" {
+            meta = meta.child(meta_divider(p)).child(popn_rank_text(&record.rank, CAPTION, p));
+        }
+        meta.child(meta_divider(p)).child(clear_label(&popn::medal_abbreviation(&record.medal), color, CAPTION))
+    });
+    game_row(
+        &record.title,
+        record.played().then_some(color),
+        level_badge(record.difficulty.clone(), &popn_level(record), hex(popn::difficulty_color(&record.difficulty)), BadgeLayout::Horizontal),
         meta,
         p,
     )

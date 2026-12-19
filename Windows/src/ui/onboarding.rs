@@ -177,7 +177,7 @@ impl AppView {
         let games: &[Game] = if page == 0 {
             &[Game::IidxArcade, Game::SoundVoltex, Game::Ddr]
         } else {
-            &[Game::IidxArcade, Game::SoundVoltex, Game::Ddr, Game::PolarisChord]
+            &[Game::IidxArcade, Game::SoundVoltex, Game::Ddr, Game::PolarisChord, Game::Popn]
         };
         let suffix = if p.dark { "dark" } else { "light" };
         let game_row = div().flex().flex_wrap().gap(px(12.0)).children(games.iter().map(|game| {

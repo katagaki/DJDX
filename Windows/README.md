@@ -5,8 +5,8 @@ A standalone Windows port of DJDX, written in Rust with [GPUI](https://www.gpui.
 
 ## Features
 
-- Play data for beatmania IIDX (arcade and INFINITAS), SOUND VOLTEX, Polaris Chord and
-  DanceDanceRevolution, with search, filters, sorting and per-chart score viewers.
+- Play data for beatmania IIDX (arcade and INFINITAS), SOUND VOLTEX, Polaris Chord,
+  DanceDanceRevolution and pop'n music, with search, filters, sorting and per-chart score viewers.
 - Import from the e-amusement website through WebView2, from CSV files, or from sample data.
 - Play analysis with goals, IIDX Tower, chart notes and external data sources (BEMANIWiki 2nd,
   Textage, Textage Chart Viewer, bm2dx.com, SDVX譜面保管所), with an in-app Textage chart viewer.

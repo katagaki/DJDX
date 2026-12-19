@@ -24,6 +24,8 @@
     <string name="more_attributions">Attributions</string>
     <string name="more_disclaimer">Disclaimer</string>
     <string name="more_disclaimer_text">This app is not affiliated with KONAMI. KONAMI bears no responsibility for any content shown in this app.</string>
+    <string name="popn_notice_title">A Note on pop\'n music</string>
+    <string name="popn_notice_text">The developer mains beatmania IIDX, so pop\'n music support may have a few rough edges or mistakes. If you spot any issues, feel free to report them via \"Send Feedback…\" in the \"⋮\" menu.</string>
 
     <string name="game_version_sdvx">Version</string>
 

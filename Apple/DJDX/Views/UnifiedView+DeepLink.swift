@@ -109,6 +109,7 @@ extension UnifiedView {
         case "sdvx", "soundvoltex": .soundVoltex
         case "polaris", "polarischord": .polarisChord
         case "ddr", "ddrworld", "dancedancerevolution": .danceDanceRevolution
+        case "popn", "popnmusic": .popn
         default: nil
         }
     }
@@ -162,6 +163,7 @@ extension UnifiedView {
         case .soundVoltex: navigationManager.push(SDVXAnalyticsPath.clearBreakdownDetail)
         case .polarisChord: navigationManager.push(PolarisChordAnalyticsPath.clearBreakdownDetail)
         case .danceDanceRevolution: navigationManager.push(DDRAnalyticsPath.clearBreakdownDetail)
+        case .popn: navigationManager.push(PopnAnalyticsPath.medalBreakdownDetail)
         }
     }
 

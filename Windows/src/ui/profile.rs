@@ -107,6 +107,17 @@ impl AppView {
                 }
                 column = column.child(stats);
             }
+            Game::Popn => {
+                let name = stored("PopnProfile.PlayerName");
+                let class = stored("PopnProfile.PopnClass");
+                if name.is_none() && class.is_none() {
+                    return None;
+                }
+                column = column.child(name_block(name, None, p));
+                if let Some(class) = class {
+                    column = column.child(stat_block(t("Shared.Popn.PopnClass"), class, "PopnClassIcon", p));
+                }
+            }
             Game::Ddr => {
                 let name = stored("DDRProfile.DancerName");
                 let style = self.ddr_style();

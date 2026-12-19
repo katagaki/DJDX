@@ -29,7 +29,7 @@ impl GoalKind {
         match game {
             Game::SoundVoltex | Game::Ddr => &[GoalKind::Rating, GoalKind::ClearCount, GoalKind::GradeCount],
             Game::IidxArcade | Game::IidxInfinitas => &[GoalKind::ClearCount, GoalKind::GradeCount],
-            Game::PolarisChord => &[],
+            Game::PolarisChord | Game::Popn => &[],
         }
     }
 
@@ -98,7 +98,7 @@ fn level_options(game: Game) -> std::ops::RangeInclusive<i32> {
         Game::IidxArcade | Game::IidxInfinitas => 1..=12,
         Game::SoundVoltex => 1..=20,
         Game::Ddr => 1..=19,
-        Game::PolarisChord => 1..=0,
+        Game::PolarisChord | Game::Popn => 1..=0,
     }
 }
 
@@ -434,7 +434,7 @@ impl AppView {
                         histories[index].push((group.import_date, ddr_value(&records, goal)));
                     }
                 }
-                Game::PolarisChord => {}
+                Game::PolarisChord | Game::Popn => {}
             }
         }
         let now = db::now();

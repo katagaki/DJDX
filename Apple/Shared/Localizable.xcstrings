@@ -2474,6 +2474,52 @@
         }
       }
     },
+    "Alert.PopnNotice.Subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The developer mains beatmania IIDX, so pop'n music support may have a few rough edges or mistakes. If you spot any issues, feel free to report them via \"Send Feedback…\" in the \"•••\" menu."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開発者は普段beatmania IIDXをメインにプレイしているため、pop'n musicの対応には細かな誤りや抜けがあるかもしれません。お気づきの点があれば、「•••」メニューの「フィードバックを送信…」からぜひお知らせください。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開發者平常主要遊玩 beatmania IIDX，因此 pop'n music 的支援可能會有不夠完善或有誤的地方。若發現任何問題，歡迎透過「•••」選單中的「傳送意見回饋…」回報。"
+          }
+        }
+      }
+    },
+    "Alert.PopnNotice.Title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Note on pop'n music"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pop'n musicの対応について"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關於 pop'n music 支援"
+          }
+        }
+      }
+    },
     "Alert.Prune.Completed.Title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3221,6 +3267,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "グレード内訳"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "評價分布"
+          }
+        }
+      }
+    },
+    "Analytics.Popn.MedalBreakdown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medal Breakdown"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリアメダル内訳"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "獎牌分布"
+          }
+        }
+      }
+    },
+    "Analytics.Popn.RankBreakdown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rank Breakdown"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ランク内訳"
           }
         },
         "zh-Hant" : {
@@ -13636,6 +13728,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "PA SKILL"
+          }
+        }
+      }
+    },
+    "Shared.Popn.Medal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Medal"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリアメダル"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通關獎牌"
+          }
+        }
+      }
+    },
+    "Shared.Popn.PopnClass" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pop'n Class"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポップンクラス"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pop'n Class"
+          }
+        }
+      }
+    },
+    "Shared.Popn.Rank" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rank"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ランク"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "評價"
           }
         }
       }

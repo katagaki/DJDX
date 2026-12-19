@@ -75,6 +75,7 @@ import com.tsubuzaki.djdxgo.data.external.ExternalDataSource
 import com.tsubuzaki.djdxgo.data.iidx.IIDXPlayType
 import com.tsubuzaki.djdxgo.data.iidx.IIDXVersionInfo
 import com.tsubuzaki.djdxgo.data.polarischord.PolarisChordVersionInfo
+import com.tsubuzaki.djdxgo.data.popn.PopnVersionInfo
 import com.tsubuzaki.djdxgo.data.removeSettings
 import com.tsubuzaki.djdxgo.data.sdvx.SDVXVersion
 import com.tsubuzaki.djdxgo.data.setSetting
@@ -90,12 +91,14 @@ import com.tsubuzaki.djdxgo.ui.analytics.SDVXSuggestionsSection
 import com.tsubuzaki.djdxgo.ui.analytics.IIDXAnalyticsDetailScreen
 import com.tsubuzaki.djdxgo.ui.analytics.IIDXAnalyticsSection
 import com.tsubuzaki.djdxgo.ui.analytics.PolarisChordAnalyticsSection
+import com.tsubuzaki.djdxgo.ui.analytics.PopnAnalyticsSection
 import com.tsubuzaki.djdxgo.ui.analytics.SDVXAnalyticsSection
 import com.tsubuzaki.djdxgo.ui.analytics.TowerDetailScreen
 import com.tsubuzaki.djdxgo.ui.games.DDRScoreViewerScreen
 import com.tsubuzaki.djdxgo.ui.games.DDRScoresScreen
 import com.tsubuzaki.djdxgo.ui.games.PolarisChordScoreViewerScreen
 import com.tsubuzaki.djdxgo.ui.games.PolarisChordScoresScreen
+import com.tsubuzaki.djdxgo.ui.games.PopnScoresScreen
 import com.tsubuzaki.djdxgo.ui.games.SDVXScoreViewerScreen
 import com.tsubuzaki.djdxgo.ui.games.SDVXScoresScreen
 import com.tsubuzaki.djdxgo.ui.iidx.IIDXScoreViewerScreen
@@ -113,6 +116,7 @@ import com.tsubuzaki.djdxgo.ui.profile.DDRDataSourceWarning
 import com.tsubuzaki.djdxgo.ui.profile.DDRProfileHeader
 import com.tsubuzaki.djdxgo.ui.profile.IIDXProfileHeader
 import com.tsubuzaki.djdxgo.ui.profile.PolarisChordProfileHeader
+import com.tsubuzaki.djdxgo.ui.profile.PopnProfileHeader
 import com.tsubuzaki.djdxgo.ui.profile.SDVXProfileHeader
 import com.tsubuzaki.djdxgo.ui.web.SDVXInChartViewerScreen
 import com.tsubuzaki.djdxgo.ui.web.TextageViewerScreen
@@ -121,13 +125,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class PendingDialog { FREE_UP_SPACE, DELETE_WEB, DELETE_SCORE_CODE, DELETE_SCORE, RESET_LAYOUT, DISCLAIMER }
+private enum class PendingDialog { FREE_UP_SPACE, DELETE_WEB, DELETE_SCORE_CODE, DELETE_SCORE, RESET_LAYOUT, DISCLAIMER, POPN_NOTICE }
 
 internal fun gameIconRes(game: Game): Int = when (game) {
     Game.IIDX_ARCADE -> R.drawable.ic_game_iidx
     Game.SOUND_VOLTEX -> R.drawable.ic_game_sdvx
     Game.POLARIS_CHORD -> R.drawable.ic_game_polaris
     Game.DANCE_DANCE_REVOLUTION -> R.drawable.ic_game_ddr
+    Game.POPN -> R.drawable.ic_game_popn
 }
 
 private fun gameNamed(name: String): Game? = when (name.lowercase()) {
@@ -135,6 +140,7 @@ private fun gameNamed(name: String): Game? = when (name.lowercase()) {
     "sdvx", "soundvoltex" -> Game.SOUND_VOLTEX
     "polaris", "polarischord" -> Game.POLARIS_CHORD
     "ddr", "ddrworld", "dancedancerevolution" -> Game.DANCE_DANCE_REVOLUTION
+    "popn", "popnmusic" -> Game.POPN
     else -> null
 }
 
@@ -451,6 +457,7 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
     val ddrPlayStyleValue by context.settingFlow(SettingsKeys.ddrPlayStyle, DDRPlayStyle.SINGLE.value)
         .collectAsState(initial = DDRPlayStyle.SINGLE.value)
     val ddrPlayStyle = DDRPlayStyle.fromValue(ddrPlayStyleValue)
+    val hasSeenPopnNotice by context.settingFlow(SettingsKeys.popnNoticeSeen, false).collectAsState(initial = true)
 
     var isGameMenuExpanded by remember { mutableStateOf(false) }
     var isMoreMenuExpanded by remember { mutableStateOf(false) }
@@ -464,6 +471,7 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
             Game.SOUND_VOLTEX -> container.profileRepository.refreshSDVX(SDVXVersion.fromNumber(sdvxVersionNumber))
             Game.POLARIS_CHORD -> container.profileRepository.refreshPolarisChord()
             Game.DANCE_DANCE_REVOLUTION -> container.profileRepository.refreshDDR()
+            Game.POPN -> container.profileRepository.refreshPopn()
         }
     }
 
@@ -515,6 +523,9 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                                 },
                                 onClick = {
                                     scope.launch { context.setSetting(SettingsKeys.selectedGame, game.id) }
+                                    if (game == Game.POPN && game != selectedGame && !hasSeenPopnNotice) {
+                                        pendingDialog = PendingDialog.POPN_NOTICE
+                                    }
                                 }
                             )
                         }
@@ -530,6 +541,7 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                             Game.SOUND_VOLTEX -> SDVXVersion.fromNumber(sdvxVersionNumber).marketingName
                             Game.POLARIS_CHORD -> PolarisChordVersionInfo.MARKETING_NAME
                             Game.DANCE_DANCE_REVOLUTION -> DDRVersionInfo.MARKETING_NAME
+                            Game.POPN -> PopnVersionInfo.MARKETING_NAME
                         }
                         DropdownMenuItem(
                             text = { Text(versionName) },
@@ -619,6 +631,7 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                                     Game.SOUND_VOLTEX -> SDVXProfileHeader(container, headerModifier)
                                     Game.POLARIS_CHORD -> PolarisChordProfileHeader(container, headerModifier)
                                     Game.DANCE_DANCE_REVOLUTION -> DDRProfileHeader(container, headerModifier)
+                                    Game.POPN -> PopnProfileHeader(container, headerModifier)
                                 }
                             }
                         }
@@ -632,6 +645,7 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                             Game.DANCE_DANCE_REVOLUTION -> DDRAnalyticsSection(
                                 container, ddrPlayStyle, isEditingAnalytics, onNavigate
                             )
+                            Game.POPN -> PopnAnalyticsSection(container, isEditingAnalytics, onNavigate)
                         }
                         if (!isEditingAnalytics) {
                             AnalyticsGoalsSection(
@@ -648,7 +662,7 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                                 Game.SOUND_VOLTEX -> SDVXSuggestionsSection(container, onNavigate)
                                 Game.DANCE_DANCE_REVOLUTION ->
                                     DDRSuggestionsSection(container, ddrPlayStyle, onNavigate)
-                                Game.POLARIS_CHORD -> Unit
+                                Game.POLARIS_CHORD, Game.POPN -> Unit
                             }
                         }
                     }
@@ -686,6 +700,11 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                             onNavigate(Routes.ddrViewer(songIndex, date, style, difficulty))
                         }
                     )
+                    Game.POPN -> PopnScoresScreen(
+                        container = container,
+                        contentPadding = PaddingValues(),
+                        analyticsContent = header
+                    )
                 }
             }
         }
@@ -719,6 +738,7 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                 container.sdvxRepository.deleteAllData()
                 container.polarisChordRepository.deleteAllData()
                 container.ddrRepository.deleteAllData()
+                container.popnRepository.deleteAllData()
                 container.notifyDataChanged()
             }
             Toast.makeText(context, context.getString(R.string.more_delete_score_data_done), Toast.LENGTH_SHORT).show()
@@ -740,6 +760,21 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                 TextButton(onClick = { pendingDialog = null }) { Text(stringResource(R.string.shared_ok)) }
             }
         )
+        PendingDialog.POPN_NOTICE -> {
+            val dismiss = {
+                pendingDialog = null
+                scope.launch { context.setSetting(SettingsKeys.popnNoticeSeen, true) }
+                Unit
+            }
+            AlertDialog(
+                onDismissRequest = dismiss,
+                title = { Text(stringResource(R.string.popn_notice_title)) },
+                text = { Text(stringResource(R.string.popn_notice_text)) },
+                confirmButton = {
+                    TextButton(onClick = dismiss) { Text(stringResource(R.string.shared_ok)) }
+                }
+            )
+        }
         null -> Unit
     }
 }

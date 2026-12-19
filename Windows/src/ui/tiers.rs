@@ -167,6 +167,7 @@ fn tier_code(game: Game) -> &'static str {
         Game::SoundVoltex => "sdvx",
         Game::PolarisChord => "polarischord",
         Game::Ddr => "ddr",
+        Game::Popn => "popn",
     }
 }
 
@@ -306,6 +307,24 @@ impl AppView {
                     badge_color: polaris::difficulty_color(&record.difficulty),
                     grade: if record.grade == "---" { String::new() } else { record.grade.clone() },
                     grade_color: polaris::grade_color(&record.grade),
+                    iidx: None,
+                })
+                .collect(),
+            Game::Popn => self
+                .data
+                .popn
+                .iter()
+                .filter(|record| record.level > 0)
+                .map(|record| TierChart {
+                    id: format!("{}|{}|{}", record.title, record.genre, record.difficulty),
+                    title: record.title.clone(),
+                    level: record.level.to_string(),
+                    lamp: record.played().then(|| popn::clear_color(record.clear_type())),
+                    rainbow: false,
+                    badge: record.difficulty.chars().take(3).collect(),
+                    badge_color: popn::difficulty_color(&record.difficulty),
+                    grade: if record.rank == "---" { String::new() } else { record.rank.clone() },
+                    grade_color: popn::rank_color(&record.rank),
                     iidx: None,
                 })
                 .collect(),

@@ -25,15 +25,17 @@ pub enum Game {
     SoundVoltex,
     PolarisChord,
     Ddr,
+    Popn,
 }
 
 impl Game {
-    pub const ALL: [Game; 5] = [
+    pub const ALL: [Game; 6] = [
         Game::IidxArcade,
         Game::IidxInfinitas,
         Game::SoundVoltex,
         Game::PolarisChord,
         Game::Ddr,
+        Game::Popn,
     ];
 
     pub fn id(self) -> i64 {
@@ -43,6 +45,7 @@ impl Game {
             Game::IidxInfinitas => 2,
             Game::PolarisChord => 3,
             Game::Ddr => 4,
+            Game::Popn => 5,
         }
     }
 
@@ -57,6 +60,7 @@ impl Game {
             Game::SoundVoltex => "SOUND VOLTEX",
             Game::PolarisChord => "ポラリスコード",
             Game::Ddr => "DanceDanceRevolution",
+            Game::Popn => "pop'n music",
         }
     }
 
@@ -67,6 +71,7 @@ impl Game {
             Game::SoundVoltex => "SDVX",
             Game::PolarisChord => "ぽらりこ",
             Game::Ddr => "DDR",
+            Game::Popn => "pop'n",
         }
     }
 
@@ -76,6 +81,7 @@ impl Game {
             Game::SoundVoltex => "sdvx",
             Game::PolarisChord => "polaris",
             Game::Ddr => "ddr",
+            Game::Popn => "popn",
         }
     }
 
@@ -94,6 +100,7 @@ impl Game {
             Game::SoundVoltex => "SDVXScoresView",
             Game::PolarisChord => "PolarisChordScoresView",
             Game::Ddr => "DDRScoresView",
+            Game::Popn => "PopnScoresView",
         }
     }
 }
@@ -599,6 +606,205 @@ pub mod sdvx {
     pub const GRADE_TOP: u32 = 0xEBD6A3;
     pub const GRADE_BOTTOM: u32 = 0xF0B81F;
     pub const GRADE_OUTLINE: u32 = 0x42290F;
+}
+
+pub mod popn {
+    use super::*;
+
+    pub const SLUG: &str = "popn29";
+    pub const VERSION: i32 = 29;
+    pub const MARKETING_NAME: &str = "High Cheers!!";
+    pub const ACCENT_LIGHT: u32 = 0xF59614;
+    pub const ACCENT_DARK: u32 = 0xFFBE3C;
+
+    pub fn profile_page_url() -> String {
+        format!("{EAGATE}/game/popn/{SLUG}/playdata/index.html")
+    }
+
+    pub fn login_redirect_url() -> String {
+        format!(
+            "{EAGATE}/gate/p/login.html?path=https%3A%2F%2Fp.eagate.573.jp%2Fgame%2Fpopn%2F{SLUG}%2Fplaydata%2Findex.html"
+        )
+    }
+
+    pub fn error_page_prefix() -> String {
+        format!("{EAGATE}/game/popn/{SLUG}/error/")
+    }
+
+    pub const DIFFICULTIES: [&str; 4] = ["EASY", "NORMAL", "HYPER", "EX"];
+
+    pub fn difficulty_from_label(label: &str) -> &'static str {
+        match label.trim().to_uppercase().as_str() {
+            "EASY" | "LIGHT" => "EASY",
+            "NORMAL" => "NORMAL",
+            "HYPER" => "HYPER",
+            "EX" => "EX",
+            _ => "",
+        }
+    }
+
+    pub fn difficulty_color(difficulty: &str) -> u32 {
+        match difficulty {
+            "EASY" => BLUE,
+            "NORMAL" => GREEN,
+            "HYPER" => ORANGE,
+            "EX" => RED,
+            _ => GRAY,
+        }
+    }
+
+    pub const CLEAR_TYPES: [&str; 7] =
+        ["PERFECT", "FULL COMBO", "CLEAR", "EASY CLEAR", "ASSIST CLEAR", "FAILED", "NO PLAY"];
+
+    pub fn clear_abbreviation(clear_type: &str) -> &'static str {
+        match clear_type {
+            "PERFECT" => "PFT",
+            "FULL COMBO" => "FC",
+            "CLEAR" => "CLR",
+            "EASY CLEAR" => "EC",
+            "ASSIST CLEAR" => "AC",
+            "FAILED" => "FAIL",
+            _ => "NP",
+        }
+    }
+
+    pub fn clear_sort_index(clear_type: &str) -> usize {
+        CLEAR_TYPES.iter().position(|value| *value == clear_type).unwrap_or(CLEAR_TYPES.len())
+    }
+
+    pub fn clear_color(clear_type: &str) -> u32 {
+        match clear_type {
+            "PERFECT" => YELLOW,
+            "FULL COMBO" => CYAN,
+            "CLEAR" => ORANGE,
+            "EASY CLEAR" => GREEN,
+            "ASSIST CLEAR" => PURPLE,
+            "FAILED" => RED,
+            _ => GRAY,
+        }
+    }
+
+    const MEDALS: [(&str, &str, &str); 12] = [
+        ("a", "PERFECT", ""),
+        ("b", "FULL COMBO", "★"),
+        ("c", "FULL COMBO", "◆"),
+        ("d", "FULL COMBO", "●"),
+        ("e", "CLEAR", "★"),
+        ("f", "CLEAR", "◆"),
+        ("g", "CLEAR", "●"),
+        ("k", "EASY CLEAR", ""),
+        ("l", "ASSIST CLEAR", ""),
+        ("h", "FAILED", "★"),
+        ("i", "FAILED", "◆"),
+        ("j", "FAILED", "●"),
+    ];
+
+    pub fn medal_code(code: &str) -> &'static str {
+        let code = code.to_lowercase();
+        MEDALS.iter().find(|medal| medal.0 == code).map(|medal| medal.0).unwrap_or("none")
+    }
+
+    pub fn medal_clear_type(code: &str) -> &'static str {
+        MEDALS.iter().find(|medal| medal.0 == code).map(|medal| medal.1).unwrap_or("NO PLAY")
+    }
+
+    pub fn medal_abbreviation(code: &str) -> String {
+        let shape = MEDALS.iter().find(|medal| medal.0 == code).map(|medal| medal.2).unwrap_or("");
+        format!("{}{shape}", clear_abbreviation(medal_clear_type(code)))
+    }
+
+    pub fn medal_sort_index(code: &str) -> usize {
+        MEDALS.iter().position(|medal| medal.0 == code).unwrap_or(MEDALS.len())
+    }
+
+    pub const RANKS: [&str; 12] = ["S", "AAA", "AA+", "AA", "A+", "A", "B+", "B", "C", "D", "E", "---"];
+
+    pub fn rank_from_code(code: &str) -> &'static str {
+        match code.to_lowercase().as_str() {
+            "s" => "S",
+            "a3" => "AAA",
+            "a2_plus" => "AA+",
+            "a2" => "AA",
+            "a1_plus" => "A+",
+            "a1" => "A",
+            "b_plus" => "B+",
+            "b" => "B",
+            "c" => "C",
+            "d" => "D",
+            "e" => "E",
+            _ => "---",
+        }
+    }
+
+    pub fn rank_sort_index(rank: &str) -> usize {
+        RANKS.iter().position(|value| *value == rank).unwrap_or(RANKS.len())
+    }
+
+    pub fn rank_color(rank: &str) -> u32 {
+        match rank {
+            "S" => ORANGE,
+            "AAA" => YELLOW,
+            "AA+" | "AA" => 0xD99921,
+            "A+" | "A" => CYAN,
+            "B+" | "B" => BLUE,
+            "C" => INDIGO,
+            "D" => PURPLE,
+            _ => GRAY,
+        }
+    }
+
+    pub fn rank_gradient(rank: &str, dark: bool) -> Vec<u32> {
+        match rank {
+            "S" => {
+                if dark { vec![YELLOW, ORANGE] } else { vec![ORANGE, RED] }
+            }
+            "AAA" | "AA+" | "AA" => vec![0xFFD666, 0xD99921],
+            _ => {
+                if dark { vec![WHITE, CYAN] } else { vec![CYAN, BLUE] }
+            }
+        }
+    }
+
+    const CLASS_CHART_LIMIT: usize = 50;
+
+    pub fn class_point(level: i32, score: i32, medal: &str) -> f64 {
+        if level <= 0 || score < 50000 {
+            return 0.0;
+        }
+        let bonus = match medal_clear_type(medal) {
+            "PERFECT" | "FULL COMBO" => 5000.0,
+            "CLEAR" | "EASY CLEAR" => 3000.0,
+            _ => 0.0,
+        };
+        let raw = (10000.0 * level as f64 + score as f64 - 50000.0 + bonus) / 5440.0;
+        ((raw * 100.0).floor() / 100.0).min(100.0)
+    }
+
+    pub fn class_value(points: impl Iterator<Item = f64>) -> f64 {
+        let mut top: Vec<f64> = points.filter(|point| *point > 0.0).collect();
+        top.sort_by(|a, b| b.total_cmp(a));
+        top.truncate(CLASS_CHART_LIMIT);
+        if top.is_empty() {
+            return 0.0;
+        }
+        ((top.iter().sum::<f64>() / top.len() as f64) * 100.0).floor() / 100.0
+    }
+
+    const CLASS_TIERS: [(f64, &str, u32); 8] = [
+        (91.0, "神", 0xD0203A),
+        (79.0, "仙人", 0xC03050),
+        (68.0, "将軍", 0xC08020),
+        (59.0, "アイドル", 0xB0A010),
+        (46.0, "刑事", 0x209040),
+        (34.0, "番長", 0x1A9080),
+        (21.0, "小学生", 0x2E70C0),
+        (0.0, "にゃんこ", 0x907860),
+    ];
+
+    pub fn class_tier(value: f64) -> (&'static str, u32) {
+        let tier = CLASS_TIERS.iter().find(|tier| value >= tier.0).unwrap_or(&CLASS_TIERS[CLASS_TIERS.len() - 1]);
+        (tier.1, tier.2)
+    }
 }
 
 pub mod polaris {

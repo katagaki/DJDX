@@ -284,6 +284,41 @@ impl AppView {
                     &grades,
                 );
             }
+            Game::Popn => {
+                let records = &self.data.popn[..self.data.played.min(self.data.popn.len())];
+                let clears: Vec<(&str, u32)> =
+                    popn::CLEAR_TYPES.iter().filter(|clear| **clear != "NO PLAY").map(|clear| (*clear, popn::clear_color(clear))).collect();
+                let grades: Vec<(&str, u32)> =
+                    popn::RANKS.iter().filter(|rank| **rank != "---").map(|rank| (*rank, popn::rank_color(rank))).collect();
+                let played: Vec<_> = records.iter().filter(|record| record.played()).collect();
+                let mut clear_counts: HashMap<String, i64> = HashMap::new();
+                let mut grade_counts: HashMap<String, i64> = HashMap::new();
+                for record in &played {
+                    *clear_counts.entry(record.clear_type().to_string()).or_default() += 1;
+                    *grade_counts.entry(record.rank.clone()).or_default() += 1;
+                }
+                let class = popn::class_value(played.iter().map(|record| record.class_point()));
+                data.tiles.push((format!("{class:.2}"), t("Shared.Popn.PopnClass"), Some(popn::class_tier(class).1)));
+                data.tiles.push((played.len().to_string(), t("Analytics.SDVX.TotalCharts"), None));
+                for (clear, color) in &clears {
+                    data.tiles.push((clear_counts.get(*clear).copied().unwrap_or(0).to_string(), popn::clear_abbreviation(clear).to_string(), Some(*color)));
+                }
+                data.breakdowns.push(breakdown(
+                    t("Analytics.Popn.MedalBreakdown"),
+                    clears.iter().map(|(clear, color)| (*clear, popn::clear_abbreviation(clear).to_string(), *color)),
+                    &clear_counts,
+                ));
+                data.breakdowns.push(breakdown(
+                    t("Analytics.Popn.RankBreakdown"),
+                    grades.iter().map(|(grade, color)| (*grade, grade.to_string(), *color)),
+                    &grade_counts,
+                ));
+                data.per_level = per_level(
+                    played.iter().map(|record| (record.level.to_string(), record.clear_type(), record.rank.as_str())),
+                    &clears,
+                    &grades,
+                );
+            }
             _ => {
                 let records = &self.data.ddr[..self.data.played.min(self.data.ddr.len())];
                 let clears: Vec<(&str, u32)> = ddr::CLEAR_ORDER.iter().map(|clear| (*clear, ddr::clear_color(clear, dark))).collect();

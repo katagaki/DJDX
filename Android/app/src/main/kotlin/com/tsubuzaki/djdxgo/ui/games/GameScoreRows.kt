@@ -37,6 +37,9 @@ import com.tsubuzaki.djdxgo.data.sdvx.SDVXClearType
 import com.tsubuzaki.djdxgo.data.sdvx.SDVXGrade
 import com.tsubuzaki.djdxgo.data.sdvx.SDVXSongRecord
 import com.tsubuzaki.djdxgo.ui.common.LevelBadge
+import com.tsubuzaki.djdxgo.data.popn.PopnMedal
+import com.tsubuzaki.djdxgo.data.popn.PopnRank
+import com.tsubuzaki.djdxgo.data.popn.PopnSongRecord
 import com.tsubuzaki.djdxgo.ui.common.LevelBadgeLayout
 import com.tsubuzaki.djdxgo.ui.common.MetaDivider
 import com.tsubuzaki.djdxgo.ui.common.OutlinedText
@@ -44,6 +47,7 @@ import com.tsubuzaki.djdxgo.ui.theme.DDRColors
 import com.tsubuzaki.djdxgo.ui.theme.LineSize
 import com.tsubuzaki.djdxgo.ui.theme.LineWeight
 import com.tsubuzaki.djdxgo.ui.theme.PolarisChordColors
+import com.tsubuzaki.djdxgo.ui.theme.PopnColors
 import com.tsubuzaki.djdxgo.ui.theme.SDVXColors
 import com.tsubuzaki.djdxgo.ui.theme.playline
 import com.tsubuzaki.djdxgo.ui.theme.scoreline
@@ -281,6 +285,53 @@ internal fun PolarisChordScoreRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
+            }
+        } else {
+            null
+        },
+        accessory = null
+    )
+}
+
+@Composable
+internal fun PopnRankText(rank: String, size: TextUnit = LineSize.caption) {
+    Text(
+        text = rank,
+        style = playline(size).merge(
+            TextStyle(brush = PopnColors.rankBrush(rank, isSystemInDarkTheme()))
+        ),
+        maxLines = 1
+    )
+}
+
+@Composable
+internal fun PopnScoreRow(
+    record: PopnSongRecord,
+    verticalPadding: Dp = 8.dp,
+    onClick: (() -> Unit)? = null
+) {
+    val medal = record.medalEnum
+    GameScoreRow(
+        title = record.title,
+        lampColor = if (medal == PopnMedal.NO_PLAY) {
+            Color.Transparent
+        } else {
+            PopnColors.clearTypeColor(record.clearType)
+        },
+        badgeName = record.difficulty,
+        badgeLevel = if (record.level > 0) record.level.toString() else "-",
+        badgeTint = PopnColors.difficultyColor(record.difficulty),
+        verticalPadding = verticalPadding,
+        onClick = onClick,
+        metadata = if (medal != PopnMedal.NO_PLAY) {
+            {
+                GradientScoreText(record.score.toString())
+                if (record.rank != PopnRank.NONE.value) {
+                    MetaDivider()
+                    PopnRankText(record.rank)
+                }
+                MetaDivider()
+                ClearTypeLabel(medal.abbreviation, PopnColors.clearTypeColor(record.clearType))
             }
         } else {
             null

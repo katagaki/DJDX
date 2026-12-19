@@ -68,11 +68,13 @@ import com.tsubuzaki.djdxgo.data.importsummary.ImportSummary
 import com.tsubuzaki.djdxgo.data.importsummary.ImportSummaryEntry
 import com.tsubuzaki.djdxgo.data.importsummary.ImportSummaryRating
 import com.tsubuzaki.djdxgo.data.polarischord.PolarisChordClearType
+import com.tsubuzaki.djdxgo.data.popn.PopnClearType
 import com.tsubuzaki.djdxgo.data.sdvx.SDVXClearType
 import com.tsubuzaki.djdxgo.ui.theme.DDRColors
 import com.tsubuzaki.djdxgo.ui.theme.IIDXColors
 import com.tsubuzaki.djdxgo.ui.theme.Palette
 import com.tsubuzaki.djdxgo.ui.theme.PolarisChordColors
+import com.tsubuzaki.djdxgo.ui.theme.PopnColors
 import com.tsubuzaki.djdxgo.ui.theme.SDVXColors
 import java.util.Locale
 
@@ -197,7 +199,7 @@ private fun ImportSummaryContent(summary: ImportSummary) {
 
 private fun gradeTitle(game: Game): String = when (game) {
     Game.IIDX_ARCADE -> "DJ LEVEL"
-    Game.DANCE_DANCE_REVOLUTION -> "RANK"
+    Game.DANCE_DANCE_REVOLUTION, Game.POPN -> "RANK"
     else -> "GRADE"
 }
 
@@ -364,7 +366,7 @@ private fun ScoreValue(game: Game, score: Int) {
             style = scoreline(LineSize.caption),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Game.DANCE_DANCE_REVOLUTION -> GradientScoreText(text)
+        Game.DANCE_DANCE_REVOLUTION, Game.POPN -> GradientScoreText(text)
     }
 }
 
@@ -378,6 +380,11 @@ private fun GradeValue(game: Game, value: String, darkTheme: Boolean) {
             text = DDRRank.display(value),
             style = playline(LineSize.caption),
             color = DDRColors.rankColor(value, darkTheme)
+        )
+        Game.POPN -> Text(
+            text = value,
+            style = playline(LineSize.caption).merge(TextStyle(brush = PopnColors.rankBrush(value, darkTheme))),
+            maxLines = 1
         )
     }
 }
@@ -409,6 +416,7 @@ private fun difficultyColor(game: Game, difficulty: String): Color = when (game)
     Game.SOUND_VOLTEX -> SDVXColors.difficultyColor(difficulty)
     Game.POLARIS_CHORD -> PolarisChordColors.difficultyColor(difficulty)
     Game.DANCE_DANCE_REVOLUTION -> DDRColors.difficultyColor(difficulty)
+    Game.POPN -> PopnColors.difficultyColor(difficulty)
 }
 
 private fun lampStyle(game: Game, value: String, darkTheme: Boolean): ChangeStyle = when (game) {
@@ -427,5 +435,9 @@ private fun lampStyle(game: Game, value: String, darkTheme: Boolean): ChangeStyl
     Game.DANCE_DANCE_REVOLUTION -> ChangeStyle(
         DDRClearLamp.display(value),
         DDRColors.clearColor(value, darkTheme)
+    )
+    Game.POPN -> ChangeStyle(
+        PopnClearType.fromValue(value)?.abbreviation ?: value,
+        PopnColors.clearTypeColor(value)
     )
 }

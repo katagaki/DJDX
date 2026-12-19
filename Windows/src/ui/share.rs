@@ -4,7 +4,7 @@ use super::glyphs::*;
 use super::rows::*;
 use super::theme::*;
 use super::widgets::*;
-use crate::data::db::{self, DdrRecord, IidxRecord, PolarisRecord, SdvxRecord};
+use crate::data::db::{self, DdrRecord, IidxRecord, PolarisRecord, PopnRecord, SdvxRecord};
 use crate::data::profile;
 use crate::data::types::*;
 use crate::l10n::t;
@@ -24,6 +24,7 @@ pub enum ShareItem {
     Iidx(IidxRecord, IidxLevel, Option<f32>),
     Sdvx(SdvxRecord),
     Polaris(PolarisRecord),
+    Popn(PopnRecord),
     Ddr(DdrRecord),
 }
 
@@ -36,6 +37,7 @@ impl ShareItem {
             }
             ShareItem::Sdvx(record) => (record.level_value(), record.high_score, record.ex_score as f64),
             ShareItem::Polaris(record) => (record.level_value(), record.score, record.rate()),
+            ShareItem::Popn(record) => (record.level as f64, record.score, record.class_point()),
             ShareItem::Ddr(record) => (record.level as f64, record.score, record.score as f64),
         }
     }
@@ -96,6 +98,11 @@ impl ShareProfile {
             Game::PolarisChord => ShareProfile {
                 name: stored("PolarisChordProfile.PlayerName"),
                 ratings: rating("PA SKILL", "PolarisChordProfile.PASkill"),
+                ..Default::default()
+            },
+            Game::Popn => ShareProfile {
+                name: stored("PopnProfile.PlayerName"),
+                ratings: rating(&t("Shared.Popn.PopnClass"), "PopnProfile.PopnClass"),
                 ..Default::default()
             },
         }
@@ -221,6 +228,23 @@ fn share_row(item: &ShareItem, p: &Pal) -> Div {
             (
                 lamp(played.then_some(color), false),
                 level_badge(record.difficulty.clone(), &record.level, hex(polaris::difficulty_color(&record.difficulty)), BadgeLayout::Horizontal),
+                50.0,
+            )
+        }
+        ShareItem::Popn(record) => {
+            column = column.child(game_title(&record.title, 14.0, p));
+            let color = hex(popn::clear_color(record.clear_type()));
+            if record.played() {
+                metrics = metrics.child(gradient_score(record.score.to_string(), SIZE));
+                if record.rank != "---" {
+                    metrics = metrics.child(popn_rank_text(&record.rank, SIZE, p));
+                }
+                metrics = metrics.child(clear_label(&popn::medal_abbreviation(&record.medal), color, SIZE));
+            }
+            column = column.child(metrics);
+            (
+                lamp(record.played().then_some(color), false),
+                level_badge(record.difficulty.clone(), &popn_level(record), hex(popn::difficulty_color(&record.difficulty)), BadgeLayout::Horizontal),
                 50.0,
             )
         }
@@ -465,6 +489,7 @@ impl AppView {
                 (Row::Iidx { record, level, rate }, _) => ShareItem::Iidx(self.data.iidx[record].clone(), level, rate),
                 (Row::Index(index), Game::SoundVoltex) => ShareItem::Sdvx(self.data.sdvx[index].clone()),
                 (Row::Index(index), Game::PolarisChord) => ShareItem::Polaris(self.data.polaris[index].clone()),
+                (Row::Index(index), Game::Popn) => ShareItem::Popn(self.data.popn[index].clone()),
                 (Row::Index(index), _) => ShareItem::Ddr(self.data.ddr[index].clone()),
             })
             .collect()
