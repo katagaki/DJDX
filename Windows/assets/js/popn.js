@@ -12,6 +12,7 @@ async function fetchPopnScoreData(basePath, verAll) {
             const match = finalURL.match(/[?&]err=([0-9]+)/);
             throw { sentinel: match ? match[1] : 'server' };
         }
+        if (!response.ok) { throw new Error('HTTP ' + response.status); }
         const html = await response.text();
         return new DOMParser().parseFromString(html, 'text/html');
     }
@@ -35,6 +36,7 @@ async function fetchPopnScoreData(basePath, verAll) {
             rank = rank || imageCode(img, /rank_([a-z0-9_]+)\.png/);
         });
         const digits = text(cell).replace(/[^0-9]/g, '');
+        if (!digits && !medal && !rank) { throw new Error('Invalid score cell'); }
         return { score: digits ? parseInt(digits, 10) : 0, medal: medal || 'none', rank: rank || 'none' };
     }
 
@@ -71,19 +73,20 @@ async function fetchPopnScoreData(basePath, verAll) {
         const rows = [];
         const legacyRows = doc.querySelectorAll('ul.mu_list_table > li');
         if (legacyRows.length > 0) {
-            legacyRows.forEach(function(li) {
+            legacyRows.forEach(function(li, index) {
+                if (index === 0 && !li.querySelector('a')) { return; }
                 const music = li.querySelector('div.col_music_lv');
                 const scoreEl = li.querySelector('div.col_ex_lv');
-                if (!music || !scoreEl) { return; }
+                if (!music || !scoreEl) { throw new Error('Invalid level row'); }
                 const link = music.querySelector('a');
                 const subDivs = music.querySelectorAll('div');
                 const cell = scoreCell(scoreEl);
                 rows.push({
-                    title: text(link),
+                    song: songID(link), title: text(link),
                     genre: text(subDivs[0]),
                     artist: text(subDivs[1]),
                     difficulty: text(li.querySelector('div.col_normal_lv')),
-                    level: parseInt(text(li.querySelector('div.col_hyper_lv')), 10) || level,
+                    level: parseInt(text(li.querySelector('div.col_hyper_lv')), 10),
                     score: cell.score, medal: cell.medal, rank: cell.rank
                 });
             });
@@ -92,17 +95,45 @@ async function fetchPopnScoreData(basePath, verAll) {
         doc.querySelectorAll('ul.mu_list_lv_table > li').forEach(function(li) {
             if (li.classList.contains('st_th')) { return; }
             const cells = li.children;
-            if (cells.length < 4) { return; }
+            if (cells.length < 4) { throw new Error('Invalid level row'); }
             const link = cells[0].querySelector('a');
             const paras = cells[0].querySelectorAll('p');
             const cell = scoreCell(cells[3]);
             rows.push({
-                title: text(link),
+                song: songID(link), title: text(link),
                 genre: text(paras[0]),
                 artist: text(paras[1]),
                 difficulty: text(cells[1]),
-                level: parseInt(text(cells[2]), 10) || level,
+                level: parseInt(text(cells[2]), 10),
                 score: cell.score, medal: cell.medal, rank: cell.rank
+            });
+        });
+        return rows;
+    }
+
+    function songID(link) {
+        const id = link && new URL(link.getAttribute('href'), location.href).searchParams.get('no');
+        if (!id || !text(link)) { throw new Error('Missing song identity'); }
+        return id;
+    }
+
+    function parseSongPage(doc) {
+        const rows = [];
+        const difficulties = ['でっかポップ君', 'EASY', 'NORMAL', 'HYPER', 'EX'];
+        doc.querySelectorAll('ul.mu_list_table > li').forEach(function(li) {
+            if (li.classList.contains('st_th')) { return; }
+            const cells = li.children;
+            if (cells.length < 6) { throw new Error('Invalid song row'); }
+            const link = cells[0].querySelector('a');
+            const song = songID(link);
+            const paras = cells[0].querySelectorAll('p');
+            difficulties.forEach(function(difficulty, index) {
+                const cell = cells[index + 1];
+                if (text(cell.querySelector('p') || cell) === '-') { return; }
+                rows.push({
+                    song: song, title: text(link), genre: text(paras[0]), artist: text(paras[1]),
+                    difficulty: difficulty, level: 0, ...scoreCell(cell)
+                });
             });
         });
         return rows;
@@ -110,73 +141,83 @@ async function fetchPopnScoreData(basePath, verAll) {
 
     function totalPages(doc) {
         const last = doc.querySelector('select#s_page option:last-child');
-        const value = last ? parseInt(last.value, 10) : 0;
-        return isNaN(value) ? 1 : value + 1;
+        if (!last) { return 1; }
+        const value = Number(last.getAttribute('value'));
+        if (!last.getAttribute('value') || !Number.isInteger(value) || value < 0) {
+            throw new Error('Invalid page count');
+        }
+        return value + 1;
     }
 
-    function levelURL(level, page) {
-        return basePath + '/playdata/mu_lv.html?page=' + page + '&version=' + verAll
-            + '&bemani=0&category=0&keyword=&lv=' + level + '&sort=music&sort_type=up';
+    function pageURL(level, page) {
+        const path = level ? 'mu_lv.html' : 'mu_top.html';
+        return basePath + '/playdata/' + path + '?page=' + page + '&version=' + verAll
+            + '&bemani=0&category=0&keyword=' + (level ? '&lv=' + level : '') + '&sort=music&sort_type=up';
+    }
+
+    function progress(done, total) {
+        if (window.ipc) {
+            window.ipc.postMessage(JSON.stringify({type: 'progress', pages: done}));
+        }
     }
 
     const profile = parseProfile(await fetchDoc(basePath + '/playdata/index.html'));
-
-    const seen = new Set();
-    const rows = [];
+    if (!profile.name) { throw new Error('Missing profile'); }
+    const charts = new Map();
+    const highCheers = basePath.endsWith('/popn29');
+    const total = maxLevel + (highCheers ? 1 : 0);
     let levelsDone = 0;
     let nextLevel = 1;
+    let stopped = false;
 
-    function addRows(pageRows) {
-        pageRows.forEach(function(row) {
-            if (!row.title || !row.difficulty) { return; }
-            const key = row.title + '|' + row.genre + '|' + row.difficulty.toUpperCase();
-            if (seen.has(key)) { return; }
-            seen.add(key);
-            rows.push(row);
-        });
-    }
-
-    async function scrapeLevel(level) {
-        const firstDoc = await fetchDoc(levelURL(level, 0));
-        const firstRows = parseLevelPage(firstDoc, level);
-        addRows(firstRows);
-        if (firstRows.length === 0) { return; }
-        const pages = Math.min(totalPages(firstDoc), 100);
-        for (let page = 1; page < pages; page++) {
-            const pageRows = parseLevelPage(await fetchDoc(levelURL(level, page)), level);
-            if (pageRows.length === 0) { break; }
-            addRows(pageRows);
+    async function scrape(level) {
+        const seen = new Set();
+        let pages = 1;
+        for (let page = 0; page < pages; page++) {
+            if (stopped) { return; }
+            let rows;
+            for (let attempt = 0; ; attempt++) {
+                try {
+                    const doc = await fetchDoc(pageURL(level, page));
+                    if (page === 0) { pages = totalPages(doc); }
+                    rows = level ? parseLevelPage(doc, level) : parseSongPage(doc);
+                    if (!rows.length) { throw new Error('Missing page'); }
+                    break;
+                } catch (error) {
+                    if (error.sentinel || attempt === 2 || stopped) { throw error; }
+                    await new Promise(resolve => setTimeout(resolve, 600 * (attempt + 1)));
+                }
+            }
+            for (const row of rows) {
+                const difficulty = row.difficulty.toUpperCase();
+                row.difficulty = difficulty === 'LIGHT' ? 'EASY' : difficulty;
+                if (level && (row.level !== level || !['EASY', 'NORMAL', 'HYPER', 'EX'].includes(row.difficulty))) {
+                    throw new Error('Unexpected chart');
+                }
+                const key = row.song + '|' + row.difficulty;
+                if (seen.has(key) || (level && charts.has(key))) { throw new Error('Repeated chart'); }
+                seen.add(key);
+                delete row.song;
+                if (!charts.has(key)) { charts.set(key, row); }
+            }
+            progress(levelsDone, total);
         }
+        progress(++levelsDone, total);
     }
 
     async function worker() {
-        while (nextLevel <= maxLevel) {
-            const level = nextLevel++;
-            let lastError = null;
-            for (let attempt = 0; attempt < 3; attempt++) {
-                try {
-                    await scrapeLevel(level);
-                    lastError = null;
-                    break;
-                } catch (error) {
-                    if (error && error.sentinel) { throw error; }
-                    lastError = error;
-                    await new Promise(function(resolve) { setTimeout(resolve, 600 * (attempt + 1)); });
-                }
-            }
-            if (lastError) { throw lastError; }
-            levelsDone++;
-            if (window.ipc) {
-                window.ipc.postMessage(JSON.stringify({type: 'progress', pages: levelsDone}));
-            }
+        while (!stopped && nextLevel <= maxLevel) {
+            await scrape(nextLevel++);
         }
     }
 
-    const workers = [];
-    for (let i = 0; i < workerCount; i++) { workers.push(worker()); }
-    await Promise.all(workers);
-
-    if (rows.length === 0) { return 'ERR:empty'; }
+    try {
+        await Promise.all(Array.from({ length: workerCount }, worker));
+        if (highCheers) { await scrape(0); }
+    } finally {
+        stopped = true;
+    }
+    const rows = Array.from(charts.values());
     return JSON.stringify({ profile: profile, rows: rows });
 }
 

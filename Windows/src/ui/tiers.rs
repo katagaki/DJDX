@@ -316,7 +316,7 @@ impl AppView {
                 .iter()
                 .filter(|record| record.level > 0)
                 .map(|record| TierChart {
-                    id: format!("{}|{}|{}", record.title, record.genre, record.difficulty),
+                    id: format!("{}|{}|{}|{}", record.title, record.genre, record.difficulty, record.level),
                     title: record.title.clone(),
                     level: record.level.to_string(),
                     lamp: record.played().then(|| popn::clear_color(record.clear_type())),

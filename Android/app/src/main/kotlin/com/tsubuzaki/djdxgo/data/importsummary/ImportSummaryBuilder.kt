@@ -261,7 +261,7 @@ class ImportSummaryBuilder(
         latestRecords: List<PopnSongRecord>,
         previousRecords: List<PopnSongRecord>
     ): List<ImportSummaryEntry> {
-        fun key(record: PopnSongRecord) = record.title.compact + "|" + record.genre + "|" + record.difficulty
+        fun key(record: PopnSongRecord) = record.title.compact + "|" + record.genre + "|" + record.difficulty + "|" + record.level
         val previousByKey = previousRecords.associateBy(::key)
         val lampOrder = PopnClearType.sorted.dropLast(2).map { it.value }
         val gradeOrder = PopnRank.sorted.map { it.value }

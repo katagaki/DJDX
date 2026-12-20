@@ -172,7 +172,7 @@ enum TierListChartProvider {
             let medal = record.medalEnum
             let rank = record.rankEnum
             return TierListChart(
-                id: TierListChart.chartID(title: record.title, difficulty: record.difficulty),
+                id: TierListChart.chartID(title: "\(record.title)|\(record.genre)|\(record.level)", difficulty: record.difficulty),
                 title: record.title,
                 level: String(record.level),
                 difficultyLabel: difficulty.abbreviation,

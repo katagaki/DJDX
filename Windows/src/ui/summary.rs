@@ -188,7 +188,7 @@ impl Summary {
                     digits: 2,
                 });
                 if previous_group.is_some() {
-                    let key = |record: &PopnRecord| format!("{}|{}|{}", compact(&record.title), record.genre, record.difficulty);
+                    let key = |record: &PopnRecord| format!("{}|{}|{}|{}", compact(&record.title), record.genre, record.difficulty, record.level);
                     let previous: HashMap<String, PopnRecord> = previous.into_iter().map(|record| (key(&record), record)).collect();
                     let grades = popn::RANKS.len() - 1;
                     for record in latest {

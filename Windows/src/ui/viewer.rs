@@ -141,9 +141,9 @@ impl AppView {
             (Row::Index(index), Game::Popn) => {
                 let record = &self.data.popn[index];
                 data.history =
-                    db::popn_score_history(&record.title, &record.genre, &record.difficulty).into_iter().map(|point| point.1).collect();
+                    db::popn_score_history(&record.title, &record.genre, &record.difficulty, record.level).into_iter().map(|point| point.1).collect();
                 data.links.push(youtube(&format!("pop'n music {} {}", record.title, record.difficulty)));
-                key = format!("{}|{}|{}|{}", self.game.id(), record.title, record.genre, record.difficulty);
+                key = format!("{}|{}|{}|{}|{}", self.game.id(), record.title, record.genre, record.difficulty, record.level);
             }
             (Row::Index(index), _) => {
                 let record = &self.data.ddr[index];

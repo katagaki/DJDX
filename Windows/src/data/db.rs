@@ -721,12 +721,12 @@ pub fn popn_records(group_id: &str) -> Vec<PopnRecord> {
         .collect()
 }
 
-pub fn popn_score_history(title: &str, genre: &str, difficulty: &str) -> Vec<(i64, f64)> {
+pub fn popn_score_history(title: &str, genre: &str, difficulty: &str, level: i32) -> Vec<(i64, f64)> {
     score_history(
         "SELECT g.import_date, r.score FROM popn_song_record r JOIN popn_import_group g
-         ON r.group_id = g.id WHERE r.title = ?1 AND r.genre = ?2 AND r.difficulty = ?3 AND r.medal != 'none'
+         ON r.group_id = g.id WHERE r.title = ?1 AND r.genre = ?2 AND r.difficulty = ?3 AND r.level = ?4 AND r.medal != 'none'
          ORDER BY g.import_date",
-        &[title, genre, difficulty],
+        &[title, genre, difficulty, &level.to_string()],
     )
 }
 

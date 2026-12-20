@@ -294,7 +294,7 @@ object ChartAnalytics {
             newEntries(
                 latest = records,
                 previous = previous,
-                key = { "${it.title.compact}|${it.genre}|${it.difficulty}" },
+                key = { "${it.title.compact}|${it.genre}|${it.difficulty}|${it.level}" },
                 title = { it.title },
                 level = { it.level.toString() },
                 difficulty = { it.difficulty },

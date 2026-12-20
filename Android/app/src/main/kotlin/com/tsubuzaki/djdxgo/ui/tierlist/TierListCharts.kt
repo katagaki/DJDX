@@ -134,7 +134,7 @@ suspend fun loadTierListCharts(
             .map { record ->
                 val grade = if (record.rank == PopnRank.NONE.value) "" else record.rank
                 TierListChart(
-                    id = tierListChartID(record.title, record.difficulty),
+                    id = tierListChartID("${record.title}|${record.genre}|${record.level}", record.difficulty),
                     title = record.title,
                     level = record.level.toString(),
                     difficultyLabel = PopnDifficulty.fromValue(record.difficulty)?.abbreviation.orEmpty(),

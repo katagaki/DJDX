@@ -23,6 +23,7 @@ object PopnVersionInfo {
 }
 
 enum class PopnDifficulty(val value: String) {
+    DEKKA("でっかポップ君"),
     EASY("EASY"),
     NORMAL("NORMAL"),
     HYPER("HYPER"),
@@ -30,6 +31,7 @@ enum class PopnDifficulty(val value: String) {
 
     val abbreviation: String
         get() = when (this) {
+            DEKKA -> "でっか"
             EASY -> "E"
             NORMAL -> "N"
             HYPER -> "H"
@@ -40,6 +42,7 @@ enum class PopnDifficulty(val value: String) {
         fun fromValue(value: String): PopnDifficulty? = entries.firstOrNull { it.value == value }
 
         fun fromLabel(label: String): PopnDifficulty? = when (label.trim().uppercase()) {
+            "でっかポップ君" -> DEKKA
             "EASY", "LIGHT" -> EASY
             "NORMAL" -> NORMAL
             "HYPER" -> HYPER

@@ -631,10 +631,11 @@ pub mod popn {
         format!("{EAGATE}/game/popn/{SLUG}/error/")
     }
 
-    pub const DIFFICULTIES: [&str; 4] = ["EASY", "NORMAL", "HYPER", "EX"];
+    pub const DIFFICULTIES: [&str; 5] = ["でっかポップ君", "EASY", "NORMAL", "HYPER", "EX"];
 
     pub fn difficulty_from_label(label: &str) -> &'static str {
         match label.trim().to_uppercase().as_str() {
+            "でっかポップ君" => "でっかポップ君",
             "EASY" | "LIGHT" => "EASY",
             "NORMAL" => "NORMAL",
             "HYPER" => "HYPER",

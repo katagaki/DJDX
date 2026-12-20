@@ -125,7 +125,7 @@ final class PopnAnalyticsModel {
         ranks: [String: [PopnNewRankEntry]]
     ) {
         func key(_ record: PopnSongRecord) -> String {
-            "\(record.titleCompact())|\(record.genre)|\(record.difficulty)"
+            "\(record.titleCompact())|\(record.genre)|\(record.difficulty)|\(record.level)"
         }
 
         var previousByKey: [String: PopnSongRecord] = [:]

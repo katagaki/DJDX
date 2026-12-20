@@ -265,6 +265,15 @@ private class WebImporterController(
         }
 
         @JavascriptInterface
+        fun onPopnProgress(token: String, done: Int, total: Int) {
+            handler.post {
+                if (hasResolved || watchdog == null || token != expectedToken || total <= 0) return@post
+                startWatchdog(isTower = false)
+                onProgressChanged(done.coerceIn(0, total) * 90 / total)
+            }
+        }
+
+        @JavascriptInterface
         fun onScrapeProgress(pages: Int) {
             handler.post { onProgressChanged(min(90, pages * 90 / 52)) }
         }

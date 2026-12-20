@@ -34,7 +34,7 @@ enum PopnImportSummaryBuilder {
         previousRecords: [PopnSongRecord]
     ) -> [ImportSummaryEntry] {
         func key(_ record: PopnSongRecord) -> String {
-            "\(record.titleCompact())|\(record.genre)|\(record.difficulty)"
+            "\(record.titleCompact())|\(record.genre)|\(record.difficulty)|\(record.level)"
         }
         let previousByKey = Dictionary(
             previousRecords.map { (key($0), $0) },
