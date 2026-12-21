@@ -1,25 +1,11 @@
+import CoreImage
 import CoreML
 import ImageIO
-import UIKit
 import Vision
-
-struct DetectedRegion: Sendable {
-    let label: String
-    let text: String
-    let box: CGRect
-    let confidence: Float
-    var recognitionFailed: Bool = false
-}
 
 enum IIDXResultReaderError: Error {
     case modelUnavailable
     case invalidImage
-}
-
-private struct RawDetection: Sendable {
-    let label: String
-    let confidence: Float
-    let box: CGRect
 }
 
 enum IIDXResultReader {
@@ -35,26 +21,12 @@ enum IIDXResultReader {
         "notes_count", "combo_break"
     ]
 
-    private static let classNames = [
-        "dj_level_now", "dj_level_prev", "clear_type_now", "clear_type_prev",
-        "score_now", "score_prev", "score_delta", "miss_count_now", "miss_count_prev",
-        "miss_count_delta", "pacemaker_aa", "judge_pgreat", "judge_great", "judge_good",
-        "judge_bad", "judge_poor", "song_title", "song_artist", "difficulty_label",
-        "notes_count", "stage_label", "combo_break"
-    ]
-
-    private static func className(for identifier: String) -> String {
-        if let index = Int(identifier), classNames.indices.contains(index) {
-            return classNames[index]
-        }
-        return identifier
-    }
-
     nonisolated(unsafe) private static let vnModel: VNCoreMLModel? = {
         let configuration = MLModelConfiguration()
         configuration.computeUnits = .all
-        guard let detector = try? IIDXResultDetector(configuration: configuration) else { return nil }
-        return try? VNCoreMLModel(for: detector.model)
+        guard let url = Bundle.main.url(forResource: "IIDXResultDetector", withExtension: "mlmodelc"),
+              let detector = try? MLModel(contentsOf: url, configuration: configuration) else { return nil }
+        return try? VNCoreMLModel(for: detector)
     }()
 
     nonisolated(unsafe) private static var didPrewarm = false
@@ -102,11 +74,80 @@ enum IIDXResultReader {
     }
 
     static func detect(cgImage image: CGImage) async throws -> [DetectedRegion] {
+        let original = try await readRegions(image)
+        func value(_ key: String, in rows: [DetectedRegion]) -> Int? {
+            rows.first { $0.label == key }.flatMap { Int($0.text) }
+        }
+        guard let score = value("score_now", in: original),
+              let perfect = value("judge_pgreat", in: original) else { return original }
+        let skewed = image.width > image.height * 2 && score == 0 && perfect == 0
+        let truncated = score > 0 && score < 2 * perfect && image.width < 900
+        guard skewed || truncated else { return original }
+
+        let context = CIContext(options: [.workingColorSpace: NSNull()])
+        func retry(scale: CGFloat = 1, shear: CGFloat = 0, contrast: Double = 1) async throws -> [DetectedRegion] {
+            let transformed = CIImage(cgImage: image)
+                .transformed(by: CGAffineTransform(a: 1, b: 0, c: -shear, d: scale, tx: 0, ty: 0))
+                .applyingFilter("CIColorControls", parameters: ["inputContrast": contrast])
+            guard let cg = context.createCGImage(transformed, from: transformed.extent) else { return [] }
+            return try await readRegions(cg)
+        }
+        var result = original
+        func assign(_ key: String, _ number: Int) {
+            let box = original.first { $0.label == key }?.box ?? .zero
+            result.removeAll { $0.label == key }
+            result.append(DetectedRegion(label: key, text: String(number), box: box, confidence: 0))
+        }
+        let enhanced = try await retry(contrast: 2.5)
+        if truncated {
+            guard let ex = value("score_now", in: enhanced), let pg = value("judge_pgreat", in: enhanced),
+                  let great = value("judge_great", in: original), ex == 2 * pg + great,
+                  pg > perfect, pg % 1000 == perfect else { return original }
+            assign("score_now", ex)
+            assign("judge_pgreat", pg)
+            let shifted = try await retry(scale: 1.5, shear: 0.25, contrast: 2.5)
+            for key in ["judge_good", "judge_bad", "judge_poor"] where value(key, in: original) == nil {
+                if let number = value(key, in: shifted) { assign(key, number) }
+            }
+        } else {
+            let stretched = try await retry(scale: 1.5)
+            let aligned = try await retry(scale: 1.5, shear: 0.25)
+            let tall = try await retry(scale: 2, shear: 0.25)
+            guard let ex = value("score_now", in: tall), let great = value("judge_great", in: aligned),
+                  ex > great, (ex - great).isMultiple(of: 2),
+                  let good = value("judge_good", in: aligned), good == value("judge_good", in: stretched),
+                  let bad = value("judge_bad", in: aligned), bad == value("judge_bad", in: stretched),
+                  let poor = value("judge_poor", in: enhanced),
+                  let style = stretched.first(where: { $0.label == "play_style" }),
+                  ex <= 10000, great > 0, good >= 0, bad >= 0, poor >= 0,
+                  original.allSatisfy({ $0.label != "play_style" || $0.text == style.text }) else { return original }
+            assign("score_now", ex)
+            assign("judge_pgreat", (ex - great) / 2)
+            assign("judge_great", great)
+            assign("judge_good", good)
+            assign("judge_bad", bad)
+            assign("judge_poor", poor)
+            assign("miss_count_now", bad + poor)
+            result.removeAll { $0.label == "play_style" || $0.label == "dj_level_now" }
+            result.append(DetectedRegion(label: style.label, text: style.text, box: style.box, confidence: 0))
+        }
+        return result
+    }
+
+    private static func readRegions(_ image: CGImage) async throws -> [DetectedRegion] {
         guard let vnModel else { throw IIDXResultReaderError.modelUnavailable }
 
-        let detections = bestPerLabel(try await runDetection(vnModel: vnModel, image: image))
+        let detections = try await IIDXResultDetection.detect(model: vnModel, image: image)
 
         var regions: [DetectedRegion] = []
+        if let notes = detections.first(where: { $0.label == "notes_count" }),
+           let style = IIDXPlayStyleRecognizer.recognize(
+               in: image, notes: notes.box,
+               score: detections.first(where: { $0.label == "score_now" })?.box,
+               difficulty: detections.first(where: { $0.label == "difficulty_label" })?.box
+           ) {
+            regions.append(style)
+        }
         for detection in detections {
             let (text, failed) = await read(detection, in: image)
             regions.append(DetectedRegion(
@@ -117,70 +158,170 @@ enum IIDXResultReader {
                 recognitionFailed: failed
             ))
         }
-        return regions
+        if !regions.contains(where: { $0.label == "play_style" }),
+           let difficulty = regions.first(where: { $0.label == "difficulty_label" }),
+           let score = regions.first(where: { $0.label == "score_now" }) {
+            let notes = regions.first { $0.label == "notes_count" }
+            var badge = notes?.text.uppercased().prefix(while: { $0.isLetter }) ?? ""
+            if let notes, notes.confidence > 0, difficulty.confidence > 0,
+               score.box.midX > notes.box.maxX,
+               notes.box.minX - difficulty.box.maxX > 1.15 * notes.box.width,
+               abs(notes.box.midY - difficulty.box.midY) < notes.box.height {
+                let box = notes.box.offsetBy(dx: -notes.box.width, dy: 0)
+                if let crop = crop(box, from: image, tight: true) {
+                    let result = await ocrText(enlarged(crop), languages: IIDXSessionTextRecognizer.numericLanguages)
+                    if ["NORMAL", "HYPER", "ANOTHER", "LEGGENDARIA"].contains(where: result.text.uppercased().contains),
+                       let index = regions.firstIndex(where: { $0.label == "difficulty_label" }) {
+                        regions[index] = DetectedRegion(label: difficulty.label, text: result.text, box: box, confidence: 0)
+                        badge = "SP"
+                    }
+                }
+            } else if let notes, notes.box.maxX < difficulty.box.minX, score.box.midX > difficulty.box.maxX {
+                badge = "SP"
+            } else if difficulty.text.uppercased() == "DP" || badge.hasPrefix("DP") {
+                badge = "DP"
+            } else if badge != "SP", badge != "DP", notes?.confidence == 0 {
+                let box = difficulty.box
+                let width = box.width * 0.7
+                let left = CGRect(x: box.minX - width, y: box.minY, width: width, height: box.height)
+                if let crop = crop(left, from: image, tight: true) {
+                    let result = await ocrText(enlarged(crop), languages: IIDXSessionTextRecognizer.numericLanguages)
+                    badge = result.text.uppercased().prefix(while: { $0.isLetter })
+                }
+            }
+            if badge == "SP" || badge == "DP" {
+                let style = badge == "DP" ? "DP" : score.box.midX < difficulty.box.midX ? "SP 1P" : "SP 2P"
+                regions.append(DetectedRegion(label: "play_style", text: style, box: difficulty.box, confidence: 0))
+            }
+        }
+        if !regions.contains(where: { ["play_style", "notes_count", "difficulty_label"].contains($0.label) }),
+           let title = regions.first(where: { $0.label == "song_title" }),
+           let score = regions.first(where: { $0.label == "score_now" }),
+           title.box.midY < 0.15, title.box.midX < 0.45, score.box.midX > 0.6 {
+            regions.append(DetectedRegion(label: "play_style", text: "SP 2P", box: title.box, confidence: 0))
+        }
+        if let index = regions.firstIndex(where: { $0.label == "notes_count" }),
+           let title = regions.first(where: { $0.label == "song_title" })?.text,
+           title.isEmpty || title.uppercased() == "FAILED",
+           let crop = crop(regions[index].box, from: image, tight: true),
+           let count = await IIDXDigitRecognizer.recognize(cgImage: enlarged(crop)),
+           (100...5000).contains(count),
+           let score = regions.first(where: { $0.label == "score_now" }).flatMap({ Int($0.text) }),
+           score <= count * 2,
+           let old = Int(regions[index].text.prefix(while: { $0.isNumber })), old < score / 2 {
+            let original = regions[index]
+            regions[index] = DetectedRegion(label: original.label, text: String(count), box: original.box,
+                                            confidence: original.confidence)
+        }
+        if let index = regions.firstIndex(where: { $0.label == "score_now" }),
+           let score = crop(regions[index].box, from: image, tight: true),
+           let corrected = await IIDXEXScore.correction(for: regions, crop: score) {
+            let original = regions[index]
+            regions[index] = DetectedRegion(label: original.label, text: String(corrected),
+                                            box: original.box, confidence: original.confidence)
+        }
+        if !regions.contains(where: { $0.label == "clear_type_now" && !$0.text.isEmpty }),
+           let previous = regions.first(where: { $0.label == "clear_type_prev" }),
+           let score = regions.first(where: { $0.label == "score_now" })?.box,
+           let best = regions.first(where: { $0.label == "score_prev" })?.box, score.midX > best.midX {
+            let box = previous.box.offsetBy(dx: score.midX - best.midX, dy: score.midY - best.midY)
+            if let crop = crop(box, from: image, tight: false) {
+                let retry = await ocrText(enlarged(crop), languages: IIDXSessionTextRecognizer.numericLanguages)
+                if !retry.text.isEmpty {
+                    regions.removeAll { $0.label == "clear_type_now" }
+                    regions.append(DetectedRegion(label: "clear_type_now", text: retry.text, box: box, confidence: 0))
+                }
+            }
+        }
+        if let index = regions.firstIndex(where: { $0.label == "clear_type_now" }),
+           let score = regions.first(where: { $0.label == "score_now" })?.box,
+           let best = regions.first(where: { $0.label == "score_prev" })?.box,
+           score.midX > best.midX {
+            let current = regions[index].box
+            let previous = regions.first(where: { $0.label == "clear_type_prev" })?.box ?? current
+            let overlaps = previous.contains(CGPoint(x: current.midX, y: current.midY))
+            if score.midX - best.midX > previous.width * 0.75,
+               current.maxX < score.minX || (overlaps && previous.midX < score.minX) {
+                let box = previous.offsetBy(dx: score.midX - best.midX, dy: score.midY - best.midY)
+                    .insetBy(dx: -previous.width * 0.16, dy: -previous.height * 0.25)
+                if let crop = crop(box, from: image, tight: true) {
+                    let retry = await ocrText(enlarged(crop), languages: IIDXSessionTextRecognizer.numericLanguages)
+                    if !retry.text.isEmpty {
+                        regions[index] = DetectedRegion(label: "clear_type_now", text: retry.text, box: box, confidence: 0)
+                    }
+                }
+            }
+        }
+        return await IIDXJudgementReader.refine(regions, in: image)
     }
 
-    private static func read(_ detection: RawDetection, in image: CGImage) async -> (text: String, failed: Bool) {
-        guard let crop = crop(detection.box, from: image) else { return ("", false) }
+    private static func read(_ detection: IIDXResultDetection, in image: CGImage) async -> (text: String, failed: Bool) {
+        let tight = IIDXDigitRecognizer.tightLabels.contains(detection.label)
+        guard let crop = crop(detection.box, from: image, tight: tight) else { return ("", false) }
         if detection.label == "dj_level_now" {
             let aspectRatio = (detection.box.width * CGFloat(image.width))
                 / max(1, detection.box.height * CGFloat(image.height))
             let grade = await IIDXRankRecognizer.classify(cgImage: crop)
             return (IIDXRankRecognizer.resolveAFamily(grade, aspectRatio: aspectRatio) ?? "", false)
         }
-        if titleLabels.contains(detection.label) {
-            return await ocrText(crop, languages: IIDXSessionTextRecognizer.titleLanguages)
+        if detection.label == "notes_count" {
+            let text = await ocrText(enlarged(crop), languages: IIDXSessionTextRecognizer.numericLanguages)
+            if text.text.range(of: #"[0-9]{3,4}"#, options: .regularExpression) != nil { return text }
+            if let digits = crop.cropping(to: CGRect(x: 0, y: 0, width: crop.width / 2, height: crop.height)),
+               let value = await IIDXDigitRecognizer.recognize(cgImage: digits) {
+                if value >= 100 { return (String(value), false) }
+                return await ocrText(enlarged(digits), languages: IIDXSessionTextRecognizer.numericLanguages)
+            }
+            return text
+        }
+        if titleLabels.contains(detection.label) || detection.label == "difficulty_label" {
+            let languages = titleLabels.contains(detection.label)
+                ? IIDXSessionTextRecognizer.titleLanguages : IIDXSessionTextRecognizer.numericLanguages
+            let result = await ocrText(crop, languages: languages)
+            if result.text.isEmpty || (detection.label == "song_title" && result.text.count == 1),
+               let tightCrop = Self.crop(detection.box, from: image, tight: true) {
+                let retry = await ocrText(enlarged(tightCrop), languages: languages)
+                if retry.text.count > result.text.count { return retry }
+            }
+            return result
+        }
+        if detection.label.hasPrefix("judge_"), image.width <= 640 {
+            let box = detection.box
+            let inset = box.insetBy(dx: -0.1 * box.width, dy: 0.1 * box.height)
+            if detection.label == "judge_good", let adjusted = Self.crop(inset, from: image, tight: true),
+               let value = await IIDXDigitRecognizer.recognize(cgImage: enlarged(adjusted)) {
+                return (String(value), false)
+            }
+            let large = enlarged(crop)
+            let text = await ocrText(large, languages: IIDXSessionTextRecognizer.numericLanguages)
+            if let value = Int(text.text), (0...9999).contains(value) { return text }
+            if let value = await IIDXDigitRecognizer.recognize(cgImage: large) { return (String(value), false) }
         }
         if digitLabels.contains(detection.label),
            let value = await IIDXDigitRecognizer.recognize(cgImage: crop) {
             return (String(value), false)
         }
-        return await ocrText(crop, languages: IIDXSessionTextRecognizer.numericLanguages)
-    }
-
-    // MARK: - Vision
-
-    private static func runDetection(vnModel: VNCoreMLModel,
-                                     image: CGImage) async throws -> [RawDetection] {
-        try await withCheckedThrowingContinuation { continuation in
-            let request = VNCoreMLRequest(model: vnModel) { request, error in
-                if let error {
-                    continuation.resume(throwing: error)
-                    return
-                }
-                let results = (request.results as? [VNRecognizedObjectObservation] ?? [])
-                    .compactMap { observation -> RawDetection? in
-                        guard let label = observation.labels.first else { return nil }
-                        return RawDetection(label: className(for: label.identifier),
-                                            confidence: label.confidence,
-                                            box: observation.boundingBox)
-                    }
-                continuation.resume(returning: results)
-            }
-            request.imageCropAndScaleOption = .scaleFill
-            let handler = VNImageRequestHandler(cgImage: image, orientation: .up, options: [:])
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    try handler.perform([request])
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
+        let result = await ocrText(crop, languages: IIDXSessionTextRecognizer.numericLanguages)
+        if detection.label == "clear_type_now", result.text.uppercased().contains("M-CLEAR"),
+           let tightCrop = Self.crop(detection.box, from: image, tight: true) {
+            let retry = await ocrText(tightCrop, languages: IIDXSessionTextRecognizer.numericLanguages)
+            if retry.text.uppercased().contains("H-CLEAR") { return retry }
         }
-    }
-
-    private static func bestPerLabel(_ detections: [RawDetection]) -> [RawDetection] {
-        var best: [String: RawDetection] = [:]
-        for detection in detections {
-            if let existing = best[detection.label], existing.confidence >= detection.confidence {
-                continue
-            }
-            best[detection.label] = detection
-        }
-        return Array(best.values)
+        return result
     }
 
     // MARK: - Per-region OCR
+
+    private static func enlarged(_ crop: CGImage) -> CGImage {
+        let width = min(2048, crop.width * 96 / crop.height)
+        guard crop.height < 96, width > 0, let context = CGContext(
+            data: nil, width: width, height: 96, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return crop }
+        context.interpolationQuality = .high
+        context.draw(crop, in: CGRect(x: 0, y: 0, width: width, height: 96))
+        return context.makeImage() ?? crop
+    }
 
     private static func ocrText(_ crop: CGImage, languages: [String]) async -> (text: String, failed: Bool) {
         let lines: [OCRLine]
@@ -197,9 +338,9 @@ enum IIDXResultReader {
         return (text, false)
     }
 
-    private static func crop(_ box: CGRect, from image: CGImage) -> CGImage? {
+    private static func crop(_ box: CGRect, from image: CGImage, tight: Bool) -> CGImage? {
         let width = CGFloat(image.width), height = CGFloat(image.height)
-        let padX = box.width * 0.06, padY = box.height * 0.10
+        let padX = tight ? 0 : box.width * 0.06, padY = tight ? 0 : box.height * 0.10
         let minX = max(0, (box.minX - padX)) * width
         let maxX = min(1, (box.maxX + padX)) * width
         // Vision boxes use a bottom-left origin; CGImage cropping uses top-left.
@@ -213,12 +354,11 @@ enum IIDXResultReader {
     // MARK: - Image
 
     private static func uprightCGImage(from data: Data, maxDimension: CGFloat) -> CGImage? {
-        guard let image = UIImage(data: data) else { return nil }
-        let scale = min(maxDimension / image.size.width, maxDimension / image.size.height, 1.0)
-        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        let format = UIGraphicsImageRendererFormat.default()
-        format.scale = 1.0
-        let renderer = UIGraphicsImageRenderer(size: size, format: format)
-        return renderer.image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }.cgImage
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxDimension
+        ] as CFDictionary)
     }
 }

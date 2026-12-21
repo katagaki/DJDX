@@ -159,7 +159,7 @@ actor IIDXSessionCaptureProcessor {
             byKey[key] = IIDXSongCandidate(
                 id: existing.id, title: existing.title, compact: existing.compact,
                 playType: existing.playType, difficulties: mergedDifficulties,
-                noteCounts: mergedNoteCounts
+                noteCounts: mergedNoteCounts, artist: existing.artist
             )
         }
         return Array(byKey.values)
@@ -202,7 +202,8 @@ extension IIDXSessionCaptureProcessor {
                 compact: title.compact,
                 playType: playType,
                 difficulties: difficulties,
-                noteCounts: scoreNoteCounts(row, double: playType == .double)
+                noteCounts: scoreNoteCounts(row, double: playType == .double),
+                artist: row[columns.srArtist]
             ))
         }
         return candidates
