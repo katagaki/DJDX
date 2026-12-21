@@ -18,21 +18,26 @@ struct IIDXAttemptRow: View {
                     Divider()
                         .frame(maxHeight: 14.0)
                     IIDXScoreText(play.exScore)
+                    if let low = play.minHeartRate, let high = play.maxHeartRate {
+                        Divider()
+                            .frame(maxHeight: 14.0)
+                        HStack(spacing: 3.0) {
+                            Image(systemName: "heart.fill")
+                                .font(.caption2)
+                                .foregroundStyle(.red)
+                            Text(verbatim: low == high ? "\(low)" : "\(low)–\(high)")
+                                .font(.scoreline(.caption))
+                                .foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("Sessions.Detail.HeartRate"))
+                        .accessibilityValue(Text(verbatim: "\(low)–\(high)"))
+                    }
                 }
                 .font(.caption)
             }
             .padding(.vertical, 10.0)
-            Spacer(minLength: 8.0)
-            if let low = play.minHeartRate, let high = play.maxHeartRate {
-                Label {
-                    Text(verbatim: "\(low)–\(high)")
-                } icon: {
-                    Image(systemName: "heart.fill")
-                        .foregroundStyle(.pink)
-                }
-                .font(.caption.bold().monospacedDigit())
-                .foregroundStyle(.secondary)
-            }
+            Spacer(minLength: 0.0)
         }
     }
 }
