@@ -1,13 +1,79 @@
 import Foundation
 import SwiftSoup
 
-enum ExternalDataSourceID: String, CaseIterable {
+enum ExternalDataSourceID: String, CaseIterable, Identifiable {
     case textage
     case textageChartViewer
     case sdvxIn
     case wikiIidx
     case bm2dx
     case wikiDdr
+
+    var id: Self { self }
+}
+
+@MainActor
+@Observable
+final class ExternalDataPrefetcher {
+    enum Status: Equatable {
+        case idle
+        case downloading(Double)
+        case completed(Int)
+        case failed
+    }
+
+    static let shared = ExternalDataPrefetcher()
+
+    static let orderedSources: [ExternalDataSourceID] = [
+        .textageChartViewer,
+        .textage,
+        .sdvxIn,
+        .wikiIidx,
+        .wikiDdr,
+        .bm2dx
+    ]
+
+    private(set) var statuses: [ExternalDataSourceID: Status] = [:]
+    private var tasks: [ExternalDataSourceID: Task<Void, Never>] = [:]
+
+    func status(for source: ExternalDataSourceID) -> Status {
+        statuses[source] ?? .idle
+    }
+
+    func startIfNeeded(iidxVersion: IIDXVersion) {
+        for source in Self.orderedSources {
+            if case .downloading = status(for: source) { continue }
+            if case .completed = status(for: source) { continue }
+            tasks[source]?.cancel()
+            tasks[source] = Task {
+                let existing = await ExternalDataReloader.entryCount(for: source)
+                if existing > 0 {
+                    statuses[source] = .completed(existing)
+                    tasks[source] = nil
+                    return
+                }
+                await download(source, iidxVersion: iidxVersion)
+            }
+        }
+    }
+
+    func retry(_ source: ExternalDataSourceID, iidxVersion: IIDXVersion) {
+        if case .downloading = status(for: source) { return }
+        tasks[source]?.cancel()
+        tasks[source] = Task {
+            await download(source, iidxVersion: iidxVersion)
+        }
+    }
+
+    private func download(_ source: ExternalDataSourceID, iidxVersion: IIDXVersion) async {
+        statuses[source] = .downloading(0.0)
+        let count = await ExternalDataReloader.reload(source, iidxVersion: iidxVersion) { done, total in
+            let progress = total > 0 ? Double(done) / Double(total) : 0.0
+            self.statuses[source] = .downloading(progress)
+        }
+        statuses[source] = count > 0 ? .completed(count) : .failed
+        tasks[source] = nil
+    }
 }
 
 @MainActor
@@ -32,6 +98,17 @@ struct ExternalDataReloader {
             NotificationCenter.default.post(name: .externalDataChanged, object: nil)
         }
         return count
+    }
+
+    static func entryCount(for id: ExternalDataSourceID) async -> Int {
+        switch id {
+        case .textage: await IIDXReader().textageChartCount()
+        case .textageChartViewer: await IIDXReader().textageChartViewerChartCount()
+        case .sdvxIn: await SDVXReader().sdvxInChartCount()
+        case .wikiIidx: await IIDXReader().bemaniWikiSongCount()
+        case .bm2dx: await IIDXReader().chartRadarDataCount()
+        case .wikiDdr: await DDRMetadataImporter().songMetaCount()
+        }
     }
 
     static func delete(_ id: ExternalDataSourceID) async {

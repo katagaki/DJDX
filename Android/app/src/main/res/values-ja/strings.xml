@@ -111,6 +111,8 @@
     <string name="onboarding_after_blurb">e-amusementからインポートすると、自己ベストの更新と成長の推移を確認できます。</string>
     <string name="onboarding_share_title">記録をシェアする</string>
     <string name="onboarding_share_blurb">スコアやマイ難易度表を画像にして、SNSなどに手軽にシェアできます。</string>
+    <string name="onboarding_data_title">譜面データを準備する</string>
+    <string name="onboarding_data_blurb">曲レベルやノーツ数、ノーツレーダーなどの外部データをダウンロードします。ダウンロード中でもそのまま始められ、残りはバックグラウンドで完了します。</string>
     <string name="onboarding_skip">スキップ</string>
     <string name="onboarding_next">次へ</string>
 </resources>

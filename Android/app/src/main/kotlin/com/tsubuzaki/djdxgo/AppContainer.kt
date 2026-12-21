@@ -6,6 +6,7 @@ import com.tsubuzaki.djdxgo.data.DJDXDatabase
 import com.tsubuzaki.djdxgo.data.analytics.AnalyticsGoalEvaluator
 import com.tsubuzaki.djdxgo.data.analytics.AnalyticsStore
 import com.tsubuzaki.djdxgo.data.ddr.DDRRepository
+import com.tsubuzaki.djdxgo.data.external.ExternalDataPrefetcher
 import com.tsubuzaki.djdxgo.data.external.ExternalDataReloader
 import com.tsubuzaki.djdxgo.data.iidx.IIDXChartAnalyzer
 import com.tsubuzaki.djdxgo.data.iidx.IIDXRepository
@@ -35,6 +36,9 @@ class AppContainer(context: Context) {
     val externalDataDao = database.externalDataDao()
     val ddrRepository = DDRRepository(database.ddrDao(), externalDataDao)
     val externalDataReloader = ExternalDataReloader(externalDataDao)
+    val externalDataPrefetcher by lazy {
+        ExternalDataPrefetcher(context.applicationContext, externalDataReloader, ::notifyDataChanged)
+    }
     val analyticsStore = AnalyticsStore(database, ddrRepository)
     val importSummaryBuilder = ImportSummaryBuilder(iidxRepository, sdvxRepository, polarisChordRepository, ddrRepository)
     val goalEvaluator = AnalyticsGoalEvaluator(context.applicationContext, database, ddrRepository)

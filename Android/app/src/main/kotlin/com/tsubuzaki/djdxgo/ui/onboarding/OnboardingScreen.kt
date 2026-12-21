@@ -20,14 +20,21 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,6 +57,9 @@ import com.tsubuzaki.djdxgo.data.analytics.AnalyticsGoal
 import com.tsubuzaki.djdxgo.data.analytics.AnalyticsGoalKind
 import com.tsubuzaki.djdxgo.data.analytics.AnalyticsGoalPoint
 import com.tsubuzaki.djdxgo.data.analytics.AnalyticsGoalProgress
+import com.tsubuzaki.djdxgo.data.external.ExternalDataPrefetchStatus
+import com.tsubuzaki.djdxgo.data.external.ExternalDataPrefetcher
+import com.tsubuzaki.djdxgo.data.external.ExternalDataSource
 import com.tsubuzaki.djdxgo.data.iidx.IIDXClearType
 import com.tsubuzaki.djdxgo.data.iidx.IIDXLevel
 import com.tsubuzaki.djdxgo.data.iidx.IIDXLevelScore
@@ -71,6 +81,7 @@ import com.tsubuzaki.djdxgo.ui.share.ShareCardWidth
 import com.tsubuzaki.djdxgo.ui.share.iidxShareCardEntry
 import com.tsubuzaki.djdxgo.ui.theme.LineSize
 import com.tsubuzaki.djdxgo.ui.theme.playline
+import java.text.NumberFormat
 import java.util.Locale
 import kotlinx.coroutines.launch
 
@@ -80,7 +91,11 @@ private enum class OnboardingPage(val titleRes: Int, val blurbRes: Int, val game
         listOf(Game.IIDX_ARCADE, Game.SOUND_VOLTEX, Game.DANCE_DANCE_REVOLUTION)
     ),
     AFTER(R.string.onboarding_after_title, R.string.onboarding_after_blurb, Game.entries),
-    SHARE(R.string.onboarding_share_title, R.string.onboarding_share_blurb, Game.entries)
+    SHARE(R.string.onboarding_share_title, R.string.onboarding_share_blurb, Game.entries),
+    DATA(
+        R.string.onboarding_data_title, R.string.onboarding_data_blurb,
+        listOf(Game.IIDX_ARCADE, Game.SOUND_VOLTEX, Game.DANCE_DANCE_REVOLUTION)
+    )
 }
 
 private class SampleChart(
@@ -138,12 +153,15 @@ private fun sampleEntry(sample: SampleChart, previousScore: Int? = null, lamp: B
     )
 
 @Composable
-fun OnboardingScreen(onContinue: () -> Unit) {
+fun OnboardingScreen(prefetcher: ExternalDataPrefetcher, onContinue: () -> Unit) {
     val pages = OnboardingPage.entries
     val pagerState = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
     val isLastPage = pagerState.currentPage == pages.lastIndex
     val accent = MaterialTheme.colorScheme.primary
+    LaunchedEffect(Unit) {
+        prefetcher.startIfNeeded()
+    }
     Surface(Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -170,7 +188,7 @@ fun OnboardingScreen(onContinue: () -> Unit) {
                 }
             }
             HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { index ->
-                OnboardingPageContent(pages[index])
+                OnboardingPageContent(pages[index], prefetcher)
             }
             Column(
                 modifier = Modifier
@@ -212,7 +230,7 @@ fun OnboardingScreen(onContinue: () -> Unit) {
 }
 
 @Composable
-private fun OnboardingPageContent(page: OnboardingPage) {
+private fun OnboardingPageContent(page: OnboardingPage, prefetcher: ExternalDataPrefetcher) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -260,6 +278,7 @@ private fun OnboardingPageContent(page: OnboardingPage) {
                 OnboardingPage.BEFORE -> BeforePreview()
                 OnboardingPage.AFTER -> AfterPreview()
                 OnboardingPage.SHARE -> SharePreview()
+                OnboardingPage.DATA -> DataPreview(prefetcher)
             }
         }
     }
@@ -382,4 +401,106 @@ private fun SharePreview() {
                 .clip(RoundedCornerShape(16.dp))
         )
     }
+}
+
+@Composable
+private fun DataPreview(prefetcher: ExternalDataPrefetcher) {
+    val statuses by prefetcher.statuses.collectAsState()
+    val numberFormat = remember { NumberFormat.getIntegerInstance() }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PreviewHeader(stringResource(R.string.external_title))
+        Column {
+            HorizontalDivider()
+            ExternalDataPrefetcher.orderedSources.forEach { source ->
+                val status = statuses[source] ?: ExternalDataPrefetchStatus.Idle
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = externalSourceName(source),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = externalSourceDetail(source),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                    when (status) {
+                        ExternalDataPrefetchStatus.Idle -> {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        }
+                        is ExternalDataPrefetchStatus.Downloading -> {
+                            if (status.progress > 0f && status.progress < 1f) {
+                                CircularProgressIndicator(
+                                    progress = { status.progress },
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            }
+                        }
+                        is ExternalDataPrefetchStatus.Completed -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = numberFormat.format(status.count),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = Color(0xFF34C759),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        ExternalDataPrefetchStatus.Failed -> {
+                            IconButton(
+                                onClick = { prefetcher.retry(source) },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = stringResource(R.string.external_update_data),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                HorizontalDivider()
+            }
+        }
+    }
+}
+
+@Composable
+private fun externalSourceName(source: ExternalDataSource): String = when (source) {
+    ExternalDataSource.TEXTAGE_CHART_VIEWER -> stringResource(R.string.external_textage_chart_viewer_name)
+    ExternalDataSource.TEXTAGE -> stringResource(R.string.external_textage_name)
+    ExternalDataSource.SDVX_IN -> stringResource(R.string.external_sdvxin_name)
+    ExternalDataSource.WIKI_IIDX, ExternalDataSource.WIKI_DDR -> stringResource(R.string.external_bemaniwiki_name)
+    ExternalDataSource.BM2DX -> stringResource(R.string.external_bm2dx_name)
+}
+
+@Composable
+private fun externalSourceDetail(source: ExternalDataSource): String = when (source) {
+    ExternalDataSource.TEXTAGE_CHART_VIEWER, ExternalDataSource.TEXTAGE, ExternalDataSource.SDVX_IN ->
+        stringResource(R.string.external_chart_index)
+    ExternalDataSource.WIKI_IIDX -> "beatmania IIDX"
+    ExternalDataSource.WIKI_DDR -> "DanceDanceRevolution"
+    ExternalDataSource.BM2DX -> stringResource(R.string.external_bm2dx_description)
 }

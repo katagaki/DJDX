@@ -161,6 +161,7 @@ fun DJDXApp() {
 
     if (onboardingSeen.isEmpty()) {
         OnboardingScreen(
+            prefetcher = container.externalDataPrefetcher,
             onContinue = {
                 scope.launch { context.setSetting(SettingsKeys.onboardingLastSeenVersion, "1.0") }
             }
