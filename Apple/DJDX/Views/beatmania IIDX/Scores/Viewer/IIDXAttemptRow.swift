@@ -38,29 +38,32 @@ struct IIDXHeartRateText: View {
     var low: Int
     var high: Int
 
-    private var lowColor: Color {
-        colorScheme == .dark ? .red.mix(with: .white, by: 0.45) : .red.mix(with: .orange, by: 0.35)
+    private var fill: LinearGradient {
+        LinearGradient(
+            colors: colorScheme == .dark
+                ? [.red.mix(with: .white, by: 0.55), .red]
+                : [.red.mix(with: .orange, by: 0.5), .red.mix(with: .black, by: 0.1)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
     }
 
     var body: some View {
         HStack(spacing: 4.0) {
             Image(systemName: "heart.fill")
                 .font(.caption2)
-                .foregroundStyle(LinearGradient(colors: [lowColor, .red], startPoint: .top, endPoint: .bottom))
             HStack(spacing: 3.0) {
                 if low != high {
                     Text(verbatim: "\(low)")
-                        .foregroundStyle(lowColor)
                     Capsule()
-                        .fill(LinearGradient(colors: [lowColor, .red], startPoint: .leading, endPoint: .trailing))
                         .frame(width: 8.0, height: 2.0)
                         .opacity(0.6)
                 }
                 Text(verbatim: "\(high)")
-                    .foregroundStyle(.red)
             }
             .font(.scoreline(.caption))
         }
+        .foregroundStyle(fill)
         .shadow(color: .red.opacity(colorScheme == .dark ? 0.6 : 0.0), radius: 3.0)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Sessions.Detail.HeartRate"))
