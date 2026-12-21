@@ -10,7 +10,6 @@ struct AnalyticsView: View {
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    @AppStorage("ScoresView.Source") private var source = IIDXScoreScope.all
     @AppStorage(IIDXPlayDataSection.orderKey) private var sectionOrder = ""
     @Bindable var model: AnalyticsModel
     var sessionStore: IIDXSessionStore
@@ -395,9 +394,6 @@ struct AnalyticsView: View {
                 Task { await reload() }
             }
             .onChange(of: filters) { _, _ in
-                Task { await reload() }
-            }
-            .onChange(of: source) { _, _ in
                 Task { await reload() }
             }
             .onReceive(NotificationCenter.default.publisher(for: .dataImported)) { _ in

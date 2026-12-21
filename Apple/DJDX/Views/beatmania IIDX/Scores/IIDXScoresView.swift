@@ -20,7 +20,6 @@ struct IIDXScoresView<Header: View>: View {
     @AppStorage(wrappedValue: .lastPlayDate, "ScoresView.SortOrder") var sortMode: SortMode
     @AppStorage(wrappedValue: .descending, "ScoresView.SortDirection") var sortOrder: SortOrder
 
-    @AppStorage("ScoresView.Source") var source = IIDXScoreScope.all
     @State var provisional: [String: [IIDXLevel: Int]] = [:]
     @State var requestID = UUID()
     @State var songRecords: [IIDXSongRecord]?
@@ -67,7 +66,7 @@ struct IIDXScoresView<Header: View>: View {
     }
 
     var conditionsForReload: [String] {
-        [source.rawValue, isShowingOnlyPlayDataWithScores.description,
+        [isShowingOnlyPlayDataWithScores.description,
          difficultiesToShow.map { String($0.rawValue) }.sorted().joined(separator: ","),
          levelsToShow.map { $0.rawValue }.sorted().joined(separator: ","),
          clearTypesToShow.map { $0.rawValue }.sorted().joined(separator: ","),

@@ -29,14 +29,13 @@ extension IIDXScoresView {
         let version = iidxVersion
         let id = UUID()
         requestID = id
-        let scope = IIDXScoreScope.current(version: version)
         Task {
             let (unified, songCompactTitles, noteCounts, clearRates) = await Self.fetchDisplayData(
-                actor: actor, version: version, filters: filters, sortOptions: sortOptions, scope: scope
+                actor: actor, version: version, filters: filters, sortOptions: sortOptions
             )
             guard requestID == id else { return }
             withAnimation(.smooth.speed(2.0)) {
-                provisional = scope == .all ? unified.provisional : [:]
+                provisional = unified.provisional
                 self.songRecordClearRates = clearRates
                 self.songRecords = unified.records
                 self.songCompactTitles = songCompactTitles
@@ -48,12 +47,13 @@ extension IIDXScoresView {
     }
 
     nonisolated private static func fetchDisplayData(
-        actor: IIDXReader, version: IIDXVersion, filters: FilterOptions, sortOptions: SortOptions, scope: IIDXScoreScope
+        actor: IIDXReader, version: IIDXVersion, filters: FilterOptions, sortOptions: SortOptions
     ) async -> (
         IIDXUnifiedScores, [String: IIDXSong], [String: IIDXNoteCount], [IIDXSongRecord: [IIDXLevel: Float]]
     ) {
+        let includesSessions = version.includesSessions
         var query = filters
-        if scope != .imported {
+        if includesSessions {
             query.onlyPlayDataWithScores = false
             query.clearTypes = []
             query.djLevels = []
@@ -63,14 +63,15 @@ extension IIDXScoresView {
         }
         let importFilters = query
         async let songCompactTitlesTask = actor.songCompactTitles()
-        let imports = scope == .sessions ? [] : await actor.songRecords(
+        let imports = await actor.songRecords(
             on: .now,
             version: version,
             filters: importFilters,
             sortOptions: sortOptions,
             includeUnplayedCatalog: !filters.onlyPlayDataWithScores
         ) ?? []
-        let plays = scope == .imported ? [] : IIDXPlaySessionsDatabase.shared.reviewedPlays(playType: filters.playType)
+        let plays = includesSessions
+            ? IIDXPlaySessionsDatabase.shared.reviewedPlays(playType: filters.playType) : []
         let metadata = plays.isEmpty ? [:] : await actor.songMetadata()
         var unified = IIDXUnifiedScores.merge(imports: imports, plays: plays, metadata: metadata)
         if filters.onlyPlayDataWithScores {

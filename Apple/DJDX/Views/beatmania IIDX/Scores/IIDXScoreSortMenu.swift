@@ -36,8 +36,6 @@ struct ScoreFilterSheet: View {
     @State private var draggedSection: IIDXPlayDataSection?
     @State private var dropSection: IIDXPlayDataSection?
     @AppStorage("Sessions.Visible") private var sessionsVisible = true
-    @AppStorage("ScoresView.Source") private var source = IIDXScoreScope.all
-    @AppStorage("Global.IIDX.Version") private var version = IIDXVersion.zinrai
     var onReset: () -> Void
 
     @AppStorage(wrappedValue: true, "ScoresView.BeginnerLevelHidden") var isBeginnerLevelHidden: Bool
@@ -83,7 +81,6 @@ extension ScoreFilterSheet {
         djLevelsToShow = []
         versionsToShow = []
         isSystemChangingFilterAndSort = false
-        if Game.stored.supportsSessions { source = .all }
         onReset()
     }
 
@@ -97,14 +94,6 @@ extension ScoreFilterSheet {
                     Text("Shared.Filter")
                         .sectionListHeader()
                         .padding(.top, 6.0)
-                    if Game.stored.supportsSessions && version == .zinrai {
-                        Picker("Scores.Source", selection: $source) {
-                            Text("Shared.All").tag(IIDXScoreScope.all)
-                            Text("Scores.Source.Imported").tag(IIDXScoreScope.imported)
-                            Text("ViewTitle.Sessions").tag(IIDXScoreScope.sessions)
-                        }
-                        .pickerStyle(.segmented)
-                    }
                     filterGroups
                     Text("More.PlayDataDisplay.Header")
                         .sectionListHeader()

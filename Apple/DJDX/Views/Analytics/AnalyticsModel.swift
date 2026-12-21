@@ -79,8 +79,7 @@ final class AnalyticsModel {
         dataState = .loading
         let id = UUID()
         reloadID = id
-        let scope = IIDXScoreScope.current(version: iidxVersion)
-        let importGroups = scope == .sessions ? [] : await fetcher.importGroups(for: iidxVersion)
+        let importGroups = await fetcher.importGroups(for: iidxVersion)
         await withTaskGroup(of: ReloadResult.self) { group in
             group.addTask {
                 let result = await IIDXReader().aggregatedCounts(
@@ -102,7 +101,7 @@ final class AnalyticsModel {
             }
         }
         guard id == reloadID else { return }
-        if scope != .imported {
+        if iidxVersion.includesSessions {
             let snapshots = await Self.sessionSnapshots(after: importGroups.last, playType: playType, filters: filters)
             guard id == reloadID else { return }
             for snapshot in snapshots {
