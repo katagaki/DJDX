@@ -1537,7 +1537,7 @@ dependencies = [
 
 [[package]]
 name = "djdx"
-version = "34.4.4"
+version = "34.5.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
