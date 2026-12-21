@@ -4,6 +4,11 @@ import Vision
 
 enum IIDXDigitRecognizer {
 
+    static let tightLabels: Set<String> = [
+        "score_now", "score_prev", "score_delta", "miss_count_now", "notes_count",
+        "judge_pgreat", "judge_great", "judge_good", "judge_bad", "judge_poor"
+    ]
+
     static let modelName = "IIDXDigitsDetector"
     static let confidenceThreshold: Float = 0.25
 
@@ -19,43 +24,35 @@ enum IIDXDigitRecognizer {
 
     static func recognize(cgImage: CGImage) async -> Int? {
         guard let vnModel else { return nil }
-        let digits = ((try? await run(vnModel: vnModel, image: cgImage)) ?? [])
-            .filter { $0.confidence >= confidenceThreshold }
-            .sorted { $0.minX < $1.minX }
-            .compactMap { Int($0.identifier) }
-            .filter { (0...9).contains($0) }
+        let candidates = ((try? await run(vnModel: vnModel, image: cgImage)) ?? [])
+            .filter { $0.confidence >= confidenceThreshold && $0.identifier.count == 1 && Int($0.identifier) != nil }
+            .sorted { $0.confidence > $1.confidence }
+        var selected: [DigitBox] = []
+        for candidate in candidates {
+            let overlaps = selected.contains {
+                $0.box.intersection(candidate.box).width > min($0.box.width, candidate.box.width) * 0.55
+            }
+            if !overlaps { selected.append(candidate) }
+        }
+        let digits = selected.sorted { $0.box.midX < $1.box.midX }
+            .map(\.identifier)
         guard !digits.isEmpty else { return nil }
-        return Int(digits.map(String.init).joined())
+        return Int(digits.joined())
     }
 
     private struct DigitBox: Sendable {
         let identifier: String
         let confidence: Float
-        let minX: CGFloat
+        let box: CGRect
     }
 
     private static func run(vnModel: VNCoreMLModel, image: CGImage) async throws -> [DigitBox] {
-        try await withCheckedThrowingContinuation { continuation in
-            let request = VNCoreMLRequest(model: vnModel) { request, error in
-                if let error { continuation.resume(throwing: error); return }
-                let results = (request.results as? [VNRecognizedObjectObservation] ?? [])
-                    .compactMap { observation -> DigitBox? in
-                        guard let label = observation.labels.first else { return nil }
-                        return DigitBox(identifier: label.identifier,
-                                        confidence: label.confidence,
-                                        minX: observation.boundingBox.minX)
-                    }
-                continuation.resume(returning: results)
-            }
-            request.imageCropAndScaleOption = .scaleFit
-            let handler = VNImageRequestHandler(cgImage: image, orientation: .up, options: [:])
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    try handler.perform([request])
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
+        let request = VNCoreMLRequest(model: vnModel)
+        request.imageCropAndScaleOption = .scaleFit
+        try VNImageRequestHandler(cgImage: image).perform([request])
+        return (request.results as? [VNRecognizedObjectObservation] ?? []).compactMap { observation in
+            guard let label = observation.labels.first else { return nil }
+            return DigitBox(identifier: label.identifier, confidence: label.confidence, box: observation.boundingBox)
         }
     }
 }

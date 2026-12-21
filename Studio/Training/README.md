@@ -15,13 +15,71 @@ beside the Swift studio app — *not* inside `Training/`.
     DigitDetector/  cropped numeric fields       → DJDXDigitsDetector  (per-digit detector)
 ```
 
-The three models compose: the **result detector** locates ROIs on a full photo;
+The original three models compose: the **result detector** locates ROIs on a full photo;
 the **rank classifier** reads each `dj_level_*` crop into `F…AAA`; the **digit
 detector** reads every numeric crop digit-by-digit (replacing Apple Vision OCR for
 numbers). DJLevels/DigitDetector crops are produced *by* the result-detector export
 (`--emit-crops-to-outputs` → `../Outputs/crops/{DJLevels,DigitDetector}/`); you copy
 them into the matching `Inputs/` folder and label them in the app's DJ Level /
 DigitDetector modes.
+
+## Sessions photo evaluation
+
+The Apple reader also uses `IIDXPlayStyleClassifier`, a 40 × 40 grayscale Core ML
+classifier. It reads the badge immediately left of the notes count. DP is valid
+on either side. For SP, the score panel's position relative to the badge
+distinguishes 1P and 2P. Both map to the single-play chart.
+
+Run the local benchmark on macOS from `Studio/Training` with Xcode installed.
+
+```sh
+scripts/evaluate_sessions.sh ../Inputs/Sessions/all.tsv
+```
+
+The headerless manifest has four tab-separated columns per photo — split,
+image path relative to the manifest, layout (`SP 1P`, `SP 2P` or `DP`) and
+integer EX score. Use `-` for an unreadable field to count the photo as a miss.
+The evaluator compiles all four Apple models in a temporary directory, then
+runs the production photo reader, parser and recovery logic. Keep the following local
+files beside the manifest.
+
+* `charts.tsv` contains one row per song, with the title followed by nine
+  difficulty numbers (SP B/N/H/A/L, DP N/H/A/L) and nine note counts in the
+  same order. Use zero for unavailable values.
+* Optional `artists.json` maps titles to artist strings, simulating imported play data.
+* `records.json` maps image paths to arrays of layout, catalog title, level
+  code, difficulty number, clear type, DJ level, EX score, miss count,
+  PGREAT, GREAT, GOOD, BAD and POOR. Use JSON numbers for counts and null for
+  obscured fields. Use an empty object for layout and EX evaluation alone.
+
+Layout and EX must both match, including the parsed SP/DP mode. Complete
+records also require a matched song and every labeled field to agree. Partial
+records are counted separately. Keep the training and development splits
+separate from unseen photos. Live frame accumulation is outside this test.
+
+Build the local Sessions catalog from saved BEMANIWiki HTML pages. Each
+edition takes the returning song list, returning note counts and new song
+list in that order. Supply the newest edition first. Additional editions
+provide fallback titles for historical results. No artist file is required.
+
+```sh
+uv run python scripts/build_session_catalog.py \
+  --edition old-songs.html old-notes.html new-songs.html \
+  ../Inputs/Sessions/charts.tsv
+```
+
+To retrain, put local PNG crops in `../Inputs/Sessions/train/{SP,DP,unknown}/`.
+Use upright photos. With the notes box height as one unit, take a square 1.8
+units wide centered half a unit left of the box's left edge at its vertical
+midpoint. Use adjacent text, numbers and background for the unknown class.
+Keep all crops from any given photo in the same split.
+
+```sh
+uv run python scripts/train_play_style.py ../Inputs/Sessions/train ../Outputs/IIDXPlayStyleClassifier.mlpackage
+```
+
+Photos, source URLs, manifests and crops stay under the ignored Inputs folder.
+The scripts require no network access once dependencies are installed.
 
 ## Architecture
 

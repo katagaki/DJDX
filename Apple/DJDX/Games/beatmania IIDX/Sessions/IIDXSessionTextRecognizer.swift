@@ -24,18 +24,7 @@ enum IIDXSessionTextRecognizer {
                           orientation: CGImagePropertyOrientation = .up,
                           languages: [String]) async throws -> [OCRLine] {
         try await withCheckedThrowingContinuation { continuation in
-            let request = VNRecognizeTextRequest { request, error in
-                if let error {
-                    continuation.resume(throwing: error)
-                    return
-                }
-                let observations = request.results as? [VNRecognizedTextObservation] ?? []
-                let lines: [OCRLine] = observations.compactMap { observation in
-                    guard let candidate = observation.topCandidates(1).first else { return nil }
-                    return OCRLine(text: candidate.string, box: observation.boundingBox)
-                }
-                continuation.resume(returning: lines)
-            }
+            let request = VNRecognizeTextRequest()
             request.recognitionLevel = .accurate
             request.usesLanguageCorrection = false
             request.recognitionLanguages = supportedLanguages(languages, request: request)
@@ -48,6 +37,11 @@ enum IIDXSessionTextRecognizer {
             DispatchQueue.global(qos: .userInitiated).async {
                 do {
                     try handler.perform([request])
+                    let lines: [OCRLine] = (request.results ?? []).compactMap { observation in
+                        guard let candidate = observation.topCandidates(1).first else { return nil }
+                        return OCRLine(text: candidate.string, box: observation.boundingBox)
+                    }
+                    continuation.resume(returning: lines)
                 } catch {
                     continuation.resume(throwing: error)
                 }
