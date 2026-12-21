@@ -8,9 +8,30 @@ struct IIDXScoreSection: View {
     var score: IIDXLevelScore
     var noteCount: Int?
     var playType: IIDXPlayType
+    var attempts: [IIDXCapturedPlay] = []
     var chartRadarData: ChartRadarData?
 
-    @State private var scoreHistory: [Date: Int] = [:]
+    @State private var imported: [Date: IIDXLevelScore] = [:]
+
+    private var scoreHistory: [Date: Int] {
+        var history: [Date: Int] = [:]
+        var previous = Date.distantPast
+        for date in imported.keys.sorted() {
+            guard let value = imported[date] else { continue }
+            let captured = attempts.contains {
+                $0.level == score.level && $0.difficulty == value.difficulty &&
+                $0.captureDate > previous && $0.captureDate <= date && $0.exScore == value.score &&
+                $0.perfectGreat == value.perfectGreatCount && $0.great == value.greatCount
+            }
+            if !captured { history[date] = value.score }
+            previous = date
+        }
+        for play in attempts where play.level == score.level {
+            history[play.captureDate] = play.exScore
+        }
+        return history
+    }
+
     @State private var communitySnapshot: LampChartSnapshot?
     @State private var communitySource: String = LampServer.currentSource
 
@@ -20,7 +41,7 @@ struct IIDXScoreSection: View {
         scoreSection()
             .task {
                 if score.djLevelEnum() != .none {
-                    await reloadScoreHistory()
+                    imported = await fetcher.chartHistory(title: songTitle, playType: playType, level: score.level)
                 }
             }
             .loadLampSnapshot(
@@ -95,34 +116,5 @@ struct IIDXScoreSection: View {
             ScoreHistoryThreshold(label: "AA", value: maxScore * 7.0 / 9.0, color: .gray, opacity: 0.55),
             ScoreHistoryThreshold(label: "A", value: maxScore * 6.0 / 9.0, color: .teal, opacity: 0.4)
         ]
-    }
-
-    func reloadScoreHistory() async {
-        // Get list of scores for this song
-        let songRecordsForSong = await fetcher.songRecordsForSong(title: songTitle)
-
-        // Get import groups for mapping dates
-        let allImportGroups = await fetcher.allImportGroups()
-        var importGroupDates: [String: Date] = [:]
-        for group in allImportGroups {
-            importGroupDates[group.id] = group.importDate
-        }
-
-        // Get import group IDs for this song's records
-        let importGroupIDs = await fetcher.songRecordImportGroupIDs(for: songTitle)
-
-        var recordImportGroups: [(IIDXSongRecord, String)] = []
-        for (index, record) in songRecordsForSong.enumerated() where index < importGroupIDs.count {
-            recordImportGroups.append((record, importGroupIDs[index]))
-        }
-
-        // Dictionarize list of scores
-        scoreHistory = recordImportGroups.reduce(into: [:] as [Date: Int], { partialResult, pair in
-            let (songRecord, groupID) = pair
-            if let importDate = importGroupDates[groupID],
-               let levelScore = songRecord.score(for: score.level), levelScore.score > 0 {
-                partialResult[importDate] = levelScore.score
-            }
-        })
     }
 }

@@ -41,35 +41,8 @@ struct IIDXScoreRow<Accessory: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 8.0) {
-            // Leading Clear Lamp
-            VStack {
-                switch score.clearType {
-                case "FULLCOMBO CLEAR":
-                    LinearGradient(
-                        gradient: Gradient(colors: [
-                            Color.red,
-                            Color.orange,
-                            Color.yellow,
-                            Color.green,
-                            Color.blue,
-                            Color.indigo,
-                            Color.purple
-                        ]),
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                case "CLEAR": Color.cyan
-                case "EASY CLEAR": Color.green
-                case "ASSIST CLEAR": Color.purple
-                case "HARD CLEAR": colorScheme == .dark ? Color.white : Color.gray
-                case "EX HARD CLEAR": Color.orange
-                case "FAILED": Color.red
-                default: Color.clear
-                }
-            }
-            .frame(width: 10.0)
-            .frame(maxHeight: .infinity)
-            .conditionalShadow(.black.opacity(0.2), radius: 1.0, x: 2.0)
+            IIDXClearLamp(clearType: score.clearType)
+                .conditionalShadow(.black.opacity(0.2), radius: 1.0, x: 2.0)
 
             HStack(alignment: .center, spacing: 0.0) {
                 // Song Info
@@ -190,5 +163,40 @@ extension IIDXScoreRow where Accessory == EmptyView {
          scoreRate: Float? = nil, scoreDelta: Int? = nil) {
         self.init(namespace: namespace, songRecord: songRecord, level: level, score: score,
                   scoreRate: scoreRate, scoreDelta: scoreDelta) { EmptyView() }
+    }
+}
+
+struct IIDXClearLamp: View {
+    @Environment(\.colorScheme) private var colorScheme
+    var clearType: String
+
+    var body: some View {
+        VStack {
+            switch clearType {
+            case "FULLCOMBO CLEAR":
+                LinearGradient(
+                    gradient: Gradient(colors: [
+                        Color.red,
+                        Color.orange,
+                        Color.yellow,
+                        Color.green,
+                        Color.blue,
+                        Color.indigo,
+                        Color.purple
+                    ]),
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            case "CLEAR": Color.cyan
+            case "EASY CLEAR": Color.green
+            case "ASSIST CLEAR": Color.purple
+            case "HARD CLEAR": colorScheme == .dark ? Color.white : Color.gray
+            case "EX HARD CLEAR": Color.orange
+            case "FAILED": Color.red
+            default: Color.clear
+            }
+        }
+        .frame(width: 10.0)
+        .frame(maxHeight: .infinity)
     }
 }

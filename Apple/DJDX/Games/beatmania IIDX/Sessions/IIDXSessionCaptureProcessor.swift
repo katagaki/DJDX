@@ -37,6 +37,7 @@ actor IIDXSessionCaptureProcessor {
             let playID = queue.removeFirst()
             await process(playID)
         }
+        songCandidates = nil
         isDraining = false
         await IIDXSessionBackgroundActivity.shared.end()
     }

@@ -10,7 +10,10 @@ struct AnalyticsView: View {
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
+    @AppStorage("ScoresView.Source") private var source = IIDXScoreScope.all
+    @AppStorage(IIDXPlayDataSection.orderKey) private var sectionOrder = ""
     @Bindable var model: AnalyticsModel
+    var sessionStore: IIDXSessionStore
 
     @AppStorage(wrappedValue: Game.iidxArcade, "Global.SelectedGame") var selectedGame: Game
     @AppStorage(wrappedValue: .single, "ScoresView.PlayTypeFilter") var playTypeToShow: IIDXPlayType
@@ -63,9 +66,10 @@ struct AnalyticsView: View {
     var analyticsNamespace: Namespace.ID
     var towerNamespace: Namespace.ID
 
-    init(model: AnalyticsModel, isEditing: Binding<Bool>,
+    init(model: AnalyticsModel, sessionStore: IIDXSessionStore, isEditing: Binding<Bool>,
          analyticsNamespace: Namespace.ID, towerNamespace: Namespace.ID) {
         self.model = model
+        self.sessionStore = sessionStore
         self._isEditing = isEditing
         self.analyticsNamespace = analyticsNamespace
         self.towerNamespace = towerNamespace
@@ -219,37 +223,64 @@ struct AnalyticsView: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var overviewSection: some View {
         let overviewCards = cardOrder.filter {
             $0.isOverviewCard && (selectedGame.supportsTower || !$0.isTowerCard)
         }
         let shownOverviewCards = isOverviewVisible
             ? (isEditing ? overviewCards : overviewCards.filter { visibleCards.contains($0) })
             : []
+        if !shownOverviewCards.isEmpty {
+            VStack(spacing: DesignMetrics.gap) {
+                AnalyticsSectionHeader(
+                    title: AnalyticsSection.overview.titleKey,
+                    isCollapsible: !isEditing,
+                    isExpanded: isSectionExpanded(.overview)
+                ) {
+                    toggleSection(.overview)
+                }
+                if isSectionExpanded(.overview) {
+                    AnalyticsCardGrid(items: shownOverviewCards, columns: cardColumnCount, spacing: DesignMetrics.gap) { cardType in
+                        overviewCard(for: cardType)
+                            .editableCard(isVisible: visibleCards.contains(cardType),
+                                          isEditing: isEditing,
+                                          seed: cardOrder.firstIndex(of: cardType) ?? 0) {
+                                toggleCard(cardType)
+                            }
+                            .cardDraggable(cardType, editing: isEditing,
+                                           draggedCard: $draggedCard, cardOrder: $cardOrder,
+                                           onReorder: saveCardOrder)
+                    }
+                    .padding(.horizontal)
+                }
+            }
+            .padding(.top, DesignMetrics.sectionGap)
+        }
+    }
+
+    @ViewBuilder
+    var lastPlaySection: some View {
         let summaryCards = cardOrder.filter { $0.isSummaryCard }
         let shownSummaryCards = isLastPlayVisible
             ? (isEditing ? summaryCards : summaryCards.filter {
                 visibleCards.contains($0) && summaryCount(for: $0) > 0
             })
             : []
-        let shownPerLevelCards = isPerLevelVisible
-            ? (isEditing ? perLevelCardOrder : visiblePerLevelCards)
-            : []
-        let hasVisibleSection = !shownOverviewCards.isEmpty || !shownSummaryCards.isEmpty || !shownPerLevelCards.isEmpty
-        VStack(spacing: DesignMetrics.sectionGap) {
-                // MARK: Overview section
-                if !shownOverviewCards.isEmpty {
-                    VStack(spacing: DesignMetrics.gap) {
-                        AnalyticsSectionHeader(
-                            title: AnalyticsSection.overview.titleKey,
-                            isCollapsible: !isEditing,
-                            isExpanded: isSectionExpanded(.overview)
-                        ) {
-                            toggleSection(.overview)
-                        }
-                        if isSectionExpanded(.overview) {
-                            AnalyticsCardGrid(items: shownOverviewCards, columns: cardColumnCount, spacing: DesignMetrics.gap) { cardType in
-                                overviewCard(for: cardType)
+        if !shownSummaryCards.isEmpty {
+            VStack(spacing: DesignMetrics.gap) {
+                AnalyticsSectionHeader(
+                    title: AnalyticsSection.lastPlay.titleKey,
+                    isCollapsible: !isEditing,
+                    isExpanded: isSectionExpanded(.lastPlay)
+                ) {
+                    toggleSection(.lastPlay)
+                }
+                if isSectionExpanded(.lastPlay) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: DesignMetrics.gap) {
+                            ForEach(shownSummaryCards, id: \.self) { cardType in
+                                cardView(for: cardType)
                                     .editableCard(isVisible: visibleCards.contains(cardType),
                                                   isEditing: isEditing,
                                                   seed: cardOrder.firstIndex(of: cardType) ?? 0) {
@@ -259,74 +290,79 @@ struct AnalyticsView: View {
                                                    draggedCard: $draggedCard, cardOrder: $cardOrder,
                                                    onReorder: saveCardOrder)
                             }
-                            .padding(.horizontal)
                         }
-                    }
-                }
-
-                // MARK: Last Play section
-                if !shownSummaryCards.isEmpty {
-                    VStack(spacing: DesignMetrics.gap) {
-                        AnalyticsSectionHeader(
-                            title: AnalyticsSection.lastPlay.titleKey,
-                            isCollapsible: !isEditing,
-                            isExpanded: isSectionExpanded(.lastPlay)
-                        ) {
-                            toggleSection(.lastPlay)
-                        }
-                        if isSectionExpanded(.lastPlay) {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: DesignMetrics.gap) {
-                                    ForEach(shownSummaryCards, id: \.self) { cardType in
-                                        cardView(for: cardType)
-                                            .editableCard(isVisible: visibleCards.contains(cardType),
-                                                          isEditing: isEditing,
-                                                          seed: cardOrder.firstIndex(of: cardType) ?? 0) {
-                                                toggleCard(cardType)
-                                            }
-                                            .cardDraggable(cardType, editing: isEditing,
-                                                           draggedCard: $draggedCard, cardOrder: $cardOrder,
-                                                           onReorder: saveCardOrder)
-                                    }
-                                }
-                                .padding(.horizontal)
-                            }
-                        }
-                    }
-                }
-
-                // MARK: Per-level section
-                if !shownPerLevelCards.isEmpty {
-                    VStack(spacing: DesignMetrics.gap) {
-                        AnalyticsSectionHeader(
-                            title: AnalyticsSection.perLevel.titleKey,
-                            isCollapsible: !isEditing,
-                            isExpanded: isSectionExpanded(.perLevel)
-                        ) {
-                            toggleSection(.perLevel)
-                        }
-                        if isSectionExpanded(.perLevel) {
-                            AnalyticsCardGrid(items: shownPerLevelCards, columns: perLevelColumnCount, spacing: DesignMetrics.gap) { card in
-                                perLevelCard(difficulty: card.difficulty, category: card.category)
-                                    .editableCard(
-                                        isVisible: visiblePerLevelCardSet.contains(card),
-                                        isEditing: isEditing,
-                                        seed: card.difficulty * 10 +
-                                            (AnalyticsPerLevelCategory.allCases.firstIndex(of: card.category) ?? 0)
-                                    ) {
-                                        togglePerLevelCard(card)
-                                    }
-                                    .perLevelCardDraggable(card, editing: isEditing,
-                                                           draggedCard: $draggedPerLevelCard,
-                                                           cardOrder: $perLevelCardOrder,
-                                                           onReorder: savePerLevelCardOrder)
-                            }
-                            .padding(.horizontal)
-                        }
+                        .padding(.horizontal)
                     }
                 }
             }
-            .padding(.top, hasVisibleSection ? DesignMetrics.topPadding : 0.0)
+            .padding(.top, DesignMetrics.sectionGap)
+        }
+    }
+
+    @ViewBuilder
+    var perLevelSection: some View {
+        let shownPerLevelCards = isPerLevelVisible
+            ? (isEditing ? perLevelCardOrder : visiblePerLevelCards)
+            : []
+        if !shownPerLevelCards.isEmpty {
+            VStack(spacing: DesignMetrics.gap) {
+                AnalyticsSectionHeader(
+                    title: AnalyticsSection.perLevel.titleKey,
+                    isCollapsible: !isEditing,
+                    isExpanded: isSectionExpanded(.perLevel)
+                ) {
+                    toggleSection(.perLevel)
+                }
+                if isSectionExpanded(.perLevel) {
+                    AnalyticsCardGrid(items: shownPerLevelCards, columns: perLevelColumnCount, spacing: DesignMetrics.gap) { card in
+                        perLevelCard(difficulty: card.difficulty, category: card.category)
+                            .editableCard(
+                                isVisible: visiblePerLevelCardSet.contains(card),
+                                isEditing: isEditing,
+                                seed: card.difficulty * 10 +
+                                    (AnalyticsPerLevelCategory.allCases.firstIndex(of: card.category) ?? 0)
+                            ) {
+                                togglePerLevelCard(card)
+                            }
+                            .perLevelCardDraggable(card, editing: isEditing,
+                                                   draggedCard: $draggedPerLevelCard,
+                                                   cardOrder: $perLevelCardOrder,
+                                                   onReorder: savePerLevelCardOrder)
+                    }
+                    .padding(.horizontal)
+                }
+            }
+            .padding(.top, DesignMetrics.sectionGap)
+        }
+    }
+
+    @ViewBuilder
+    func sectionView(for section: IIDXPlayDataSection) -> some View {
+        switch section {
+        case .overview: overviewSection
+        case .lastPlay: lastPlaySection
+        case .perLevel: perLevelSection
+        case .goals:
+            if !isEditing {
+                AnalyticsGoalsSection(game: selectedGame, playStyle: playTypeToShow.rawValue)
+            }
+        case .sessions:
+            if !isEditing && selectedGame.supportsSessions {
+                SessionsView(store: sessionStore)
+            }
+        case .suggestion(let cardID):
+            if !isEditing {
+                IIDXSuggestionsSection(model: model, cardID: cardID, analyticsNamespace: analyticsNamespace)
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0.0) {
+                ForEach(IIDXPlayDataSection.order(from: sectionOrder)) { section in
+                    sectionView(for: section)
+                }
+            }
             .onChange(of: isEditing) { _, isEditing in
                 if !isEditing {
                     saveCardOrder()
@@ -359,22 +395,23 @@ struct AnalyticsView: View {
                 Task { await reload() }
             }
             .onChange(of: filters) { _, _ in
-                if model.sessionStore == nil {
-                    Task { await reload() }
-                }
+                Task { await reload() }
+            }
+            .onChange(of: source) { _, _ in
+                Task { await reload() }
             }
             .onReceive(NotificationCenter.default.publisher(for: .dataImported)) { _ in
                 Task { await reload() }
             }
             .onReceive(NotificationCenter.default.publisher(for: .playSessionDidChange)
                 .debounce(for: .seconds(0.4), scheduler: RunLoop.main)) { _ in
-                if model.sessionStore != nil {
+                if selectedGame.supportsSessions {
                     Task { await reload() }
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: .capturedPlayDidChange)
                 .debounce(for: .seconds(0.4), scheduler: RunLoop.main)) { _ in
-                if model.sessionStore != nil {
+                if selectedGame.supportsSessions {
                     Task { await reload() }
                 }
             }

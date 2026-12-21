@@ -1,160 +1,65 @@
-import OrderedCollections
-import SwiftUI
+import Foundation
 
 extension AnalyticsModel {
-    func reloadFromLastSession(store: IIDXSessionStore, playType: IIDXPlayType) async {
-        store.loadSessions()
-        let sessions = store.sessions.sorted { $0.startDate < $1.startDate }
-
-        guard let lastSession = sessions.last else {
-            withAnimation(.smooth.speed(2.0)) {
-                clearSessionData()
-            }
-            return
-        }
-
-        await IIDXSessionSongInfo.shared.reload()
-        let metadata = IIDXSessionSongInfo.shared.metadata
-
-        let lastPlays = Self.latestPlaysPerChart(
-            validPlays(store.plays(for: lastSession), playType: playType)
-        )
-        let baseline = Self.latestPlaysPerChart(
-            sessions.dropLast().flatMap { validPlays(store.plays(for: $0), playType: playType) }
-        )
-        let cumulativePlays = Self.latestPlaysPerChart(baseline + lastPlays)
-
-        let trends = cumulativeTrends(store: store, playType: playType, sessions: sessions)
-        let progress = sessionProgress(store: store, playType: playType, sessions: sessions)
-
-        let computed = Self.computeNewEntries(
-            latestRecords: Self.mergedSongRecords(lastPlays, metadata: metadata),
-            previousRecords: Self.mergedSongRecords(baseline, metadata: metadata)
-        )
-
-        withAnimation(.smooth.speed(2.0)) {
-            clearTypePerDifficulty = buildOrderedClearType(from: Self.clearTypeCounts(of: cumulativePlays))
-            djLevelPerDifficulty = convertToEnumKeyed(
-                buildOrderedDJLevel(from: Self.djLevelCounts(of: cumulativePlays))
-            )
-            clearTypePerImportGroup = trends.clearType
-            djLevelPerImportGroup = trends.djLevel
-            progressPerImportGroup = progress
-            newClears = computed.clears["CLEAR"]!
-            newEasyClears = computed.clears["EASY CLEAR"]!
-            newAssistClears = computed.clears["ASSIST CLEAR"]!
-            newFullComboClears = computed.clears["FULLCOMBO CLEAR"]!
-            newHardClears = computed.clears["HARD CLEAR"]!
-            newExHardClears = computed.clears["EX HARD CLEAR"]!
-            newFailed = computed.clears["FAILED"]!
-            newHighScores = computed.highScores
-            newClearLamps = computed.clearLamps
-            newScoreUpdates = computed.scoreUpdates
-            newAAA = computed.djLevels["AAA"]!
-            newAA = computed.djLevels["AA"]!
-            newA = computed.djLevels["A"]!
-        }
+    struct SessionSnapshot: Sendable {
+        let date: Date
+        let clearTypes: [Int: [String: Int]]
+        let grades: [Int: [String: Int]]
+        let entries: NewEntrySet
+        let suggestions: IIDXSuggestionSet?
     }
 
-    private func cumulativeTrends(
-        store: IIDXSessionStore,
-        playType: IIDXPlayType,
-        sessions: [IIDXPlaySession]
-    ) -> (
-        clearType: [Date: [Int: OrderedDictionary<String, Int>]],
-        djLevel: [Date: [Int: OrderedDictionary<String, Int>]]
-    ) {
-        var clearType: [Date: [Int: OrderedDictionary<String, Int>]] = [:]
-        var djLevel: [Date: [Int: OrderedDictionary<String, Int>]] = [:]
-        var accumulatedPlays: [IIDXCapturedPlay] = []
-        for session in sessions {
-            let plays = validPlays(store.plays(for: session), playType: playType)
-            guard !plays.isEmpty else { continue }
-            accumulatedPlays = Self.latestPlaysPerChart(accumulatedPlays + plays)
-            clearType[session.startDate] = buildOrderedClearType(
-                from: Self.clearTypeCounts(of: accumulatedPlays)
-            )
-            djLevel[session.startDate] = buildOrderedDJLevel(
-                from: Self.djLevelCounts(of: accumulatedPlays)
-            )
-        }
-        return (clearType, djLevel)
-    }
-
-    private func clearSessionData() {
-        clearTypePerDifficulty.removeAll()
-        djLevelPerDifficulty.removeAll()
-        clearTypePerImportGroup.removeAll()
-        djLevelPerImportGroup.removeAll()
-        progressPerImportGroup = []
-        newClears = []
-        newEasyClears = []
-        newAssistClears = []
-        newFullComboClears = []
-        newHardClears = []
-        newExHardClears = []
-        newFailed = []
-        newHighScores = []
-        newClearLamps = []
-        newScoreUpdates = []
-        newAAA = []
-        newAA = []
-        newA = []
-    }
-
-    func validPlays(_ plays: [IIDXCapturedPlay], playType: IIDXPlayType) -> [IIDXCapturedPlay] {
-        plays.filter { play in
-            (play.state == .done || play.state == .needsReview) &&
-            play.playType == playType &&
-            play.difficulty > 0 &&
-            play.songTitle?.isEmpty == false
-        }
-    }
-
-    nonisolated static func latestPlaysPerChart(_ plays: [IIDXCapturedPlay]) -> [IIDXCapturedPlay] {
-        var latest: [String: IIDXCapturedPlay] = [:]
-        for play in plays {
-            let key = play.chartKey()
-            if let existing = latest[key], existing.captureDate >= play.captureDate { continue }
-            latest[key] = play
-        }
-        return latest.values.sorted { $0.captureDate > $1.captureDate }
-    }
-
-    nonisolated static func mergedSongRecords(
-        _ plays: [IIDXCapturedPlay],
-        metadata: [String: IIDXSongMetadata] = [:]
-    ) -> [IIDXSongRecord] {
-        var records: [String: IIDXSongRecord] = [:]
-        for play in plays {
-            let key = (play.songTitle ?? "").compact
-            if let record = records[key] {
-                let score = play.levelScore()
-                switch play.level {
-                case .beginner: record.beginnerScore = score
-                case .normal: record.normalScore = score
-                case .hyper: record.hyperScore = score
-                case .another: record.anotherScore = score
-                case .leggendaria: record.leggendariaScore = score
-                default: break
+    nonisolated static func sessionSnapshots(
+        after group: ImportGroup?, playType: IIDXPlayType, filters: FilterOptions?
+    ) async -> [SessionSnapshot] {
+        let plays = IIDXPlaySessionsDatabase.shared.reviewedPlays(playType: playType)
+        guard !plays.isEmpty else { return [] }
+        let reader = IIDXReader()
+        let metadata = await reader.songMetadata()
+        var records = await loadRecords(for: group, playType: playType)
+        let cutoff = group?.importDate ?? .distantPast
+        let batches = Dictionary(grouping: plays) { $0.captureDate <= cutoff ? "" : $0.sessionID }
+            .values.sorted { $0[0].captureDate < $1[0].captureDate }
+        var snapshots: [SessionSnapshot] = []
+        for (index, batch) in batches.enumerated() {
+            let merged = IIDXUnifiedScores.merge(imports: records, plays: batch, metadata: metadata)
+            guard !merged.provisional.isEmpty || batch[0].captureDate > cutoff else { continue }
+            let entries = computeNewEntries(latestRecords: merged.records, previousRecords: records, filters: filters)
+            records = merged.records
+            var lamps: [Int: [String: Int]] = [:]
+            var grades: [Int: [String: Int]] = [:]
+            for record in records {
+                if let filters, !filters.versions.isEmpty, !filters.versions.contains(record.version) { continue }
+                for value in record.scores() where value.score > 0 {
+                    if let filters, !score(value, level: value.level, matches: filters) { continue }
+                    lamps[value.difficulty, default: [:]][value.clearType, default: 0] += 1
+                    grades[value.difficulty, default: [:]][value.djLevel, default: 0] += 1
                 }
-                record.lastPlayDate = max(record.lastPlayDate, play.captureDate)
-            } else {
-                records[key] = play.asSongRecord(metadata: metadata)
             }
+            let suggestions = index == batches.count - 1 ? computeSuggestions(
+                records: records, songs: await reader.songCompactTitles(), playType: playType, filters: filters
+            ) : nil
+            snapshots.append(SessionSnapshot(date: max(cutoff, batch[0].captureDate), clearTypes: lamps,
+                                             grades: grades, entries: entries, suggestions: suggestions))
         }
-        return records.values.sorted { $0.lastPlayDate < $1.lastPlayDate }
+        return snapshots
     }
 
-    nonisolated static func clearTypeCounts(of plays: [IIDXCapturedPlay]) -> [Int: [String: Int]] {
-        plays.reduce(into: [:]) { counts, play in
-            counts[play.difficulty, default: [:]][play.clearType, default: 0] += 1
+    func applySession(_ snapshot: SessionSnapshot) {
+        clearTypePerDifficulty = buildOrderedClearType(from: snapshot.clearTypes)
+        djLevelPerDifficulty = convertToEnumKeyed(buildOrderedDJLevel(from: snapshot.grades))
+        clearTypePerImportGroup[snapshot.date] = clearTypePerDifficulty
+        djLevelPerImportGroup[snapshot.date] = buildOrderedDJLevel(from: snapshot.grades)
+        if progressPerImportGroup.last?.date != snapshot.date {
+            progressPerImportGroup.append(IIDXProgressPoint(
+                date: snapshot.date, newClears: snapshot.entries.clearLamps, newHighScores: snapshot.entries.scoreUpdates
+            ))
+            applyNewEntries(snapshot.entries)
         }
-    }
-
-    nonisolated static func djLevelCounts(of plays: [IIDXCapturedPlay]) -> [Int: [String: Int]] {
-        plays.reduce(into: [:]) { counts, play in
-            counts[play.difficulty, default: [:]][play.djLevel, default: 0] += 1
+        if let suggestions = snapshot.suggestions {
+            djLevelSuggestions = suggestions.djLevels
+            clearLampSuggestionCandidates = suggestions.clearLamps
+            longUnplayedSuggestions = suggestions.longUnplayed
         }
     }
 }

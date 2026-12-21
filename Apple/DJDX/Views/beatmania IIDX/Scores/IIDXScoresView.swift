@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 struct IIDXScoresView<Header: View>: View {
@@ -19,6 +20,9 @@ struct IIDXScoresView<Header: View>: View {
     @AppStorage(wrappedValue: .lastPlayDate, "ScoresView.SortOrder") var sortMode: SortMode
     @AppStorage(wrappedValue: .descending, "ScoresView.SortDirection") var sortOrder: SortOrder
 
+    @AppStorage("ScoresView.Source") var source = IIDXScoreScope.all
+    @State var provisional: [String: [IIDXLevel: Int]] = [:]
+    @State var requestID = UUID()
     @State var songRecords: [IIDXSongRecord]?
     @State var songRecordClearRates: [IIDXSongRecord: [IIDXLevel: Float]] = [:]
 
@@ -63,7 +67,7 @@ struct IIDXScoresView<Header: View>: View {
     }
 
     var conditionsForReload: [String] {
-        [isShowingOnlyPlayDataWithScores.description,
+        [source.rawValue, isShowingOnlyPlayDataWithScores.description,
          difficultiesToShow.map { String($0.rawValue) }.sorted().joined(separator: ","),
          levelsToShow.map { $0.rawValue }.sorted().joined(separator: ","),
          clearTypesToShow.map { $0.rawValue }.sorted().joined(separator: ","),
@@ -137,13 +141,7 @@ struct IIDXScoresView<Header: View>: View {
                                     ScoresPath.scoreViewer(songRecord: entry.songRecord, initialLevel: entry.level)
                                 )
                             } label: {
-                                IIDXScoreRow(
-                                    namespace: scoresNamespace,
-                                    songRecord: entry.songRecord,
-                                    level: entry.level,
-                                    score: entry.score,
-                                    scoreRate: entry.scoreRate
-                                )
+                                scoreRow(entry)
                                 .contentShape(.rect)
                             }
                             .buttonStyle(.plain)
@@ -238,6 +236,11 @@ struct IIDXScoresView<Header: View>: View {
             .onChange(of: searchTerm) {_, _ in
                 filterSongRecords()
             }
+            .onReceive(NotificationCenter.default.publisher(for: .capturedPlayDidChange)
+                .merge(with: NotificationCenter.default.publisher(for: .playSessionDidChange))
+                .debounce(for: .seconds(0.4), scheduler: RunLoop.main)) { _ in
+                if Game.stored.supportsSessions { reloadDisplay() }
+            }
             .onReceive(NotificationCenter.default.publisher(for: .dataImported)) { _ in
                 dataState = .initializing
                 Task {
@@ -265,4 +268,25 @@ struct IIDXScoresView<Header: View>: View {
                 }
             }
     }
+
+    func scoreRow(_ entry: SongLevelEntry) -> some View {
+        let baseline = provisional[entry.songRecord.titleCompact()]?[entry.level]
+        var row = IIDXScoreRow(
+            namespace: scoresNamespace,
+            songRecord: entry.songRecord,
+            level: entry.level,
+            score: entry.score,
+            scoreRate: entry.scoreRate,
+            scoreDelta: baseline.flatMap { $0 > 0 ? entry.score.score - $0 : nil }
+        ) {
+            if baseline != nil {
+                Image(systemName: "camera.fill")
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Scores.SessionBest")
+            }
+        }
+        row.isAccessoryInline = true
+        return row
+    }
+
 }

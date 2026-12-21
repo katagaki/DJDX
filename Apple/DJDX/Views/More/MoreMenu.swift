@@ -263,7 +263,13 @@ struct MoreMenu: View {
         defaults.set(true, forKey: AnalyticsSectionVisibility.lastPlayKey)
         defaults.set(true, forKey: AnalyticsSectionVisibility.perLevelKey)
         defaults.set(true, forKey: AnalyticsSectionVisibility.goalsKey)
+        defaults.set(true, forKey: "Sessions.Visible")
+        defaults.set(true, forKey: "Sessions.Expanded")
         defaults.set(true, forKey: AnalyticsSectionVisibility.scoreDataKey)
+        defaults.set("", forKey: IIDXPlayDataSection.orderKey)
+        defaults.set(AnalyticsSuggestionCardID.encodedHidden(AnalyticsSuggestionCardID.defaultHidden),
+                     forKey: AnalyticsSuggestionCardID.hiddenCardsKey)
+        defaults.set(Data(), forKey: AnalyticsSuggestionCardID.expandedCardsKey)
         NotificationCenter.default.post(name: .analyticsLayoutReset, object: nil)
     }
 }

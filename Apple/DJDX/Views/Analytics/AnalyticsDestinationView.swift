@@ -63,55 +63,47 @@ struct AnalyticsDestinationView: View {
 
     @ViewBuilder
     var newEntryDestination: some View {
-        let isSessionsMode = model.sessionStore != nil
         switch path {
         case .newClearsDetail:
             NewEntryDetailView(
                 entries: model.newClears,
-                title: AnalyticsCardType.newClears.titleKey,
-                isSessionsMode: isSessionsMode
+                title: AnalyticsCardType.newClears.titleKey
             )
             .navigationTransition(.zoom(sourceID: "NewClears", in: analyticsNamespace))
         case .newAssistClearsDetail:
             NewEntryDetailView(
                 entries: model.newAssistClears,
-                title: AnalyticsCardType.newAssistClears.titleKey,
-                isSessionsMode: isSessionsMode
+                title: AnalyticsCardType.newAssistClears.titleKey
             )
             .navigationTransition(.zoom(sourceID: "NewAssistClears", in: analyticsNamespace))
         case .newEasyClearsDetail:
             NewEntryDetailView(
                 entries: model.newEasyClears,
-                title: AnalyticsCardType.newEasyClears.titleKey,
-                isSessionsMode: isSessionsMode
+                title: AnalyticsCardType.newEasyClears.titleKey
             )
             .navigationTransition(.zoom(sourceID: "NewEasyClears", in: analyticsNamespace))
         case .newFullComboClearDetail:
             NewEntryDetailView(
                 entries: model.newFullComboClears,
-                title: AnalyticsCardType.newFullComboClear.titleKey,
-                isSessionsMode: isSessionsMode
+                title: AnalyticsCardType.newFullComboClear.titleKey
             )
             .navigationTransition(.zoom(sourceID: "NewFullComboClear", in: analyticsNamespace))
         case .newHardClearDetail:
             NewEntryDetailView(
                 entries: model.newHardClears,
-                title: AnalyticsCardType.newHardClear.titleKey,
-                isSessionsMode: isSessionsMode
+                title: AnalyticsCardType.newHardClear.titleKey
             )
             .navigationTransition(.zoom(sourceID: "NewHardClear", in: analyticsNamespace))
         case .newExHardClearDetail:
             NewEntryDetailView(
                 entries: model.newExHardClears,
-                title: AnalyticsCardType.newExHardClear.titleKey,
-                isSessionsMode: isSessionsMode
+                title: AnalyticsCardType.newExHardClear.titleKey
             )
             .navigationTransition(.zoom(sourceID: "NewExHardClear", in: analyticsNamespace))
         case .newFailedDetail:
             NewEntryDetailView(
                 entries: model.newFailed,
-                title: AnalyticsCardType.newFailed.titleKey,
-                isSessionsMode: isSessionsMode
+                title: AnalyticsCardType.newFailed.titleKey
             )
             .navigationTransition(.zoom(sourceID: "NewFailed", in: analyticsNamespace))
         case .newHighScoresDetail:
@@ -119,15 +111,13 @@ struct AnalyticsDestinationView: View {
                 entries: model.newHighScores,
                 title: NSLocalizedString("Analytics.NewHighScores", comment: ""),
                 showsClearTypeBreakdown: true,
-                isSessionsMode: isSessionsMode,
                 scoreDelta: { $0.score.score - $0.previousScore }
             )
             .navigationTransition(.zoom(sourceID: "NewHighScores", in: analyticsNamespace))
         case .newClearLampsDetail:
             NewEntryDetailView(
                 entries: model.newClearLamps,
-                title: AnalyticsCardType.newClearLamps.titleKey,
-                isSessionsMode: isSessionsMode
+                title: AnalyticsCardType.newClearLamps.titleKey
             )
             .navigationTransition(.zoom(sourceID: "NewClearLamps", in: analyticsNamespace))
         case .newScoreUpdatesDetail:
@@ -135,29 +125,25 @@ struct AnalyticsDestinationView: View {
                 entries: model.newScoreUpdates,
                 title: AnalyticsCardType.newScoreUpdates.titleKey,
                 showsClearTypeBreakdown: true,
-                isSessionsMode: isSessionsMode,
                 scoreDelta: { $0.score.score - $0.previousScore }
             )
             .navigationTransition(.zoom(sourceID: "NewScoreUpdates", in: analyticsNamespace))
         case .newAAADetail:
             NewEntryDetailView(
                 entries: model.newAAA,
-                title: AnalyticsCardType.newAAA.titleKey,
-                isSessionsMode: isSessionsMode
+                title: AnalyticsCardType.newAAA.titleKey
             )
             .navigationTransition(.zoom(sourceID: "NewAAA", in: analyticsNamespace))
         case .newAADetail:
             NewEntryDetailView(
                 entries: model.newAA,
-                title: AnalyticsCardType.newAA.titleKey,
-                isSessionsMode: isSessionsMode
+                title: AnalyticsCardType.newAA.titleKey
             )
             .navigationTransition(.zoom(sourceID: "NewAA", in: analyticsNamespace))
         case .newADetail:
             NewEntryDetailView(
                 entries: model.newA,
-                title: AnalyticsCardType.newA.titleKey,
-                isSessionsMode: isSessionsMode
+                title: AnalyticsCardType.newA.titleKey
             )
             .navigationTransition(.zoom(sourceID: "NewA", in: analyticsNamespace))
         default:

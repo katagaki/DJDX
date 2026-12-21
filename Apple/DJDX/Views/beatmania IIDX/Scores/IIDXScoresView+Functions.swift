@@ -27,56 +27,79 @@ extension IIDXScoresView {
                                     versions: versionsToShow)
         let sortOptions = SortOptions(mode: sortMode, order: sortOrder)
         let version = iidxVersion
+        let id = UUID()
+        requestID = id
+        let scope = IIDXScoreScope.current(version: version)
         Task {
-            let (songRecords, songCompactTitles, noteCounts, clearRates) = await Self.fetchDisplayData(
-                actor: actor, version: version, filters: filters, sortOptions: sortOptions
+            let (unified, songCompactTitles, noteCounts, clearRates) = await Self.fetchDisplayData(
+                actor: actor, version: version, filters: filters, sortOptions: sortOptions, scope: scope
             )
+            guard requestID == id else { return }
             withAnimation(.smooth.speed(2.0)) {
+                provisional = scope == .all ? unified.provisional : [:]
                 self.songRecordClearRates = clearRates
-                self.songRecords = songRecords
+                self.songRecords = unified.records
                 self.songCompactTitles = songCompactTitles
                 self.songNoteCounts = noteCounts
-                refreshDisplayedEntries()
+                filterSongRecords()
                 dataState = .presenting
             }
         }
     }
 
     nonisolated private static func fetchDisplayData(
-        actor: IIDXReader, version: IIDXVersion, filters: FilterOptions, sortOptions: SortOptions
+        actor: IIDXReader, version: IIDXVersion, filters: FilterOptions, sortOptions: SortOptions, scope: IIDXScoreScope
     ) async -> (
-        [IIDXSongRecord]?, [String: IIDXSong], [String: IIDXNoteCount], [IIDXSongRecord: [IIDXLevel: Float]]
+        IIDXUnifiedScores, [String: IIDXSong], [String: IIDXNoteCount], [IIDXSongRecord: [IIDXLevel: Float]]
     ) {
-        async let songRecordsTask = actor.songRecords(
+        var query = filters
+        if scope != .imported {
+            query.onlyPlayDataWithScores = false
+            query.clearTypes = []
+            query.djLevels = []
+            query.versions = []
+            query.difficulties = []
+            query.levels = []
+        }
+        let importFilters = query
+        async let songCompactTitlesTask = actor.songCompactTitles()
+        let imports = scope == .sessions ? [] : await actor.songRecords(
             on: .now,
             version: version,
-            filters: filters,
+            filters: importFilters,
             sortOptions: sortOptions,
             includeUnplayedCatalog: !filters.onlyPlayDataWithScores
-        )
-        async let songCompactTitlesTask = actor.songCompactTitles()
-        let songRecords = await songRecordsTask
+        ) ?? []
+        let plays = scope == .imported ? [] : IIDXPlaySessionsDatabase.shared.reviewedPlays(playType: filters.playType)
+        let metadata = plays.isEmpty ? [:] : await actor.songMetadata()
+        var unified = IIDXUnifiedScores.merge(imports: imports, plays: plays, metadata: metadata)
+        if filters.onlyPlayDataWithScores {
+            unified.records.removeAll { $0.scores().allSatisfy { $0.score == 0 } }
+        }
+        if !filters.versions.isEmpty {
+            unified.records.removeAll { !filters.versions.contains($0.version) }
+        }
         let songCompactTitles = await songCompactTitlesTask
-        let noteCounts = songCompactTitles.compactMapValues { $0.spNoteCount }
+        let noteCounts = songCompactTitles.compactMapValues { filters.playType == .single ? $0.spNoteCount : $0.dpNoteCount }
         var noteCountsByMatchKey: [String: IIDXNoteCount] = [:]
         for song in songCompactTitles.values {
-            if let noteCount = song.spNoteCount {
+            if let noteCount = filters.playType == .single ? song.spNoteCount : song.dpNoteCount {
                 noteCountsByMatchKey[SongTitleMatcher.key(for: song.title)] = noteCount
             }
         }
         var clearRates: [IIDXSongRecord: [IIDXLevel: Float]] = [:]
-        for songRecord in songRecords ?? [] {
+        for songRecord in unified.records {
             guard let song = noteCounts[songRecord.titleCompact()]
                 ?? noteCountsByMatchKey[SongTitleMatcher.key(for: songRecord.title)] else { continue }
             var scoreRates: [IIDXLevel: Float] = [:]
             for score in songRecord.scores() {
-                if let noteCount = song.noteCount(for: score.level) {
+                if let noteCount = song.noteCount(for: score.level), noteCount > 0 {
                     scoreRates[score.level] = Float(score.score) / Float(noteCount * 2)
                 }
             }
             clearRates[songRecord] = scoreRates
         }
-        return (songRecords, songCompactTitles, noteCounts, clearRates)
+        return (unified, songCompactTitles, noteCounts, clearRates)
     }
 
     func refreshDisplayedEntries() {
@@ -202,7 +225,7 @@ extension IIDXScoresView {
         }
         if let keyPath,
            let song = songCompactTitles[compactTitle] {
-            return song.spNoteCount?[keyPath: keyPath]
+            return (songRecord.playType == .single ? song.spNoteCount : song.dpNoteCount)?[keyPath: keyPath]
         } else {
             return nil
         }

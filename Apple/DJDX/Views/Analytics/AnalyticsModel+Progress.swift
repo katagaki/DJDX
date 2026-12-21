@@ -77,28 +77,4 @@ extension AnalyticsModel {
         }
         return points
     }
-
-    func sessionProgress(
-        store: IIDXSessionStore,
-        playType: IIDXPlayType,
-        sessions: [IIDXPlaySession]
-    ) -> [IIDXProgressPoint] {
-        var points: [IIDXProgressPoint] = []
-        var baseline: [IIDXCapturedPlay] = []
-        for session in sessions {
-            let plays = Self.latestPlaysPerChart(validPlays(store.plays(for: session), playType: playType))
-            guard !plays.isEmpty else { continue }
-            let computed = Self.computeNewEntries(
-                latestRecords: Self.mergedSongRecords(plays),
-                previousRecords: Self.mergedSongRecords(baseline)
-            )
-            points.append(IIDXProgressPoint(
-                date: session.startDate,
-                newClears: computed.clearLamps,
-                newHighScores: computed.scoreUpdates
-            ))
-            baseline = Self.latestPlaysPerChart(baseline + plays)
-        }
-        return points
-    }
 }

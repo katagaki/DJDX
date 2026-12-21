@@ -5,6 +5,10 @@ struct IIDXScoreViewer: View {
     @Environment(\.colorScheme) var colorScheme: ColorScheme
     @AppStorage(wrappedValue: true, "ScoresView.BeginnerLevelHidden") var isBeginnerLevelHidden: Bool
 
+    @Environment(IIDXSessionStore.self) private var sessionStore: IIDXSessionStore?
+    @State private var attempts: [IIDXCapturedPlay] = []
+    @AppStorage("Global.IIDX.Version") private var version = IIDXVersion.zinrai
+
     var songRecord: IIDXSongRecord
     var noteCount: (IIDXSongRecord, IIDXLevel) -> Int?
     var initialLevel: IIDXLevel
@@ -44,35 +48,52 @@ struct IIDXScoreViewer: View {
                 IIDXScoreSection(songTitle: songRecord.title, score: songRecord.beginnerScore,
                              noteCount: noteCount(songRecord, .beginner),
                              playType: .single,
-                             chartRadarData: radarDataByLevel["SP-0"])
+                             attempts: attempts, chartRadarData: radarDataByLevel["SP-0"])
             }
             if selectedLevel == .normal,
                songRecord.normalScore.difficulty != 0 {
                 IIDXScoreSection(songTitle: songRecord.title, score: songRecord.normalScore,
                              noteCount: noteCount(songRecord, .normal),
                              playType: songRecord.playType,
-                             chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 1)])
+                             attempts: attempts, chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 1)])
             }
             if selectedLevel == .hyper,
                songRecord.hyperScore.difficulty != 0 {
                 IIDXScoreSection(songTitle: songRecord.title, score: songRecord.hyperScore,
                              noteCount: noteCount(songRecord, .hyper),
                              playType: songRecord.playType,
-                             chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 2)])
+                             attempts: attempts, chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 2)])
             }
             if selectedLevel == .another,
                songRecord.anotherScore.difficulty != 0 {
                 IIDXScoreSection(songTitle: songRecord.title, score: songRecord.anotherScore,
                              noteCount: noteCount(songRecord, .another),
                              playType: songRecord.playType,
-                             chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 3)])
+                             attempts: attempts, chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 3)])
             }
             if selectedLevel == .leggendaria,
                songRecord.leggendariaScore.difficulty != 0 {
                 IIDXScoreSection(songTitle: songRecord.title, score: songRecord.leggendariaScore,
                              noteCount: noteCount(songRecord, .leggendaria),
                              playType: songRecord.playType,
-                             chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 4)])
+                             attempts: attempts, chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 4)])
+            }
+            if let sessionStore, !attempts.isEmpty {
+                Section {
+                    ForEach(attempts) { play in
+                        NavigationLink {
+                            CapturedPlayScoreView(store: sessionStore, play: play,
+                                history: attempts.filter { $0.captureDate < play.captureDate })
+                        } label: {
+                            IIDXAttemptRow(play: play)
+                        }
+                        .listRowInsets(EdgeInsets(top: 0.0, leading: 0.0, bottom: 0.0, trailing: 16.0))
+                    }
+                } header: {
+                    Text("ViewTitle.Sessions")
+                        .sectionListHeader()
+                }
+                .clearSection()
             }
             if availableLevels.contains(selectedLevel) {
                 ChartNotesSection(
@@ -82,6 +103,10 @@ struct IIDXScoreViewer: View {
                     showsPlaySettings: true
                 )
             }
+        }
+        .task(id: selectedLevel) { await loadAttempts() }
+        .onReceive(NotificationCenter.default.publisher(for: .capturedPlayDidChange)) { _ in
+            Task { await loadAttempts() }
         }
         .listStyle(.plain)
         .listSectionSpacing(0.0)
@@ -120,7 +145,22 @@ struct IIDXScoreViewer: View {
         }
     }
 
-    @ViewBuilder
+    private func loadAttempts() async {
+        attempts = []
+        guard Game.stored.supportsSessions, version == .zinrai, selectedLevel != .all else { return }
+        let level = selectedLevel
+        let title = songRecord.titleCompact()
+        let style = songRecord.playType
+        let difficulty = songRecord.score(for: level)?.difficulty
+        let results = await Task.detached(priority: .userInitiated) {
+            IIDXPlaySessionsDatabase.shared.reviewedPlays(playType: style).filter {
+                $0.songTitle?.compact == title && $0.level == level && $0.difficulty == difficulty
+            }
+        }.value
+        guard !Task.isCancelled, selectedLevel == level else { return }
+        attempts = results
+    }
+
     private func header() -> some View {
         VStack(alignment: .center, spacing: 8.0) {
             IIDXSongTitleBlock(

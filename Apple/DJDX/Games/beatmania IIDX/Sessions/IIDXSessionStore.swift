@@ -8,6 +8,7 @@ final class IIDXSessionStore {
     var activeSession: IIDXPlaySession?
     var plays: [IIDXCapturedPlay] = []
     var sessions: [IIDXPlaySession] = []
+    var summaries: [String: IIDXSessionSummary] = [:]
     var pendingCaptureRequest: Bool = false
     var isActiveSessionMinimized: Bool = false
 
@@ -23,6 +24,7 @@ final class IIDXSessionStore {
 
     func loadSessions() {
         sessions = database.allSessions()
+        summaries = database.sessionSummaries()
     }
 
     func refreshPlays() {
@@ -131,14 +133,16 @@ final class IIDXSessionStore {
     }
 
     func deletePlay(_ play: IIDXCapturedPlay) {
-        database.deletePlay(id: play.id)
+        guard database.deletePlay(id: play.id) else { return }
         refreshPlays()
+        NotificationCenter.default.post(name: .capturedPlayDidChange, object: play.id)
     }
 
     func deleteSession(_ session: IIDXPlaySession) {
-        database.deleteSession(id: session.id)
+        guard database.deleteSession(id: session.id) else { return }
         if activeSession?.id == session.id { activeSession = nil; plays = [] }
         loadSessions()
+        NotificationCenter.default.post(name: .playSessionDidChange, object: session.id)
     }
 
     func plays(for session: IIDXPlaySession) -> [IIDXCapturedPlay] {

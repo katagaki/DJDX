@@ -2,154 +2,81 @@ import SwiftUI
 
 struct SessionsView: View {
     var store: IIDXSessionStore
-    var analyticsModel: AnalyticsModel
-    @Binding var isEditingAnalytics: Bool
-    var analyticsNamespace: Namespace.ID
-    var towerNamespace: Namespace.ID
 
-    @State var isPresentingExternalDataSources: Bool = false
-    @State var isHistoryExpanded: Bool = true
-    @State var isScoreDataExpanded: Bool = true
-    @State var latestPlays: [IIDXCapturedPlay] = []
-    @State var playHistories: [String: [IIDXCapturedPlay]] = [:]
-    @State var songCompactTitles: [String: IIDXSong] = [:]
-    @State var searchTerm: String = ""
-    @State var isShowingFilterSheet: Bool = false
-    @State var hasBemaniWikiData: Bool = true
-    @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.scoreDataKey) var isScoreDataVisible: Bool
-    @AppStorage(wrappedValue: true, "ScoresView.BeginnerLevelHidden") var isBeginnerLevelHidden: Bool
-
-    @AppStorage(wrappedValue: [], "SessionsView.LevelFilters") var levelsToShow: Set<IIDXLevel>
-    @AppStorage(wrappedValue: [], "SessionsView.DifficultyFilters") var difficultiesToShow: Set<IIDXDifficulty>
-    @AppStorage(wrappedValue: [], "SessionsView.ClearTypeFilters") var clearTypesToShow: Set<IIDXClearType>
-    @AppStorage(wrappedValue: [], "SessionsView.DJLevelFilters") var djLevelsToShow: Set<IIDXDJLevel>
-    @AppStorage(wrappedValue: .lastPlayDate, "SessionsView.SortOrder") var sortMode: SortMode
-    @AppStorage(wrappedValue: .descending, "SessionsView.SortDirection") var sortOrder: SortOrder
-
-    @Namespace var sessionsNamespace
-
-
-    var pastSessions: [IIDXPlaySession] {
-        store.sessions.filter { !$0.isActive }.sorted { $0.startDate > $1.startDate }
-    }
-
-    var isPresentingActive: Binding<Bool> {
-        Binding {
-            store.activeSession != nil && !store.isActiveSessionMinimized
-        } set: { isPresented in
-            store.isActiveSessionMinimized = !isPresented
-        }
-    }
-
-    var searchPlacement: SearchFieldPlacement {
-        .automatic
-    }
+    @AppStorage("Sessions.Visible") private var visible = true
+    @AppStorage("Sessions.Expanded") private var expanded = true
+    @State private var isPresentingExternalDataSources = false
+    @State private var hasSongNames = true
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0.0) {
-                if !isSearching {
-                    if !isEditingAnalytics, !hasBemaniWikiData {
-                        sessionsCard { bemaniWikiWarning }
+        if visible || store.activeSession != nil {
+            VStack(spacing: DesignMetrics.gap) {
+                AnalyticsSectionHeader(
+                    title: "ViewTitle.Sessions",
+                    isCollapsible: true,
+                    isExpanded: expanded
+                ) {
+                    withAnimation(.smooth.speed(2.0)) { expanded.toggle() }
+                } accessory: {
+                    if store.activeSession == nil {
+                        Button("Sessions.Start", systemImage: "play.fill") {
+                            expanded = true
+                            store.startSession()
+                        }
+                        .sectionHeaderButton()
+                    } else {
+                        Button("Sessions.InProgress", systemImage: "camera.fill") {
+                            store.requestCapture()
+                        }
+                        .sectionHeaderButton()
+                    }
+                }
+                if expanded {
+                    if !hasSongNames && !store.sessions.isEmpty {
+                        songNamesWarning.padding(.horizontal)
+                    }
+                    if store.sessions.isEmpty && store.activeSession == nil {
+                        Text("Sessions.History.Empty.Message")
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal)
-                            .padding(.top, 8.0)
+                    } else {
+                        SessionCardsRow(store: store, sessions: store.sessions.filter { !$0.isActive }
+                            .sorted { $0.startDate > $1.startDate }) {
+                            store.isActiveSessionMinimized = false
+                        }
                     }
-                    if !isEditingAnalytics {
-                        historySection
-                            .padding(.top, 20.0)
-                    }
-                    AnalyticsView(model: analyticsModel,
-                                  isEditing: $isEditingAnalytics,
-                                  analyticsNamespace: analyticsNamespace,
-                                  towerNamespace: towerNamespace)
-                }
-                if !isEditingAnalytics, isScoreDataVisible || isSearching {
-                    scoreDataSection
                 }
             }
-            .padding(.bottom, 8.0)
-        }
-        .background {
-            AppBackgroundGradient()
-        }
-        .searchable(text: $searchTerm,
-                    placement: searchPlacement,
-                    prompt: "Scores.Search.Prompt")
-        .toolbar {
-            DefaultToolbarItem(kind: .search, placement: .bottomBar)
-            ToolbarSpacer(.fixed, placement: .bottomBar)
-            ToolbarItemGroup(placement: .bottomBar) {
-                filterControl
+            .padding(.top, DesignMetrics.sectionGap)
+            .task {
+                store.loadSessions()
+                hasSongNames = await IIDXReader().hasSessionSongNames()
             }
-        }
-        .sheet(isPresented: $isShowingFilterSheet) {
-            SessionScoreFilterSheet(
-                sortMode: $sortMode.animation(.smooth.speed(2.0)),
-                sortOrder: $sortOrder.animation(.smooth.speed(2.0)),
-                levelsToShow: $levelsToShow.animation(.smooth.speed(2.0)),
-                difficultiesToShow: $difficultiesToShow.animation(.smooth.speed(2.0)),
-                clearTypesToShow: $clearTypesToShow.animation(.smooth.speed(2.0)),
-                djLevelsToShow: $djLevelsToShow.animation(.smooth.speed(2.0))
-            )
-            .navigationTransition(.zoom(sourceID: "ScoreFilterSheet", in: sessionsNamespace))
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.hidden)
-            .interactiveDismissDisabled()
-        }
-        .onAppear {
-            store.bootstrap()
-        }
-        .task {
-            hasBemaniWikiData = await IIDXReader().bemaniWikiSongCount() > 0
-            await IIDXSessionSongInfo.shared.reload()
-            songCompactTitles = IIDXSessionSongInfo.shared.songs
-            reloadScores()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .externalDataChanged)) { _ in
-            Task {
-                hasBemaniWikiData = await IIDXReader().bemaniWikiSongCount() > 0
-                await IIDXSessionSongInfo.shared.reload()
-                songCompactTitles = IIDXSessionSongInfo.shared.songs
+            .onReceive(NotificationCenter.default.publisher(for: .externalDataChanged)
+                .merge(with: NotificationCenter.default.publisher(for: .dataImported))) { _ in
+                Task {
+                    hasSongNames = await IIDXReader().hasSessionSongNames()
+                    await IIDXSessionSongInfo.shared.reload()
+                }
             }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .playSessionDidChange)
-            .debounce(for: .seconds(0.4), scheduler: RunLoop.main)) { _ in
-            store.loadSessions()
-            reloadScores()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .capturedPlayDidChange)
-            .debounce(for: .seconds(0.4), scheduler: RunLoop.main)) { _ in
-            reloadScores()
-        }
-        .fullScreenCover(isPresented: isPresentingActive) {
-            ActiveSessionView(store: store)
-        }
-        .sheet(isPresented: $isPresentingExternalDataSources) {
-            NavigationStack {
-                MoreExternalDataSources()
+            .onReceive(NotificationCenter.default.publisher(for: .playSessionDidChange)
+                .merge(with: NotificationCenter.default.publisher(for: .capturedPlayDidChange))
+                .receive(on: RunLoop.main)) { _ in store.loadSessions() }
+            .sheet(isPresented: $isPresentingExternalDataSources) {
+                NavigationStack { MoreExternalDataSources() }
             }
         }
     }
 
-    private func reloadScores() {
-        var allPlays: [IIDXCapturedPlay] = []
-        for session in store.sessions {
-            allPlays.append(contentsOf: store.plays(for: session))
+    var songNamesWarning: some View {
+        SessionsNoticeRow(
+            systemImage: "exclamationmark.triangle.fill",
+            color: .orange,
+            title: "Sessions.DataSource.Warning.Title",
+            message: "Sessions.DataSource.Warning.Message"
+        ) {
+            isPresentingExternalDataSources = true
         }
-        allPlays = allPlays.filter { play in
-            guard play.state == .done || play.state == .needsReview else { return false }
-            guard play.difficulty > 0 else { return false }
-            guard let title = play.songTitle, !title.isEmpty else { return false }
-            return true
-        }
-        var histories: [String: [IIDXCapturedPlay]] = [:]
-        for play in allPlays {
-            histories[play.chartKey(), default: []].append(play)
-        }
-        for key in histories.keys {
-            histories[key]?.sort { $0.captureDate > $1.captureDate }
-        }
-        playHistories = histories
-        latestPlays = histories.values.compactMap(\.first).sorted { $0.captureDate > $1.captureDate }
     }
 }
