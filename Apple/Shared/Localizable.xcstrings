@@ -8306,6 +8306,52 @@
         }
       }
     },
+    "Onboarding.Data.Blurb" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DJDX downloads song levels, note counts, and radar data from community sources so every chart shows up right away. You can continue anytime — downloads will finish in the background."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曲レベルやノーツ数、ノーツレーダーなどの外部データをダウンロードします。ダウンロード中でもそのまま始められ、残りはバックグラウンドで完了します。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DJDX 會從外部來源下載樂曲等級、音符數與雷達資料，讓所有譜面都能立即顯示。你可以隨時繼續，剩餘的下載會在背景完成。"
+          }
+        }
+      }
+    },
+    "Onboarding.Data.Title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up chart data"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "譜面データを準備する"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "準備譜面資料"
+          }
+        }
+      }
+    },
     "Onboarding.Next" : {
       "extractionState" : "manual",
       "localizations" : {

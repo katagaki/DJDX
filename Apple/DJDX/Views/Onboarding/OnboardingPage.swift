@@ -4,12 +4,13 @@ enum OnboardingPage: String, Identifiable, CaseIterable {
     case before
     case after
     case share
+    case data
 
     var id: Self { self }
 
     var games: [Game] {
         switch self {
-        case .before: [.iidxArcade, .soundVoltex, .danceDanceRevolution]
+        case .before, .data: [.iidxArcade, .soundVoltex, .danceDanceRevolution]
         case .after, .share: [.iidxArcade, .soundVoltex, .danceDanceRevolution, .polarisChord]
         }
     }
@@ -19,6 +20,7 @@ enum OnboardingPage: String, Identifiable, CaseIterable {
         case .before: "Onboarding.Before.Title"
         case .after: "Onboarding.After.Title"
         case .share: "Onboarding.Share.Title"
+        case .data: "Onboarding.Data.Title"
         }
     }
 
@@ -27,6 +29,7 @@ enum OnboardingPage: String, Identifiable, CaseIterable {
         case .before: "Onboarding.Before.Blurb"
         case .after: "Onboarding.After.Blurb"
         case .share: "Onboarding.Share.Blurb"
+        case .data: "Onboarding.Data.Blurb"
         }
     }
 }
@@ -84,6 +87,7 @@ struct OnboardingPageView: View {
         case .before: OnboardingBeforePreview()
         case .after: OnboardingAfterPreview()
         case .share: OnboardingSharePreview()
+        case .data: OnboardingDataPreview()
         }
     }
 }

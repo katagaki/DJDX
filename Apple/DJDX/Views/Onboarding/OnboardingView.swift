@@ -4,6 +4,7 @@ struct OnboardingView: View {
 
     var onContinue: () -> Void
 
+    @AppStorage(wrappedValue: IIDXVersion.zinrai, "Global.IIDX.Version") private var iidxVersion: IIDXVersion
     private let pages = OnboardingPage.allCases
     @State private var currentPage: OnboardingPage?
 
@@ -55,6 +56,9 @@ struct OnboardingView: View {
         .animation(.smooth.speed(2.0), value: current)
         .interactiveDismissDisabled()
         .presentationDragIndicator(.hidden)
+        .onAppear {
+            ExternalDataPrefetcher.shared.startIfNeeded(iidxVersion: iidxVersion)
+        }
     }
 
     private var pageIndicator: some View {

@@ -1,3 +1,4 @@
+import Komponents
 import SwiftUI
 
 struct OnboardingBeforePreview: View {
@@ -70,6 +71,92 @@ struct OnboardingSharePreview: View {
                 .onGeometryChange(for: CGSize.self, of: \.size) { cardSize = $0 }
                 .scaleEffect(scale, anchor: .top)
             }
+    }
+}
+
+struct OnboardingDataPreview: View {
+
+    @AppStorage(wrappedValue: IIDXVersion.zinrai, "Global.IIDX.Version") private var iidxVersion: IIDXVersion
+    private let prefetcher = ExternalDataPrefetcher.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10.0) {
+            OnboardingPreviewHeader(title: "More.ExternalData.Header")
+            OnboardingPreviewRows(items: ExternalDataPrefetcher.orderedSources) { source in
+                row(for: source)
+            }
+        }
+    }
+
+    private func row(for source: ExternalDataSourceID) -> some View {
+        let status = prefetcher.status(for: source)
+        return HStack(spacing: 12.0) {
+            VStack(alignment: .leading, spacing: 2.0) {
+                Text(siteTitle(for: source))
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                siteDetail(for: source)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8.0)
+            switch status {
+            case .idle:
+                ProgressView()
+                    .controlSize(.small)
+            case .downloading(let progress):
+                if progress > 0.0 && progress < 1.0 {
+                    ProgressDonut(progress: progress, lineWidth: 2.5, tint: .accent, size: 20.0)
+                } else {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+            case .completed(let count):
+                HStack(spacing: 6.0) {
+                    Text(verbatim: count.formatted())
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 18.0))
+                        .foregroundStyle(.green)
+                }
+            case .failed:
+                Button {
+                    prefetcher.retry(source, iidxVersion: iidxVersion)
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 12.0, weight: .semibold))
+                        .frame(width: 20.0, height: 20.0)
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.circle)
+                .controlSize(.small)
+                .tint(.primary)
+            }
+        }
+        .padding(.vertical, 10.0)
+    }
+
+    private func siteTitle(for source: ExternalDataSourceID) -> LocalizedStringKey {
+        switch source {
+        case .textageChartViewer: "More.ExternalData.TextageChartViewer"
+        case .textage: "More.ExternalData.Textage"
+        case .sdvxIn: "More.ExternalData.SDVXIn"
+        case .wikiIidx, .wikiDdr: "More.ExternalData.BemaniWiki2nd"
+        case .bm2dx: "More.ExternalData.BM2DX"
+        }
+    }
+
+    private func siteDetail(for source: ExternalDataSourceID) -> Text {
+        switch source {
+        case .textageChartViewer: Text("More.ExternalData.TextageChartViewer.Description")
+        case .textage: Text("More.ExternalData.Textage.Description")
+        case .sdvxIn: Text("More.ExternalData.SDVXIn.Description")
+        case .wikiIidx: Text(verbatim: "beatmania IIDX")
+        case .wikiDdr: Text(verbatim: "DanceDanceRevolution")
+        case .bm2dx: Text("More.ExternalData.BM2DX.Description")
+        }
     }
 }
 

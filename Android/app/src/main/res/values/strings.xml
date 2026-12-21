@@ -113,6 +113,8 @@
     <string name="onboarding_after_blurb">Import from e-amusement to review new personal bests and track your progress.</string>
     <string name="onboarding_share_title">Show it off</string>
     <string name="onboarding_share_blurb">Turn your scores and tier lists into clean images ready to post anywhere.</string>
+    <string name="onboarding_data_title">Set up chart data</string>
+    <string name="onboarding_data_blurb">DJDX downloads song levels, note counts, and radar data from community sources so every chart shows up right away. You can continue anytime — downloads will finish in the background.</string>
     <string name="onboarding_skip">Skip</string>
     <string name="onboarding_next">Next</string>
 </resources>
