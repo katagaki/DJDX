@@ -78,6 +78,14 @@ struct IIDXScoreViewer: View {
                              playType: songRecord.playType,
                              attempts: attempts, chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 4)])
             }
+            if availableLevels.contains(selectedLevel) {
+                ChartNotesSection(
+                    game: notesGame,
+                    title: songRecord.title,
+                    chart: ChartNote.iidxChart(playType: songRecord.playType, level: selectedLevel),
+                    showsPlaySettings: true
+                )
+            }
             if let sessionStore, !attempts.isEmpty {
                 Section {
                     ForEach(attempts) { play in
@@ -94,14 +102,6 @@ struct IIDXScoreViewer: View {
                         .sectionListHeader()
                 }
                 .clearSection()
-            }
-            if availableLevels.contains(selectedLevel) {
-                ChartNotesSection(
-                    game: notesGame,
-                    title: songRecord.title,
-                    chart: ChartNote.iidxChart(playType: songRecord.playType, level: selectedLevel),
-                    showsPlaySettings: true
-                )
             }
         }
         .task(id: selectedLevel) { await loadAttempts() }
