@@ -163,7 +163,7 @@ struct IIDXScoresView<Header: View>: View {
             }
             .toolbar {
                 DefaultToolbarItem(kind: .search, placement: .bottomBar)
-                ToolbarSpacer(.fixed, placement: .bottomBar)
+                ToolbarSpacer(UIDevice.current.userInterfaceIdiom == .pad ? .flexible : .fixed, placement: .bottomBar)
                 ToolbarItemGroup(placement: .bottomBar) {
                     filterControl
                 }
