@@ -12,7 +12,6 @@ struct SessionHeartRateDetailView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20.0) {
-                overviewSection
                 graphSection
                 breakdownSection
             }
@@ -27,15 +26,6 @@ struct SessionHeartRateDetailView: View {
         .task {
             let loaded = await session.heartRateSamples()
             withAnimation(.smooth) { samples = loaded }
-        }
-    }
-
-    @ViewBuilder
-    private var overviewSection: some View {
-        if let stats = SessionHeartRateStats(samples: samples, points: points) {
-            SessionHeartRateStatsRow(average: stats.average, minimum: stats.minimum, maximum: stats.maximum,
-                                     size: 21.0)
-                .padding(.horizontal)
         }
     }
 

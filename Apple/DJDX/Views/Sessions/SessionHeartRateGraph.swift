@@ -44,7 +44,6 @@ struct SessionHeartRateStatsRow: View {
     let average: Int
     let minimum: Int
     let maximum: Int
-    var size: CGFloat = 17.0
 
     var body: some View {
         HStack(spacing: 0.0) {
@@ -60,7 +59,7 @@ struct SessionHeartRateStatsRow: View {
                 .cardLabel()
                 .foregroundStyle(.secondary)
             Text(verbatim: "\(value)")
-                .scaledFont(size: size) { .playline(size: $0) }
+                .scaledFont(size: 17.0) { .playline(size: $0) }
                 .foregroundStyle(LinearGradient.heartRate(colorScheme))
                 .lineLimit(1)
         }
@@ -93,6 +92,7 @@ struct SessionHeartRateGraph: View {
     var isInteractive: Bool = false
     @Binding var selectedDate: Date?
 
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .footnote) private var axisFontSize: CGFloat = 9.0
 
@@ -116,8 +116,11 @@ struct SessionHeartRateGraph: View {
 
     var body: some View {
         let values = values
-        let bpms = values.map(\.bpm)
-        let yDomain = max(0.0, (bpms.min() ?? 60.0) - 10.0)...((bpms.max() ?? 120.0) + 10.0)
+        let stats = SessionHeartRateStats(samples: samples, points: points)
+        let low = Double(stats?.minimum ?? 60)
+        let high = Double(stats?.maximum ?? 120)
+        let padding = max((high - low) * (dynamicTypeSize.isAccessibilitySize ? 0.4 : 0.25), 5.0)
+        let yDomain = (low - padding)...(high + padding)
         let dates = values.map(\.date)
         let first = dates.min() ?? .now
         let last = dates.max() ?? .now
@@ -146,6 +149,9 @@ struct SessionHeartRateGraph: View {
                     .symbolSize(18.0)
                 }
             }
+            if let stats {
+                referenceRules(stats)
+            }
             selectionRule
         }
         .chartXScale(domain: xDomain)
@@ -161,20 +167,39 @@ struct SessionHeartRateGraph: View {
                 }
             }
         }
-        .chartYAxis {
-            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
-                AxisGridLine().foregroundStyle(Color.hairline)
-                AxisValueLabel {
-                    if let bpm = value.as(Int.self) {
-                        Text(verbatim: "\(bpm)")
-                            .font(.scoreline(size: axisFontSize, weight: .bold))
-                    }
-                }
-            }
-        }
+        .chartYAxis(.hidden)
         .chartPlotStyle { $0.clipped() }
         .chartOverlay { proxy in scrubOverlay(proxy) }
         .frame(height: height)
+    }
+
+    @ChartContentBuilder
+    private func referenceRules(_ stats: SessionHeartRateStats) -> some ChartContent {
+        let isAverageLow = stats.maximum - stats.average >= stats.average - stats.minimum
+        referenceRule("Sessions.HeartRate.Average", value: stats.average,
+                      position: isAverageLow ? .topLeading : .bottomLeading)
+        if stats.minimum < stats.maximum {
+            referenceRule("Sessions.HeartRate.Maximum", value: stats.maximum, position: .topLeading)
+            referenceRule("Sessions.HeartRate.Minimum", value: stats.minimum, position: .bottomLeading)
+        }
+    }
+
+    private func referenceRule(_ title: LocalizedStringKey, value: Int,
+                               position: AnnotationPosition) -> some ChartContent {
+        RuleMark(y: .value("Sessions.Detail.HeartRate", Double(value)))
+            .foregroundStyle(.red.opacity(0.6))
+            .lineStyle(StrokeStyle(lineWidth: 1.0, dash: [2.0, 2.0]))
+            .annotation(position: position, spacing: 2.0,
+                        overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .plot))) {
+                HStack(alignment: .firstTextBaseline, spacing: 4.0) {
+                    Text(title)
+                        .font(.system(size: axisFontSize, weight: .bold))
+                        .foregroundStyle(.secondary)
+                    Text(verbatim: "\(value)")
+                        .font(.playline(size: axisFontSize + 2.0))
+                        .foregroundStyle(LinearGradient.heartRate(colorScheme))
+                }
+            }
     }
 
     @ChartContentBuilder
