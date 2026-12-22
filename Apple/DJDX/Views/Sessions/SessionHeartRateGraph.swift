@@ -133,6 +133,10 @@ struct SessionHeartRateGraph: View {
         let first = dates.min() ?? .now
         let last = dates.max() ?? .now
         let xDomain = first < last ? first...last : first.addingTimeInterval(-300.0)...last.addingTimeInterval(300.0)
+        let labelFraction = dynamicTypeSize.isAccessibilitySize ? 0.25 : 0.15
+        let lastLabelDate = xDomain.upperBound.addingTimeInterval(
+            -xDomain.upperBound.timeIntervalSince(xDomain.lowerBound) * labelFraction
+        )
         Chart {
             ForEach(values, id: \.date) { value in
                 AreaMark(
@@ -147,7 +151,7 @@ struct SessionHeartRateGraph: View {
                     y: .value("Sessions.Detail.HeartRate", value.bpm)
                 )
                 .foregroundStyle(.red)
-                .lineStyle(StrokeStyle(lineWidth: 1.5))
+                .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             }
             if let summary {
                 summaryMarks(summary, line: values)
@@ -159,7 +163,7 @@ struct SessionHeartRateGraph: View {
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: dynamicTypeSize.isAccessibilitySize ? 2 : 3)) { value in
                 AxisGridLine().foregroundStyle(Color.hairline)
-                if let date = value.as(Date.self) {
+                if let date = value.as(Date.self), date <= lastLabelDate {
                     AxisValueLabel {
                         Text(date, format: .dateTime.hour().minute())
                             .font(.scoreline(size: axisFontSize, weight: .bold))
@@ -216,6 +220,9 @@ struct SessionHeartRateGraph: View {
                     .font(.playline(size: axisFontSize + 2.0))
                     .foregroundStyle(LinearGradient.heartRate(colorScheme))
             }
+            .padding(.horizontal, 4.0)
+            .padding(.vertical, 2.0)
+            .background(Color(.systemBackground).opacity(0.75), in: .rect(cornerRadius: 3.0))
         }
     }
 
