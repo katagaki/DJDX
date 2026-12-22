@@ -77,12 +77,7 @@ struct SessionHeartRateCard: View {
 
     var body: some View {
         IIDXChartCard(title: Text("Sessions.Detail.HeartRate")) {
-            VStack(alignment: .leading, spacing: 12.0) {
-                if let stats = SessionHeartRateStats(samples: samples, points: points) {
-                    SessionHeartRateStatsRow(average: stats.average, minimum: stats.minimum, maximum: stats.maximum)
-                }
-                SessionHeartRateGraph(samples: samples, points: points, height: 130.0)
-            }
+            SessionHeartRateGraph(samples: samples, points: points, height: 130.0)
         }
         .task {
             let loaded = await session.heartRateSamples()
