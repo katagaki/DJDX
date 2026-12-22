@@ -4,7 +4,7 @@ import Foundation
 enum IIDXJudgementReader {
     static func refine(_ regions: [DetectedRegion], in image: CGImage) async -> [DetectedRegion] {
         var output = regions
-        func number(_ name: String) -> Int? {
+        @Sendable func number(_ name: String) -> Int? {
             guard let text = regions.first(where: { $0.label == name })?.text,
                   let value = Int(text), (0...9999).contains(value) else { return nil }
             return value
@@ -14,27 +14,24 @@ enum IIDXJudgementReader {
             let region = output[index]
             output[index] = DetectedRegion(label: name, text: String(value), box: region.box, confidence: region.confidence)
         }
-        func alternatives(_ name: String) async -> [Int] {
+        @Sendable func alternatives(_ name: String) async -> [Int] {
             guard let region = regions.first(where: { $0.label == name }) else { return [] }
             let width = CGFloat(image.width), height = CGFloat(image.height)
             let box = region.box
             let rect = CGRect(x: box.minX * width, y: (1 - box.maxY) * height,
                               width: box.width * width, height: box.height * height)
+            let offsets: [(CGFloat, CGFloat)] = [(0.06, 0.1), (0.12, 0), (-0.05, 0), (0, -0.14)]
             var values = [number(name)].compactMap { $0 }
-            for (x, y): (CGFloat, CGFloat) in [(0.06, 0.1), (0.12, 0), (-0.05, 0), (0, -0.14)] {
-                let padded = rect.insetBy(dx: -x * rect.width, dy: -y * rect.height)
-                guard let crop = image.cropping(to: padded.integral),
-                      let value = await IIDXDigitRecognizer.recognize(cgImage: crop),
-                      value <= 9999 else { continue }
-                values.append(value)
-            }
+            let primary = await recognizeCrops(offsets.map { x, y in
+                image.cropping(to: rect.insetBy(dx: -x * rect.width, dy: -y * rect.height).integral)
+            })
+            values.append(contentsOf: primary)
             if values.isEmpty {
-                for factor: CGFloat in [0.25, 0.5, 0.8] {
-                    let expanded = rect.insetBy(dx: -factor * rect.height, dy: -0.1 * rect.height)
-                    guard let crop = image.cropping(to: expanded.integral),
-                          let value = await IIDXDigitRecognizer.recognize(cgImage: crop), value <= 9999 else { continue }
-                    values.append(value)
-                }
+                let factors: [CGFloat] = [0.25, 0.5, 0.8]
+                let fallback = await recognizeCrops(factors.map { factor in
+                    image.cropping(to: rect.insetBy(dx: -factor * rect.height, dy: -0.1 * rect.height).integral)
+                })
+                values.append(contentsOf: fallback)
             }
             return values
         }
@@ -42,8 +39,9 @@ enum IIDXJudgementReader {
         if let score = number("score_now"), score > 0,
            let perfect = number("judge_pgreat"), let great = number("judge_great"),
            2 * perfect + great != score {
-            let perfects = await alternatives("judge_pgreat")
-            let greats = await alternatives("judge_great")
+            async let perfectsTask = alternatives("judge_pgreat")
+            async let greatsTask = alternatives("judge_great")
+            let (perfects, greats) = await (perfectsTask, greatsTask)
             let pairs = Set(perfects.filter { greats.contains(score - 2 * $0) })
             if pairs.count == 1, let match = pairs.first {
                 update("judge_pgreat", match)
@@ -55,7 +53,8 @@ enum IIDXJudgementReader {
                 update("judge_great", stable)
             } else if pairs.isEmpty, great > score {
                 var candidates = Set(greats.filter { $0 <= score && (score - $0).isMultiple(of: 2) })
-                if let notes = number("notes_count"), let good = number("judge_good"),
+                if let notesText = regions.first(where: { $0.label == "notes_count" })?.text.split(separator: " ").first,
+                   let notes = Int(notesText), let good = number("judge_good"),
                    let miss = number("miss_count_now") {
                     candidates = candidates.filter {
                         let judged = (score + $0) / 2 + good
@@ -81,8 +80,9 @@ enum IIDXJudgementReader {
 
         if number("miss_count_now") == nil || number("judge_poor") == nil,
            let bad = number("judge_bad") {
-            let misses = await alternatives("miss_count_now")
-            let poors = await alternatives("judge_poor")
+            async let missesTask = alternatives("miss_count_now")
+            async let poorsTask = alternatives("judge_poor")
+            let (misses, poors) = await (missesTask, poorsTask)
             let matches = Set(poors.filter { misses.contains($0 + bad) })
             if matches.count == 1, let poor = matches.first {
                 update("judge_poor", poor)
@@ -92,9 +92,10 @@ enum IIDXJudgementReader {
 
         if let miss = number("miss_count_now"), let bad = number("judge_bad"), let poor = number("judge_poor"),
            miss != bad + poor {
-            let misses = await alternatives("miss_count_now")
-            let bads = await alternatives("judge_bad")
-            let poors = await alternatives("judge_poor")
+            async let missesTask = alternatives("miss_count_now")
+            async let badsTask = alternatives("judge_bad")
+            async let poorsTask = alternatives("judge_poor")
+            let (misses, bads, poors) = await (missesTask, badsTask, poorsTask)
             let pairs = Set(bads.flatMap { b in poors.filter { misses.contains(b + $0) }.map { [b, $0] } })
             if miss < min(bad, poor), let stableBad = consensus(bads), let stablePoor = consensus(poors) {
                 update("miss_count_now", stableBad + stablePoor)
@@ -109,6 +110,24 @@ enum IIDXJudgementReader {
             }
         }
         return output
+    }
+
+    private static func recognizeCrops(_ crops: [CGImage?]) async -> [Int] {
+        await withTaskGroup(of: (Int, Int?).self) { group in
+            for (index, crop) in crops.enumerated() {
+                guard let crop else { continue }
+                group.addTask {
+                    guard let value = await IIDXDigitRecognizer.recognize(cgImage: crop),
+                          value <= 9999 else { return (index, nil) }
+                    return (index, value)
+                }
+            }
+            var results = [Int?](repeating: nil, count: crops.count)
+            for await (index, value) in group {
+                results[index] = value
+            }
+            return results.compactMap { $0 }
+        }
     }
 
     private static func confirmedMiss(_ total: Int, previous: Int?, delta: Int?) -> Bool {

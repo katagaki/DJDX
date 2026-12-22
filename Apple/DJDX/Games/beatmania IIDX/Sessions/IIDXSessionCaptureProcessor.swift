@@ -55,10 +55,11 @@ actor IIDXSessionCaptureProcessor {
         let staged = IIDXLiveResultAccumulator.shared.takeStaged(for: playID)
         do {
             let photoRegions = try await IIDXResultReader.detect(imageData: imageData)
-            let regions = merge(photoRegions, staged: staged)
+            let songs = loadSongCandidates()
+            let (regions, existingParse) = merge(photoRegions, staged: staged, songs: songs)
             IIDXSessionImageStore.shared.writeRecognizedText(recognizedText(from: regions), id: playID)
             let parse = IIDXResultParser.heal(
-                IIDXResultParser.parse(regions: regions, songs: loadSongCandidates())
+                existingParse ?? IIDXResultParser.parse(regions: regions, songs: songs)
             )
             play.apply(parse)
             play.processedAt = .now
@@ -85,30 +86,35 @@ actor IIDXSessionCaptureProcessor {
         notify(play.id)
     }
 
-    private func merge(_ photo: [DetectedRegion], staged: [DetectedRegion]) -> [DetectedRegion] {
-        guard !staged.isEmpty else { return photo }
-        let songs = loadSongCandidates()
-        let photoIdentity = IIDXLiveResultAccumulator.identityKey(
-            IIDXResultParser.parse(regions: photo, songs: songs)
-        )
+    private func merge(
+        _ photo: [DetectedRegion],
+        staged: [DetectedRegion],
+        songs: [IIDXSongCandidate]
+    ) -> (regions: [DetectedRegion], parse: IIDXResultParse?) {
+        guard !staged.isEmpty else { return (photo, nil) }
+        let photoParse = IIDXResultParser.parse(regions: photo, songs: songs)
+        let photoIdentity = IIDXLiveResultAccumulator.identityKey(photoParse)
         let stagedIdentity = IIDXLiveResultAccumulator.identityKey(
             IIDXResultParser.parse(regions: staged, songs: songs)
         )
         if let photoIdentity, let stagedIdentity, photoIdentity != stagedIdentity {
-            return photo
+            return (photo, photoParse)
         }
         var byLabel: [String: DetectedRegion] = [:]
         for region in photo { byLabel[region.label] = region }
+        var changed = false
         for region in staged {
             guard let existing = byLabel[region.label] else {
                 byLabel[region.label] = region
+                changed = true
                 continue
             }
             if IIDXLiveResultAccumulator.score(region) > IIDXLiveResultAccumulator.score(existing) {
                 byLabel[region.label] = region
+                changed = true
             }
         }
-        return Array(byLabel.values)
+        return changed ? (Array(byLabel.values), nil) : (photo, photoParse)
     }
 
     private static let titleRegionLabels: Set<String> = ["song_title", "song_artist"]

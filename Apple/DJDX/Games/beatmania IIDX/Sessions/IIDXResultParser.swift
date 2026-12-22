@@ -580,11 +580,15 @@ enum IIDXResultParser {
         }
         var best: (song: IIDXSongCandidate, score: Double)?
         for needle in needles where needle.count >= 3 {
+            let needleChars = Array(needle)
             for song in pool where song.compact.count >= 2 {
-                let alternate = song.visualTitle != song.compact
-                    ? matchScore(needle: needle, candidate: song.visualTitle, threshold: threshold) : nil
-                guard let score = matchScore(needle: needle, candidate: song.compact, threshold: threshold)
-                    ?? alternate else { continue }
+                let primary = matchScore(needle: needle, needleChars: needleChars,
+                                         candidate: song.compact, threshold: threshold)
+                let score = primary ?? (song.visualTitle != song.compact
+                    ? matchScore(needle: needle, needleChars: needleChars,
+                                 candidate: song.visualTitle, threshold: threshold)
+                    : nil)
+                guard let score else { continue }
                 if best == nil || score < best!.score { best = (song, score) }
             }
         }
@@ -592,6 +596,7 @@ enum IIDXResultParser {
     }
 
     private static func matchScore(needle: String,
+                                   needleChars: [Character],
                                    candidate: String,
                                    threshold: Double) -> Double? {
         let longest = max(needle.count, candidate.count)
@@ -600,7 +605,11 @@ enum IIDXResultParser {
             return drift <= 0.5 ? drift : nil
         }
         guard drift <= 0.4 else { return nil }
-        let ratio = editRatio(needle, candidate)
+        let maxDistance = Int(floor(threshold * Double(longest) + 1e-9))
+        guard let distance = levenshtein(needleChars, Array(candidate), maxDistance: maxDistance) else {
+            return nil
+        }
+        let ratio = longest == 0 ? 0.0 : Double(distance) / Double(longest)
         return ratio <= threshold ? 1.0 + ratio : nil
     }
 
@@ -636,19 +645,29 @@ enum IIDXResultParser {
     }
 
     private static func levenshtein(_ lhs: [Character], _ rhs: [Character]) -> Int {
-        if lhs.isEmpty { return rhs.count }
-        if rhs.isEmpty { return lhs.count }
+        levenshtein(lhs, rhs, maxDistance: max(lhs.count, rhs.count)) ?? max(lhs.count, rhs.count)
+    }
+
+    private static func levenshtein(_ lhs: [Character], _ rhs: [Character], maxDistance: Int) -> Int? {
+        if abs(lhs.count - rhs.count) > maxDistance { return nil }
+        if lhs.isEmpty { return rhs.count <= maxDistance ? rhs.count : nil }
+        if rhs.isEmpty { return lhs.count <= maxDistance ? lhs.count : nil }
         var previous = Array(0...rhs.count)
         var current = [Int](repeating: 0, count: rhs.count + 1)
         for row in 1...lhs.count {
             current[0] = row
+            var rowMin = row
+            let leftChar = lhs[row - 1]
             for col in 1...rhs.count {
-                let cost = lhs[row - 1] == rhs[col - 1] ? 0 : 1
-                current[col] = min(previous[col] + 1, current[col - 1] + 1, previous[col - 1] + cost)
+                let cost = leftChar == rhs[col - 1] ? 0 : 1
+                let value = min(previous[col] + 1, current[col - 1] + 1, previous[col - 1] + cost)
+                current[col] = value
+                if value < rowMin { rowMin = value }
             }
+            if rowMin > maxDistance { return nil }
             swap(&previous, &current)
         }
-        return previous[rhs.count]
+        return previous[rhs.count] <= maxDistance ? previous[rhs.count] : nil
     }
 
     // MARK: - Chart / play type
