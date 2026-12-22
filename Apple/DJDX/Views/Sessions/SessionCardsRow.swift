@@ -60,23 +60,12 @@ struct SessionCardsRow: View {
         SessionCard(summary: store.summaries[session.id] ?? IIDXSessionSummary()) {
             Text(session.startDate, format: dateFormat(for: session.startDate))
         } detail: {
-            Text(verbatim: durationText(for: session))
+            Text(verbatim: session.durationText)
         }
     }
 
     private func dateFormat(for date: Date) -> Date.FormatStyle {
         let format = Date.FormatStyle.dateTime.month().day().weekday()
         return Calendar.current.isDate(date, equalTo: .now, toGranularity: .year) ? format : format.year()
-    }
-
-    private func durationText(for session: IIDXPlaySession) -> String {
-        let totalMinutes = Int(session.duration / 60.0)
-        let hours = totalMinutes / 60
-        let minutes = totalMinutes % 60
-        if hours > 0 {
-            return String(localized: "Sessions.Duration.Hours.\(hours)") + " " +
-                String(localized: "Sessions.Duration.\(minutes)")
-        }
-        return String(localized: "Sessions.Duration.\(minutes)")
     }
 }

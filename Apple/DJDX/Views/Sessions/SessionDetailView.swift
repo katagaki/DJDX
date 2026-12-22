@@ -128,16 +128,7 @@ struct SessionDetailView: View {
                 withAnimation(.smooth.speed(2.0)) { isSummaryExpanded.toggle() }
             }
             if isSummaryExpanded {
-                VStack(spacing: 0.0) {
-                    summaryRow("Shared.Date") {
-                        Text(session.startDate, format: .dateTime.year().month().day().hour().minute())
-                    }
-                    Divider()
-                    summaryRow("Sessions.Elapsed") {
-                        Text(verbatim: durationText)
-                    }
-                }
-                breakdownCards
+                summaryCards
             }
         }
     }
@@ -235,25 +226,36 @@ struct SessionDetailView: View {
         plays = store.plays(for: session)
     }
 
-    @ViewBuilder
-    private var breakdownCards: some View {
-        if !plays.isEmpty {
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(spacing: DesignMetrics.gap))
-                : AnyLayout(HStackLayout(alignment: .top, spacing: DesignMetrics.gap))
-            layout {
-                breakdownCard("Sessions.Detail.DJLevelBreakdown", items: djLevelItems)
-                breakdownCard("Sessions.Detail.ClearTypeBreakdown", items: clearTypeItems)
+    private var fillsCardHeight: Bool { !dynamicTypeSize.isAccessibilitySize }
+
+    private var summaryCards: some View {
+        VStack(spacing: DesignMetrics.gap) {
+            cardRow {
+                SessionDateCard(session: session, fillsHeight: fillsCardHeight)
+                SessionElapsedCard(session: session, plays: plays, fillsHeight: fillsCardHeight)
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal)
+            if !plays.isEmpty {
+                cardRow {
+                    breakdownCard("Sessions.Detail.DJLevelBreakdown", items: djLevelItems)
+                    breakdownCard("Sessions.Detail.ClearTypeBreakdown", items: clearTypeItems)
+                }
+            }
         }
+        .padding(.horizontal)
+    }
+
+    private func cardRow(@ViewBuilder content: () -> some View) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: DesignMetrics.gap))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: DesignMetrics.gap))
+        return layout { content() }
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder
     private func breakdownCard(_ title: LocalizedStringKey, items: [BreakdownBarItem]) -> some View {
         if !items.isEmpty {
-            IIDXChartCard(title: Text(title), fillsHeight: !dynamicTypeSize.isAccessibilitySize) {
+            IIDXChartCard(title: Text(title), fillsHeight: fillsCardHeight) {
                 BreakdownBarView(items: items, isCompact: true)
             }
             .accessibilityElement(children: .ignore)
@@ -288,25 +290,6 @@ struct SessionDetailView: View {
                 isFullCombo: clearType == .fullComboClear
             )
         }
-    }
-
-    private func summaryRow<Value: View>(
-        _ titleKey: LocalizedStringKey,
-        @ViewBuilder value: () -> Value
-    ) -> some View {
-        HStack {
-            Text(titleKey)
-            Spacer(minLength: 8.0)
-            value()
-                .foregroundStyle(.secondary)
-        }
-        .padding(.horizontal)
-        .padding(.vertical, 12.0)
-    }
-
-    private var durationText: String {
-        let minutes = Int(session.duration / 60.0)
-        return String(localized: "Sessions.Duration.\(minutes)")
     }
 }
 
