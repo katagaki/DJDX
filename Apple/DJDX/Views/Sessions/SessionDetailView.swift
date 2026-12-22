@@ -13,6 +13,7 @@ struct SessionDetailView: View {
     @State private var isConfirmingExport: Bool = false
     @State private var fileExport: SessionFileExportRequest?
     @State private var photoAlert: PhotoExportAlert?
+    @State private var heartRateSamples: [SessionHeartRateSample] = []
     @State private var hasSongNames: Bool = true
     @State private var isPresentingExternalDataSources: Bool = false
 
@@ -56,6 +57,10 @@ struct SessionDetailView: View {
         .onReceive(NotificationCenter.default.publisher(for: .capturedPlayDidChange)
             .receive(on: RunLoop.main)) { _ in
             plays = store.plays(for: session)
+        }
+        .task {
+            let loaded = await session.heartRateSamples()
+            withAnimation(.smooth) { heartRateSamples = loaded }
         }
         .task { hasSongNames = await IIDXReader().hasSessionSongNames() }
         .onReceive(NotificationCenter.default.publisher(for: .externalDataChanged)
@@ -134,11 +139,11 @@ struct SessionDetailView: View {
     @ViewBuilder
     private var heartRateCard: some View {
         let points = heartRatePoints
-        if !points.isEmpty {
+        if !heartRateSamples.isEmpty || !points.isEmpty {
             NavigationLink {
                 SessionHeartRateDetailView(session: session, plays: plays)
             } label: {
-                SessionHeartRateCard(session: session, points: points)
+                SessionHeartRateCard(samples: heartRateSamples, points: points)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)

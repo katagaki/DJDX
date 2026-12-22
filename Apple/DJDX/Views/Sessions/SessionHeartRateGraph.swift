@@ -83,18 +83,12 @@ struct SessionHeartRateStatsRow: View {
 }
 
 struct SessionHeartRateCard: View {
-    let session: IIDXPlaySession
+    let samples: [SessionHeartRateSample]
     let points: [SessionHeartRatePoint]
-
-    @State private var samples: [SessionHeartRateSample] = []
 
     var body: some View {
         IIDXChartCard(title: Text("Sessions.Detail.HeartRate")) {
             SessionHeartRateGraph(samples: samples, points: points, height: 130.0)
-        }
-        .task {
-            let loaded = await session.heartRateSamples()
-            withAnimation(.smooth) { samples = loaded }
         }
     }
 }
