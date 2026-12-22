@@ -138,10 +138,8 @@ struct SessionDetailView: View {
             NavigationLink {
                 SessionHeartRateDetailView(session: session, plays: plays)
             } label: {
-                IIDXChartCard(title: Text("Sessions.Detail.HeartRate")) {
-                    SessionHeartRateGraph(session: session, points: points, height: 130.0)
-                }
-                .contentShape(.rect)
+                SessionHeartRateCard(session: session, points: points)
+                    .contentShape(.rect)
             }
             .buttonStyle(.plain)
         }

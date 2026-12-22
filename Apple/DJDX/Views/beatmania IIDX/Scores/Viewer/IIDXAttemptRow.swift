@@ -38,16 +38,6 @@ struct IIDXHeartRateText: View {
     var low: Int
     var high: Int
 
-    private var fill: LinearGradient {
-        LinearGradient(
-            colors: colorScheme == .dark
-                ? [.red.mix(with: .white, by: 0.55), .red]
-                : [.red.mix(with: .orange, by: 0.5), .red.mix(with: .black, by: 0.1)],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-    }
-
     var body: some View {
         HStack(spacing: 4.0) {
             Image(systemName: "heart.fill")
@@ -63,10 +53,22 @@ struct IIDXHeartRateText: View {
             }
             .font(.scoreline(.caption))
         }
-        .foregroundStyle(fill)
+        .foregroundStyle(LinearGradient.heartRate(colorScheme))
         .shadow(color: .red.opacity(colorScheme == .dark ? 0.6 : 0.0), radius: 3.0)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Sessions.Detail.HeartRate"))
         .accessibilityValue(Text(verbatim: low == high ? "\(low)" : "\(low)–\(high)"))
+    }
+}
+
+extension LinearGradient {
+    static func heartRate(_ colorScheme: ColorScheme) -> LinearGradient {
+        LinearGradient(
+            colors: colorScheme == .dark
+                ? [.red.mix(with: .white, by: 0.55), .red]
+                : [.red.mix(with: .orange, by: 0.5), .red.mix(with: .black, by: 0.1)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
     }
 }
