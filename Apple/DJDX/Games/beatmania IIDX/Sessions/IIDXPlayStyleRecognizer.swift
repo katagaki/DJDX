@@ -3,10 +3,21 @@ import Vision
 
 enum IIDXPlayStyleRecognizer {
     nonisolated(unsafe) private static let model: VNCoreMLModel? = {
-        guard let url = Bundle.main.url(forResource: "IIDXPlayStyleClassifier", withExtension: "mlmodelc"),
-              let classifier = try? MLModel(contentsOf: url) else { return nil }
+        guard let url = Bundle.main.url(forResource: "IIDXPlayStyleClassifier", withExtension: "mlmodelc") else {
+            return nil
+        }
+        let configuration = MLModelConfiguration()
+        configuration.computeUnits = .cpuOnly
+        guard let classifier = try? MLModel(contentsOf: url, configuration: configuration) else { return nil }
         return try? VNCoreMLModel(for: classifier)
     }()
+
+    static func prewarm(cgImage: CGImage) {
+        guard let model else { return }
+        let request = VNCoreMLRequest(model: model)
+        request.imageCropAndScaleOption = .scaleFill
+        _ = try? VNImageRequestHandler(cgImage: cgImage).perform([request])
+    }
 
     static func recognize(in image: CGImage, notes: CGRect, score: CGRect?, difficulty: CGRect?) -> DetectedRegion? {
         let width = CGFloat(image.width)

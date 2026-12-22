@@ -11,6 +11,9 @@ enum IIDXSessionTextRecognizer {
     static let titleLanguages = ["ja-JP", "ja", "en-US", "en"]
     static let numericLanguages = ["en-US", "en"]
 
+    private static let resolvedTitleLanguages: [String] = resolveSupportedLanguages(titleLanguages)
+    private static let resolvedNumericLanguages: [String] = resolveSupportedLanguages(numericLanguages)
+
     static func recognize(imageData: Data, languages: [String]) async throws -> [OCRLine] {
         guard let decoded = decodeImage(from: imageData) else {
             throw IIDXSessionTextRecognizerError.invalidImage
@@ -23,11 +26,12 @@ enum IIDXSessionTextRecognizer {
     static func recognize(cgImage: CGImage,
                           orientation: CGImagePropertyOrientation = .up,
                           languages: [String]) async throws -> [OCRLine] {
-        try await withCheckedThrowingContinuation { continuation in
+        let recognitionLanguages = cachedLanguages(for: languages)
+        return try await withCheckedThrowingContinuation { continuation in
             let request = VNRecognizeTextRequest()
             request.recognitionLevel = .accurate
             request.usesLanguageCorrection = false
-            request.recognitionLanguages = supportedLanguages(languages, request: request)
+            request.recognitionLanguages = recognitionLanguages
 
             let handler = VNImageRequestHandler(
                 cgImage: cgImage,
@@ -49,8 +53,15 @@ enum IIDXSessionTextRecognizer {
         }
     }
 
-    private static func supportedLanguages(_ desired: [String],
-                                           request: VNRecognizeTextRequest) -> [String] {
+    private static func cachedLanguages(for desired: [String]) -> [String] {
+        if desired == titleLanguages { return resolvedTitleLanguages }
+        if desired == numericLanguages { return resolvedNumericLanguages }
+        return resolveSupportedLanguages(desired)
+    }
+
+    private static func resolveSupportedLanguages(_ desired: [String]) -> [String] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
         let supported = Set((try? request.supportedRecognitionLanguages()) ?? [])
         var chosen: [String] = []
         var seenPrefixes = Set<String>()

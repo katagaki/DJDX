@@ -20,6 +20,12 @@ struct IIDXResultDetection: Sendable {
         return identifier
     }
 
+    static func prewarm(model: VNCoreMLModel, image: CGImage) {
+        let request = VNCoreMLRequest(model: model)
+        request.imageCropAndScaleOption = .scaleFill
+        _ = try? VNImageRequestHandler(cgImage: image).perform([request])
+    }
+
     static func detect(model: VNCoreMLModel, image: CGImage) async throws -> [Self] {
         let handler = VNImageRequestHandler(cgImage: image)
         func run(_ scaling: VNImageCropAndScaleOption, using handler: VNImageRequestHandler) throws -> [String: Self] {
