@@ -15,19 +15,33 @@ struct SessionHeartRateSample: Identifiable {
     let bpm: Int
 }
 
-struct SessionHeartRateStats {
-    let average: Int
-    let minimum: Int
-    let maximum: Int
+struct SessionHeartRateSummary {
+    typealias Value = (date: Date, bpm: Double)
 
-    init?(samples: [SessionHeartRateSample], points: [SessionHeartRatePoint]) {
-        let values = samples.isEmpty ? points.map(\.mid) : samples.map { Double($0.bpm) }
-        let lows = samples.isEmpty ? points.map(\.min) : samples.map(\.bpm)
-        let highs = samples.isEmpty ? points.map(\.max) : samples.map(\.bpm)
-        guard let minimum = lows.min(), let maximum = highs.max() else { return nil }
-        self.average = Int((values.reduce(0.0, +) / Double(values.count)).rounded())
-        self.minimum = minimum
+    let maximum: Value
+    let minimum: Value
+    let average: Value
+
+    init?(line: [Value], samples: [SessionHeartRateSample], points: [SessionHeartRatePoint]) {
+        let highs = samples.isEmpty ? points.map { ($0.date, Double($0.max)) } : line
+        let lows = samples.isEmpty ? points.map { ($0.date, Double($0.min)) } : line
+        guard let maximum = highs.max(by: { $0.1 < $1.1 }),
+              let minimum = lows.min(by: { $0.1 < $1.1 }) else { return nil }
         self.maximum = maximum
+        self.minimum = minimum
+        let average = line.map(\.bpm).reduce(0.0, +) / Double(line.count)
+        self.average = Self.crossing(of: average, on: line, awayFrom: [maximum.0, minimum.0])
+    }
+
+    private static func crossing(of average: Double, on line: [Value], awayFrom dates: [Date]) -> Value {
+        let crossings = zip(line, line.dropFirst()).compactMap { start, end -> Date? in
+            guard min(start.bpm, end.bpm) <= average, average <= max(start.bpm, end.bpm) else { return nil }
+            guard start.bpm != end.bpm else { return start.date }
+            let fraction = (average - start.bpm) / (end.bpm - start.bpm)
+            return start.date.addingTimeInterval(end.date.timeIntervalSince(start.date) * fraction)
+        }
+        let clearance = { (date: Date) in dates.map { abs($0.timeIntervalSince(date)) }.min() ?? 0.0 }
+        return (crossings.max { clearance($0) < clearance($1) } ?? line[0].date, average)
     }
 }
 
@@ -116,9 +130,9 @@ struct SessionHeartRateGraph: View {
 
     var body: some View {
         let values = values
-        let stats = SessionHeartRateStats(samples: samples, points: points)
-        let low = Double(stats?.minimum ?? 60)
-        let high = Double(stats?.maximum ?? 120)
+        let summary = SessionHeartRateSummary(line: values, samples: samples, points: points)
+        let low = summary?.minimum.bpm ?? 60.0
+        let high = summary?.maximum.bpm ?? 120.0
         let padding = max((high - low) * (dynamicTypeSize.isAccessibilitySize ? 0.4 : 0.25), 5.0)
         let yDomain = (low - padding)...(high + padding)
         let dates = values.map(\.date)
@@ -140,17 +154,9 @@ struct SessionHeartRateGraph: View {
                 )
                 .foregroundStyle(.red)
                 .lineStyle(StrokeStyle(lineWidth: 1.5))
-                if values.count == 1 {
-                    PointMark(
-                        x: .value("Shared.Date", value.date),
-                        y: .value("Sessions.Detail.HeartRate", value.bpm)
-                    )
-                    .foregroundStyle(.red)
-                    .symbolSize(18.0)
-                }
             }
-            if let stats {
-                referenceRules(stats)
+            if let summary {
+                summaryMarks(summary, line: values)
             }
             selectionRule
         }
@@ -168,38 +174,55 @@ struct SessionHeartRateGraph: View {
             }
         }
         .chartYAxis(.hidden)
-        .chartPlotStyle { $0.clipped() }
         .chartOverlay { proxy in scrubOverlay(proxy) }
         .frame(height: height)
     }
 
     @ChartContentBuilder
-    private func referenceRules(_ stats: SessionHeartRateStats) -> some ChartContent {
-        let isAverageLow = stats.maximum - stats.average >= stats.average - stats.minimum
-        referenceRule("Sessions.HeartRate.Average", value: stats.average,
-                      position: isAverageLow ? .topLeading : .bottomLeading)
-        if stats.minimum < stats.maximum {
-            referenceRule("Sessions.HeartRate.Maximum", value: stats.maximum, position: .topLeading)
-            referenceRule("Sessions.HeartRate.Minimum", value: stats.minimum, position: .bottomLeading)
+    private func summaryMarks(_ summary: SessionHeartRateSummary,
+                              line: [SessionHeartRateSummary.Value]) -> some ChartContent {
+        if summary.minimum.bpm < summary.maximum.bpm {
+            stem(to: summary.maximum, line: line)
+            stem(to: summary.minimum, line: line)
+            summaryPoint("Sessions.HeartRate.Maximum", value: summary.maximum, position: .top)
+            summaryPoint("Sessions.HeartRate.Minimum", value: summary.minimum, position: .bottom)
+        }
+        summaryPoint("Sessions.HeartRate.Average", value: summary.average, position: .top)
+    }
+
+    @ChartContentBuilder
+    private func stem(to value: SessionHeartRateSummary.Value,
+                      line: [SessionHeartRateSummary.Value]) -> some ChartContent {
+        if let origin = line.first(where: { $0.date == value.date }), origin.bpm != value.bpm {
+            RuleMark(
+                x: .value("Shared.Date", value.date),
+                yStart: .value("Sessions.Detail.HeartRate", origin.bpm),
+                yEnd: .value("Sessions.Detail.HeartRate", value.bpm)
+            )
+            .foregroundStyle(.red.opacity(0.6))
+            .lineStyle(StrokeStyle(lineWidth: 1.0, dash: [2.0, 2.0]))
         }
     }
 
-    private func referenceRule(_ title: LocalizedStringKey, value: Int,
-                               position: AnnotationPosition) -> some ChartContent {
-        RuleMark(y: .value("Sessions.Detail.HeartRate", Double(value)))
-            .foregroundStyle(.red.opacity(0.6))
-            .lineStyle(StrokeStyle(lineWidth: 1.0, dash: [2.0, 2.0]))
-            .annotation(position: position, spacing: 2.0,
-                        overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .plot))) {
-                HStack(alignment: .firstTextBaseline, spacing: 4.0) {
-                    Text(title)
-                        .font(.system(size: axisFontSize, weight: .bold))
-                        .foregroundStyle(.secondary)
-                    Text(verbatim: "\(value)")
-                        .font(.playline(size: axisFontSize + 2.0))
-                        .foregroundStyle(LinearGradient.heartRate(colorScheme))
-                }
+    private func summaryPoint(_ title: LocalizedStringKey, value: SessionHeartRateSummary.Value,
+                              position: AnnotationPosition) -> some ChartContent {
+        PointMark(
+            x: .value("Shared.Date", value.date),
+            y: .value("Sessions.Detail.HeartRate", value.bpm)
+        )
+        .foregroundStyle(.red)
+        .symbolSize(32.0)
+        .annotation(position: position, spacing: 2.0,
+                    overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .plot))) {
+            HStack(alignment: .firstTextBaseline, spacing: 4.0) {
+                Text(title)
+                    .font(.system(size: axisFontSize, weight: .bold))
+                    .foregroundStyle(.secondary)
+                Text(verbatim: "\(Int(value.bpm.rounded()))")
+                    .font(.playline(size: axisFontSize + 2.0))
+                    .foregroundStyle(LinearGradient.heartRate(colorScheme))
             }
+        }
     }
 
     @ChartContentBuilder
