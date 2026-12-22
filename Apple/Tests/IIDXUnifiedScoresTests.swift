@@ -16,7 +16,6 @@ struct IIDXUnifiedScoresTests {
         fullComboMissCountIsZero()
         capturesNeedingReviewAreIgnored()
         playStylesAndLevelsStaySeparate()
-        improvedChartsAreCountedOnce()
         print("Unified scores tests passed")
     }
 
@@ -33,21 +32,6 @@ struct IIDXUnifiedScoresTests {
         expect(same.provisional.isEmpty, "An identical capture is not a provisional best")
         let first = IIDXUnifiedScores.merge(imports: [], plays: [best, lamp], metadata: [:])
         expectScore(first, 2600, 7, "EX HARD CLEAR")
-    }
-
-    static func improvedChartsAreCountedOnce() {
-        func count(_ plays: [IIDXCapturedPlay]) -> Int {
-            IIDXUnifiedScores.improvedChartCount(baseline: [imported(2500, 9, "CLEAR")], plays: plays)
-        }
-        expect(count([]) == 0, "No plays means no improvement")
-        expect(count([play(2400, 20, "CLEAR")]) == 0, "A worse play is not an improvement")
-        expect(count([play(2500, 9, "CLEAR")]) == 0, "A matching play is not an improvement")
-        expect(count([play(2400, 3, "CLEAR")]) == 0, "A lower miss count alone is not an improvement")
-        expect(count([play(2600, 20, "FAILED")]) == 1, "A better score is an improvement")
-        expect(count([play(2400, 20, "HARD CLEAR")]) == 1, "A better lamp is an improvement")
-        expect(count([play(2600, 20, "FAILED"), play(2700, 4, "HARD CLEAR")]) == 1, "Each chart counts once")
-        expect(IIDXUnifiedScores.improvedChartCount(baseline: [], plays: [play(1500, 90, "FAILED")]) == 1,
-               "A first play is an improvement")
     }
 
     static func importsAreNotMutated() {

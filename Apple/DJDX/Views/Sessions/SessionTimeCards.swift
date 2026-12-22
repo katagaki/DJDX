@@ -16,7 +16,7 @@ struct SessionDateCard: View {
             VStack(alignment: .leading, spacing: 6.0) {
                 HStack(alignment: .firstTextBaseline, spacing: 5.0) {
                     Text(session.startDate, format: .dateTime.month(.defaultDigits).day())
-                        .scaledFont(size: 24.0) { .playline(size: $0) }
+                        .scaledFont(size: 21.0) { .playline(size: $0) }
                     Text(session.startDate, format: .dateTime.weekday(.wide))
                         .cardLabel()
                         .foregroundStyle(.secondary)
@@ -24,8 +24,8 @@ struct SessionDateCard: View {
                 .lineLimit(1)
                 .squashedHorizontally()
                 Text(verbatim: timeRange)
-                    .scaledFont(size: 11.0) { .scoreline(size: $0, weight: .bold, width: .standard) }
-                    .foregroundStyle(.secondary)
+                    .scaledFont(size: 14.0) { .playline(size: $0) }
+                    .lineLimit(1)
                     .squashedHorizontally()
             }
         }
@@ -39,19 +39,40 @@ struct SessionDateCard: View {
 struct SessionElapsedCard: View {
     let session: IIDXPlaySession
     let playCount: Int
-    var personalBestCount: Int = 0
+    var averageDuration: TimeInterval?
     var fillsHeight: Bool = false
 
-    private var accessibilitySummary: String {
-        var parts = [session.durationText, "\(playCount) " + String(localized: "Sessions.History.Plays")]
-        if personalBestCount > 0 {
-            parts.append("\(personalBestCount) " + String(localized: "ImportSummary.PersonalBests"))
+    private var detailText: String {
+        guard !session.isActive, let averageDuration else {
+            return "\(playCount) " + String(localized: "Sessions.History.Plays")
         }
-        return parts.joined(separator: ", ")
+        let difference = Int(session.duration / 60.0) - Int((averageDuration / 60.0).rounded())
+        guard difference != 0 else { return String(localized: "Sessions.Elapsed.SameAsAverage") }
+        let text = IIDXPlaySession.durationText(minutes: abs(difference))
+        return difference > 0
+            ? String(localized: "Sessions.Elapsed.LongerThanAverage.\(text)")
+            : String(localized: "Sessions.Elapsed.ShorterThanAverage.\(text)")
     }
 
+    var body: some View {
+        IIDXChartCard(title: Text("Sessions.Elapsed"), fillsHeight: fillsHeight) {
+            VStack(alignment: .leading, spacing: 6.0) {
+                SessionNumericText(text: session.durationText, size: 21.0)
+                SessionNumericText(text: detailText, size: 14.0)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Sessions.Elapsed"))
+        .accessibilityValue(Text(verbatim: session.durationText + ", " + detailText))
+    }
+}
+
+private struct SessionNumericText: View {
+    let text: String
+    let size: CGFloat
+
     private var segments: [(text: String, isNumber: Bool)] {
-        session.durationText.reduce(into: []) { result, character in
+        text.reduce(into: []) { result, character in
             if let last = result.last, last.isNumber == character.isNumber {
                 result[result.count - 1].text.append(character)
             } else {
@@ -61,51 +82,27 @@ struct SessionElapsedCard: View {
     }
 
     var body: some View {
-        IIDXChartCard(title: Text("Sessions.Elapsed"), fillsHeight: fillsHeight) {
-            VStack(alignment: .leading, spacing: 6.0) {
-                HStack(alignment: .firstTextBaseline, spacing: 3.0) {
-                    ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
-                        if segment.isNumber {
-                            Text(verbatim: segment.text)
-                                .scaledFont(size: 24.0) { .playline(size: $0) }
-                        } else {
-                            Text(verbatim: segment.text.trimmingCharacters(in: .whitespaces))
-                                .cardLabel()
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                .lineLimit(1)
-                .squashedHorizontally()
-                HStack(alignment: .firstTextBaseline, spacing: 3.0) {
-                    Text(verbatim: "\(playCount)")
-                        .scaledFont(size: 11.0) { .scoreline(size: $0, weight: .bold, width: .standard) }
-                    Text("Sessions.History.Plays")
+        HStack(alignment: .firstTextBaseline, spacing: 3.0) {
+            ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
+                if segment.isNumber {
+                    Text(verbatim: segment.text)
+                        .scaledFont(size: size) { .playline(size: $0) }
+                } else {
+                    Text(verbatim: segment.text.trimmingCharacters(in: .whitespaces))
                         .cardLabel()
-                    if personalBestCount > 0 {
-                        Group {
-                            Text(verbatim: "\(personalBestCount)")
-                                .scaledFont(size: 11.0) { .scoreline(size: $0, weight: .bold, width: .standard) }
-                                .padding(.leading, 5.0)
-                            Text("ImportSummary.PersonalBests")
-                                .cardLabel()
-                        }
-                        .foregroundStyle(.orange)
-                    }
+                        .foregroundStyle(.secondary)
                 }
-                .foregroundStyle(.secondary)
-                .squashedHorizontally()
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Sessions.Elapsed"))
-        .accessibilityValue(Text(verbatim: accessibilitySummary))
+        .lineLimit(1)
+        .squashedHorizontally()
     }
 }
 
 extension IIDXPlaySession {
-    var durationText: String {
-        let totalMinutes = Int(duration / 60.0)
+    var durationText: String { Self.durationText(minutes: Int(duration / 60.0)) }
+
+    static func durationText(minutes totalMinutes: Int) -> String {
         let hours = totalMinutes / 60
         let minutes = totalMinutes % 60
         if hours > 0 {
