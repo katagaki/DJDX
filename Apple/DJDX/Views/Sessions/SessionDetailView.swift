@@ -254,8 +254,11 @@ struct SessionDetailView: View {
     private func breakdownCard(_ title: LocalizedStringKey, items: [BreakdownBarItem]) -> some View {
         if !items.isEmpty {
             IIDXChartCard(title: Text(title), fillsHeight: !dynamicTypeSize.isAccessibilitySize) {
-                BreakdownBarView(items: items)
+                BreakdownBarView(items: items, isCompact: true)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(title))
+            .accessibilityValue(Text(verbatim: items.map { "\($0.label) \($0.count)" }.joined(separator: ", ")))
         }
     }
 

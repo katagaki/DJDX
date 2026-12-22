@@ -12,18 +12,30 @@ struct BreakdownBarItem: Identifiable {
 
 struct BreakdownBarView: View {
     var items: [BreakdownBarItem]
+    var isCompact: Bool = false
 
     var body: some View {
-        VStack(spacing: 12.0) {
+        VStack(alignment: .leading, spacing: isCompact ? 6.0 : 12.0) {
             bar
-            legend
+            if isCompact {
+                compactLegend
+            } else {
+                legend
+            }
         }
+    }
+
+    private var compactItems: [BreakdownBarItem] {
+        let top = Set(items.sorted { $0.count > $1.count }.prefix(3).map(\.id))
+        return items.filter { top.contains($0.id) }
     }
 
     private var bar: some View {
         let total = max(1, items.reduce(0) { $0 + $1.count })
+        let gap = isCompact ? DesignMetrics.barSegmentGap : 0.0
+        let gaps = gap * CGFloat(max(items.count - 1, 0))
         return GeometryReader { proxy in
-            HStack(spacing: 0.0) {
+            HStack(spacing: gap) {
                 ForEach(items) { item in
                     Group {
                         if item.isFullCombo {
@@ -32,12 +44,32 @@ struct BreakdownBarView: View {
                             item.color
                         }
                     }
-                    .frame(width: proxy.size.width * CGFloat(item.count) / CGFloat(total))
+                    .frame(width: (proxy.size.width - gaps) * CGFloat(item.count) / CGFloat(total))
                 }
             }
         }
-        .frame(height: 18.0)
+        .frame(height: isCompact ? DesignMetrics.barHeight : 18.0)
         .clipShape(.rect)
+    }
+
+    private var compactLegend: some View {
+        HStack(spacing: 6.0) {
+            ForEach(compactItems) { item in
+                HStack(spacing: 2.0) {
+                    if let metallicLabel = item.metallicLabel {
+                        metallicLabel
+                            .playline(.caption2, width: .standard)
+                            .fixedSize()
+                    }
+                    Text(verbatim: "\(item.count)")
+                        .scaledFont(size: 10.0, relativeTo: .caption2) {
+                            .scoreline(size: $0, weight: .bold, width: .condensed)
+                        }
+                        .fixedSize()
+                }
+            }
+        }
+        .squashedHorizontally()
     }
 
     private var legend: some View {
