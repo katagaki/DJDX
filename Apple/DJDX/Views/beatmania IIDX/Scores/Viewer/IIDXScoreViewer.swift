@@ -48,35 +48,35 @@ struct IIDXScoreViewer: View {
                 IIDXScoreSection(songTitle: songRecord.title, score: songRecord.beginnerScore,
                              noteCount: noteCount(songRecord, .beginner),
                              playType: .single,
-                             attempts: attempts, chartRadarData: radarDataByLevel["SP-0"])
+                             chartRadarData: radarDataByLevel["SP-0"])
             }
             if selectedLevel == .normal,
                songRecord.normalScore.difficulty != 0 {
                 IIDXScoreSection(songTitle: songRecord.title, score: songRecord.normalScore,
                              noteCount: noteCount(songRecord, .normal),
                              playType: songRecord.playType,
-                             attempts: attempts, chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 1)])
+                             chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 1)])
             }
             if selectedLevel == .hyper,
                songRecord.hyperScore.difficulty != 0 {
                 IIDXScoreSection(songTitle: songRecord.title, score: songRecord.hyperScore,
                              noteCount: noteCount(songRecord, .hyper),
                              playType: songRecord.playType,
-                             attempts: attempts, chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 2)])
+                             chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 2)])
             }
             if selectedLevel == .another,
                songRecord.anotherScore.difficulty != 0 {
                 IIDXScoreSection(songTitle: songRecord.title, score: songRecord.anotherScore,
                              noteCount: noteCount(songRecord, .another),
                              playType: songRecord.playType,
-                             attempts: attempts, chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 3)])
+                             chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 3)])
             }
             if selectedLevel == .leggendaria,
                songRecord.leggendariaScore.difficulty != 0 {
                 IIDXScoreSection(songTitle: songRecord.title, score: songRecord.leggendariaScore,
                              noteCount: noteCount(songRecord, .leggendaria),
                              playType: songRecord.playType,
-                             attempts: attempts, chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 4)])
+                             chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 4)])
             }
             if availableLevels.contains(selectedLevel) {
                 ChartNotesSection(

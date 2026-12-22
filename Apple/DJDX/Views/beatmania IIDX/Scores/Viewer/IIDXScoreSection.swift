@@ -8,30 +8,9 @@ struct IIDXScoreSection: View {
     var score: IIDXLevelScore
     var noteCount: Int?
     var playType: IIDXPlayType
-    var attempts: [IIDXCapturedPlay] = []
     var chartRadarData: ChartRadarData?
 
-    @State private var imported: [Date: IIDXLevelScore] = [:]
-
-    private var scoreHistory: [Date: Int] {
-        var history: [Date: Int] = [:]
-        var previous = Date.distantPast
-        for date in imported.keys.sorted() {
-            guard let value = imported[date] else { continue }
-            let captured = attempts.contains {
-                $0.level == score.level && $0.difficulty == value.difficulty &&
-                $0.captureDate > previous && $0.captureDate <= date && $0.exScore == value.score &&
-                $0.perfectGreat == value.perfectGreatCount && $0.great == value.greatCount
-            }
-            if !captured { history[date] = value.score }
-            previous = date
-        }
-        for play in attempts where play.level == score.level {
-            history[play.captureDate] = play.exScore
-        }
-        return history
-    }
-
+    @State private var scoreHistory: [Date: Int] = [:]
     @State private var communitySnapshot: LampChartSnapshot?
     @State private var communitySource: String = LampServer.currentSource
 
@@ -41,7 +20,7 @@ struct IIDXScoreSection: View {
         scoreSection()
             .task {
                 if score.djLevelEnum() != .none {
-                    imported = await fetcher.chartHistory(title: songTitle, playType: playType, level: score.level)
+                    scoreHistory = await fetcher.chartHistory(title: songTitle, playType: playType, level: score.level)
                 }
             }
             .loadLampSnapshot(
