@@ -12,46 +12,45 @@ struct OnboardingView: View {
     private var isLastPage: Bool { current == pages.last }
 
     var body: some View {
-        ScrollView(.horizontal) {
-            LazyHStack(spacing: 0.0) {
-                ForEach(pages) { page in
-                    OnboardingPageView(page: page)
-                        .containerRelativeFrame(.horizontal)
-                        .id(page)
+        NavigationStack {
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 0.0) {
+                    ForEach(pages) { page in
+                        OnboardingPageView(page: page)
+                            .containerRelativeFrame(.horizontal)
+                            .id(page)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $currentPage)
+            .scrollIndicators(.hidden)
+            .clipped()
+            .background {
+                LinearGradient(
+                    colors: [.accent.opacity(0.12), .clear],
+                    startPoint: .top,
+                    endPoint: .center
+                )
+                .ignoresSafeArea()
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0.0) {
+                VStack(spacing: 16.0) {
+                    pageIndicator
+                    continueButton
+                }
+                .padding()
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarVisibility(.visible, for: .navigationBar)
+            .toolbar {
+                if !isLastPage {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Onboarding.Skip", action: onContinue)
+                    }
                 }
             }
-            .scrollTargetLayout()
-        }
-        .scrollTargetBehavior(.paging)
-        .scrollPosition(id: $currentPage)
-        .scrollIndicators(.hidden)
-        .clipped()
-        .background {
-            LinearGradient(
-                colors: [.accent.opacity(0.12), .clear],
-                startPoint: .top,
-                endPoint: .center
-            )
-            .ignoresSafeArea()
-        }
-        .safeAreaInset(edge: .top, spacing: 0.0) {
-            HStack {
-                Spacer()
-                Button("Onboarding.Skip", action: onContinue)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .opacity(isLastPage ? 0.0 : 1.0)
-                    .disabled(isLastPage)
-            }
-            .padding(.horizontal, 18.0)
-            .padding(.top, 16.0)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0.0) {
-            VStack(spacing: 16.0) {
-                pageIndicator
-                continueButton
-            }
-            .padding()
         }
         .animation(.smooth.speed(2.0), value: current)
         .interactiveDismissDisabled()
