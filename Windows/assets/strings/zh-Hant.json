@@ -231,6 +231,8 @@
  "Onboarding.Before.Blurb": "設定目標並追蹤進度，找出最接近下一個燈號、評級或分數更新的譜面。",
  "Onboarding.Before.Title": "決定下一首曲目",
  "Onboarding.Continue": "開始使用",
+ "Onboarding.Data.Blurb": "DJDX 會從外部來源下載樂曲等級、音符數與雷達資料，讓所有譜面都能立即顯示。你可以隨時繼續，剩餘的下載會在背景完成。",
+ "Onboarding.Data.Title": "準備譜面資料",
  "Onboarding.Next": "下一步",
  "Onboarding.Share.Blurb": "將分數與個人難度表製成圖片，輕鬆分享到各處。",
  "Onboarding.Share.Title": "秀出成果",

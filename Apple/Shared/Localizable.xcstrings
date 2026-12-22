@@ -8341,7 +8341,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "譜面データを準備する"
+            "value" : "譜面データを準備"
           }
         },
         "zh-Hant" : {
@@ -8410,7 +8410,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "記録をシェアする"
+            "value" : "記録をシェア"
           }
         },
         "zh-Hant" : {
