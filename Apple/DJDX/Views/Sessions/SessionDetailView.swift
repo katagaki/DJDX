@@ -14,6 +14,8 @@ struct SessionDetailView: View {
     @State private var isConfirmingExport: Bool = false
     @State private var fileExport: SessionFileExportRequest?
     @State private var photoAlert: PhotoExportAlert?
+    @State private var hasSongNames: Bool = true
+    @State private var isPresentingExternalDataSources: Bool = false
 
     var body: some View {
         ScrollView {
@@ -66,6 +68,14 @@ struct SessionDetailView: View {
         .onReceive(NotificationCenter.default.publisher(for: .capturedPlayDidChange)
             .receive(on: RunLoop.main)) { _ in
             plays = store.plays(for: session)
+        }
+        .task { hasSongNames = await IIDXReader().hasSessionSongNames() }
+        .onReceive(NotificationCenter.default.publisher(for: .externalDataChanged)
+            .merge(with: NotificationCenter.default.publisher(for: .dataImported))) { _ in
+            Task { hasSongNames = await IIDXReader().hasSessionSongNames() }
+        }
+        .sheet(isPresented: $isPresentingExternalDataSources) {
+            NavigationStack { MoreExternalDataSources() }
         }
         .sheet(item: $fileExport) { request in
             SessionDocumentExporter(urls: request.urls) {
@@ -191,6 +201,17 @@ struct SessionDetailView: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 24.0)
                 } else {
+                    if !hasSongNames {
+                        SessionsNoticeRow(
+                            systemImage: "exclamationmark.triangle.fill",
+                            color: .orange,
+                            title: "Sessions.DataSource.Warning.Title",
+                            message: "Sessions.DataSource.Warning.Message"
+                        ) {
+                            isPresentingExternalDataSources = true
+                        }
+                        .padding(.horizontal)
+                    }
                     VStack(spacing: 0.0) {
                         Divider()
                         ForEach(plays.reversed()) { play in

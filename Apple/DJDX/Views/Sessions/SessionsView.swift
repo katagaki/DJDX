@@ -5,8 +5,6 @@ struct SessionsView: View {
 
     @AppStorage("Sessions.Visible") private var visible = true
     @AppStorage("Sessions.Expanded") private var expanded = true
-    @State private var isPresentingExternalDataSources = false
-    @State private var hasSongNames = true
 
     var body: some View {
         if visible || store.activeSession != nil {
@@ -32,9 +30,6 @@ struct SessionsView: View {
                     }
                 }
                 if expanded {
-                    if !hasSongNames && !store.sessions.isEmpty {
-                        songNamesWarning.padding(.horizontal)
-                    }
                     if store.sessions.isEmpty && store.activeSession == nil {
                         Text("Sessions.History.Empty.Message")
                             .foregroundStyle(.secondary)
@@ -49,34 +44,14 @@ struct SessionsView: View {
                 }
             }
             .padding(.top, DesignMetrics.sectionGap)
-            .task {
-                store.loadSessions()
-                hasSongNames = await IIDXReader().hasSessionSongNames()
-            }
+            .task { store.loadSessions() }
             .onReceive(NotificationCenter.default.publisher(for: .externalDataChanged)
                 .merge(with: NotificationCenter.default.publisher(for: .dataImported))) { _ in
-                Task {
-                    hasSongNames = await IIDXReader().hasSessionSongNames()
-                    await IIDXSessionSongInfo.shared.reload()
-                }
+                Task { await IIDXSessionSongInfo.shared.reload() }
             }
             .onReceive(NotificationCenter.default.publisher(for: .playSessionDidChange)
                 .merge(with: NotificationCenter.default.publisher(for: .capturedPlayDidChange))
                 .receive(on: RunLoop.main)) { _ in store.loadSessions() }
-            .sheet(isPresented: $isPresentingExternalDataSources) {
-                NavigationStack { MoreExternalDataSources() }
-            }
-        }
-    }
-
-    var songNamesWarning: some View {
-        SessionsNoticeRow(
-            systemImage: "exclamationmark.triangle.fill",
-            color: .orange,
-            title: "Sessions.DataSource.Warning.Title",
-            message: "Sessions.DataSource.Warning.Message"
-        ) {
-            isPresentingExternalDataSources = true
         }
     }
 }
