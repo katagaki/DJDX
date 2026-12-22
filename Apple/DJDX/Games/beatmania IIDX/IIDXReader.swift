@@ -152,17 +152,17 @@ actor IIDXReader {
         return result
     }
 
-    func chartHistory(title: String, playType: IIDXPlayType, level: IIDXLevel) -> [Date: IIDXLevelScore] {
+    func chartHistory(title: String, playType: IIDXPlayType, level: IIDXLevel) -> [Date: Int] {
         let db = IIDXPlayDataDatabase.self
         guard let database = try? db.current.getReadConnection() else { return [:] }
         let query = db.songRecordTable.filter(db.srTitle == title && db.srPlayType == playType.rawValue)
         guard let rows = try? database.prepare(query) else { return [:] }
         let dates = Dictionary(uniqueKeysWithValues: allImportGroups().map { ($0.id, $0.importDate) })
-        var history: [Date: IIDXLevelScore] = [:]
+        var history: [Date: Int] = [:]
         for row in rows {
             guard let date = dates[row[db.srImportGroupID]],
                   let value = Self.songRecord(from: row).score(for: level), value.score > 0 else { continue }
-            history[date] = value
+            history[date] = value.score
         }
         return history
     }
