@@ -15,6 +15,7 @@ struct SessionDetailView: View {
     @State private var fileExport: SessionFileExportRequest?
     @State private var photoAlert: PhotoExportAlert?
     @State private var hasSongNames: Bool = true
+    @State private var personalBestCount: Int = 0
     @State private var isPresentingExternalDataSources: Bool = false
 
     var body: some View {
@@ -60,9 +61,13 @@ struct SessionDetailView: View {
             plays = store.plays(for: session)
         }
         .task { hasSongNames = await IIDXReader().hasSessionSongNames() }
+        .task(id: plays.map(\.personalBestKey)) { await loadPersonalBestCount() }
         .onReceive(NotificationCenter.default.publisher(for: .externalDataChanged)
             .merge(with: NotificationCenter.default.publisher(for: .dataImported))) { _ in
-            Task { hasSongNames = await IIDXReader().hasSessionSongNames() }
+            Task {
+                hasSongNames = await IIDXReader().hasSessionSongNames()
+                await loadPersonalBestCount()
+            }
         }
         .sheet(isPresented: $isPresentingExternalDataSources) {
             NavigationStack { MoreExternalDataSources() }
@@ -87,6 +92,26 @@ struct SessionDetailView: View {
                 )
             }
         }
+    }
+
+    private func loadPersonalBestCount() async {
+        let session = session
+        let plays = plays
+        let count = await Task.detached {
+            let reader = IIDXReader()
+            let startOfDay = Calendar.current.startOfDay(for: session.startDate)
+            guard let group = await reader.importGroups(for: .zinrai).last(where: { $0.importDate < startOfDay })
+            else { return 0 }
+            let earlier = [IIDXPlayType.single, .double]
+                .flatMap { IIDXPlaySessionsDatabase.shared.reviewedPlays(playType: $0) }
+                .filter { $0.sessionID != session.id && $0.captureDate < session.startDate }
+            let baseline = IIDXUnifiedScores.merge(
+                imports: await reader.songRecords(for: group.id), plays: earlier, metadata: [:]
+            )
+            return IIDXUnifiedScores.improvedChartCount(baseline: baseline.records, plays: plays)
+        }.value
+        guard !Task.isCancelled else { return }
+        personalBestCount = count
     }
 
     private func exportAllToPhotos() {
@@ -232,7 +257,8 @@ struct SessionDetailView: View {
         VStack(spacing: DesignMetrics.gap) {
             cardRow {
                 SessionDateCard(session: session, fillsHeight: fillsCardHeight)
-                SessionElapsedCard(session: session, playCount: plays.count, fillsHeight: fillsCardHeight)
+                SessionElapsedCard(session: session, playCount: plays.count,
+                                   personalBestCount: personalBestCount, fillsHeight: fillsCardHeight)
             }
             if !plays.isEmpty {
                 cardRow {
@@ -290,6 +316,13 @@ struct SessionDetailView: View {
                 isFullCombo: clearType == .fullComboClear
             )
         }
+    }
+}
+
+private extension IIDXCapturedPlay {
+    var personalBestKey: [String] {
+        [id, state.rawValue, songTitle ?? "", level.rawValue, playType.rawValue,
+         String(difficulty), String(exScore), clearType]
     }
 }
 

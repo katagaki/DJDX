@@ -51,6 +51,20 @@ struct IIDXUnifiedScores: Sendable {
         return result
     }
 
+    static func improvedChartCount(baseline: [IIDXSongRecord], plays: [IIDXCapturedPlay]) -> Int {
+        let lamps = IIDXClearType.ascending.map(\.rawValue)
+        let paths = [IIDXLevel.beginner, .normal, .hyper, .another, .leggendaria].compactMap(scorePath)
+        let records = merge(imports: baseline, plays: plays, metadata: [:]).records
+        return records.indices.reduce(0) { count, index in
+            count + paths.count { path in
+                let new = records[index][keyPath: path]
+                let old = index < baseline.count ? baseline[index][keyPath: path] : IIDXLevelScore()
+                return new.score > old.score
+                    || (lamps.firstIndex(of: new.clearType) ?? -1) > (lamps.firstIndex(of: old.clearType) ?? -1)
+            }
+        }
+    }
+
     private static func knownMissCount(_ score: IIDXLevelScore) -> Int? {
         score.missCount > 0 || score.clearType == IIDXClearType.fullComboClear.rawValue ? score.missCount : nil
     }

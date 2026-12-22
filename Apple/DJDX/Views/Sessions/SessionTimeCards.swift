@@ -39,7 +39,16 @@ struct SessionDateCard: View {
 struct SessionElapsedCard: View {
     let session: IIDXPlaySession
     let playCount: Int
+    var personalBestCount: Int = 0
     var fillsHeight: Bool = false
+
+    private var accessibilitySummary: String {
+        var parts = [session.durationText, "\(playCount) " + String(localized: "Sessions.History.Plays")]
+        if personalBestCount > 0 {
+            parts.append("\(personalBestCount) " + String(localized: "ImportSummary.PersonalBests"))
+        }
+        return parts.joined(separator: ", ")
+    }
 
     private var segments: [(text: String, isNumber: Bool)] {
         session.durationText.reduce(into: []) { result, character in
@@ -73,6 +82,16 @@ struct SessionElapsedCard: View {
                         .scaledFont(size: 11.0) { .scoreline(size: $0, weight: .bold, width: .standard) }
                     Text("Sessions.History.Plays")
                         .cardLabel()
+                    if personalBestCount > 0 {
+                        Group {
+                            Text(verbatim: "\(personalBestCount)")
+                                .scaledFont(size: 11.0) { .scoreline(size: $0, weight: .bold, width: .standard) }
+                                .padding(.leading, 5.0)
+                            Text("ImportSummary.PersonalBests")
+                                .cardLabel()
+                        }
+                        .foregroundStyle(.orange)
+                    }
                 }
                 .foregroundStyle(.secondary)
                 .squashedHorizontally()
@@ -80,8 +99,7 @@ struct SessionElapsedCard: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Sessions.Elapsed"))
-        .accessibilityValue(Text(verbatim: session.durationText + ", \(playCount) "
-                                 + String(localized: "Sessions.History.Plays")))
+        .accessibilityValue(Text(verbatim: accessibilitySummary))
     }
 }
 
