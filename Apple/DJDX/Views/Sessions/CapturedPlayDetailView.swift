@@ -19,7 +19,7 @@ struct CapturedPlayDetailView: View {
     @State private var hasLoaded: Bool = false
 
     @State private var songIndex: [SongEntry] = []
-    @State private var songSuggestions: [IIDXSong] = []
+    @State private var songSuggestions: [String] = []
     @State private var searchTask: Task<Void, Never>?
     @State private var capturedImage: UIImage?
     @State private var isReanalyzing: Bool = false
@@ -52,8 +52,7 @@ struct CapturedPlayDetailView: View {
                 }.value
             }
             if songIndex.isEmpty {
-                let songs = await reader.fetchAllSongs()
-                songIndex = songs.map { SongEntry(song: $0, compact: $0.titleCompact()) }
+                songIndex = await loadSongIndex()
             }
         }
         .onChange(of: fields) {
@@ -236,6 +235,18 @@ struct CapturedPlayDetailView: View {
         }
     }
 
+    private func loadSongIndex() async -> [SongEntry] {
+        var index = await reader.fetchAllSongs().map {
+            SongEntry(title: $0.title, compact: $0.titleCompact(),
+                      hasSingle: $0.spNoteCount != nil, hasDouble: $0.dpNoteCount != nil)
+        }
+        let known = Set(index.map(\.compact))
+        for (compact, song) in await reader.songMetadata() where !known.contains(compact) {
+            index.append(SongEntry(title: song.title, compact: compact, hasSingle: true, hasDouble: true))
+        }
+        return index
+    }
+
     private func scheduleSuggestions() {
         searchTask?.cancel()
         let needle = songTitle.compact
@@ -258,33 +269,36 @@ struct CapturedPlayDetailView: View {
 
     private nonisolated static func rank(
         needle: String, playType: IIDXPlayType, index: [SongEntry]
-    ) -> [IIDXSong] {
+    ) -> [String] {
         if index.contains(where: { $0.compact == needle }) { return [] }
 
-        func hasNotes(_ song: IIDXSong) -> Bool {
-            (playType == .single ? song.spNoteCount : song.dpNoteCount) != nil
+        func hasNotes(_ song: SongEntry) -> Bool {
+            playType == .single ? song.hasSingle : song.hasDouble
         }
 
-        let ranked = index.compactMap { entry -> (song: IIDXSong, score: Double)? in
+        let ranked = index.compactMap { entry -> (song: SongEntry, score: Double)? in
             let candidate = entry.compact
             guard candidate.count >= 2 else { return nil }
             if candidate.contains(needle) {
-                return (entry.song, Double(candidate.count - needle.count) / Double(candidate.count))
+                return (entry, Double(candidate.count - needle.count) / Double(candidate.count))
             }
             let longest = max(candidate.count, needle.count)
             guard Double(abs(candidate.count - needle.count)) / Double(longest) <= 0.4 else { return nil }
             let ratio = needle.editRatio(to: candidate)
             guard ratio <= 0.4 else { return nil }
-            return (entry.song, 1.0 + ratio)
+            return (entry, 1.0 + ratio)
         }
         .sorted { lhs, rhs in
             if lhs.score != rhs.score { return lhs.score < rhs.score }
             let lhsNotes = hasNotes(lhs.song), rhsNotes = hasNotes(rhs.song)
             if lhsNotes != rhsNotes { return lhsNotes }
-            return lhs.song.title.count < rhs.song.title.count
+            if lhs.song.title.count != rhs.song.title.count {
+                return lhs.song.title.count < rhs.song.title.count
+            }
+            return lhs.song.title < rhs.song.title
         }
 
-        return ranked.prefix(6).map(\.song)
+        return ranked.prefix(6).map(\.song.title)
     }
 
     private var fields: [AnyHashable] {
@@ -373,21 +387,22 @@ extension CapturedPlayDetailView {
             .padding(.horizontal, 12.0)
             .padding(.vertical, 10.0)
             if songFieldFocused {
-                ForEach(songSuggestions, id: \.title) { song in
+                ForEach(songSuggestions, id: \.self) { title in
                     Divider()
                     Button {
-                        songTitle = song.title
+                        songTitle = title
                         songSuggestions = []
                         songFieldFocused = false
                     } label: {
-                        Text(verbatim: song.title)
+                        Text(verbatim: title)
+                            .font(.title3)
                             .fontWeight(.heavy)
                             .fontWidth(.compressed)
                             .foregroundStyle(.primary)
                             .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 12.0)
-                            .padding(.vertical, 8.0)
+                            .padding(.vertical, 10.0)
+                            .frame(maxWidth: .infinity, minHeight: 52.0, alignment: .leading)
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
@@ -480,6 +495,8 @@ private struct StyledNumberField<Label: View>: View {
 }
 
 private struct SongEntry: Sendable {
-    let song: IIDXSong
+    let title: String
     let compact: String
+    let hasSingle: Bool
+    let hasDouble: Bool
 }

@@ -37,7 +37,7 @@ extension UnifiedView {
                 return
             }
             navigationManager.popToRoot()
-            appMode = .imports
+            isEditingAnalytics = false
             selectedGame = target
             if value(for: "view")?.lowercased() == "analytics" {
                 Task { await openAnalytics(for: target) }
@@ -49,12 +49,13 @@ extension UnifiedView {
                 isPresentingImport = false
                 navigationManager.popToRoot()
                 selectedGame = .iidxArcade
-                appMode = .sessions
+                isEditingAnalytics = false
                 if sessionStore.activeSession == nil { sessionStore.startSession() }
             case "capture":
                 if sessionStore.activeSession != nil {
                     navigationManager.popToRoot()
-                    appMode = .sessions
+                    selectedGame = .iidxArcade
+                    isEditingAnalytics = false
                     sessionStore.requestCapture()
                 }
             case "stop":
@@ -123,7 +124,7 @@ extension UnifiedView {
             return
         }
         navigationManager.popToRoot()
-        appMode = .imports
+        isEditingAnalytics = false
         selectedGame = reference.game
         if case .ddr(let record) = entry.record {
             ddrStyleToShow = record.styleEnum
@@ -139,7 +140,7 @@ extension UnifiedView {
 
     func openIIDXScoreDetail(_ reference: ChartReference) async {
         navigationManager.popToRoot()
-        appMode = .imports
+        isEditingAnalytics = false
         selectedGame = reference.game
         if let playType = IIDXPlayType(rawValue: reference.playStyle) {
             playTypeToShow = playType

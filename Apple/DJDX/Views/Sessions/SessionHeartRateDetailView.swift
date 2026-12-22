@@ -12,7 +12,6 @@ struct SessionHeartRateDetailView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20.0) {
-                overviewSection
                 graphSection
                 breakdownSection
             }
@@ -25,31 +24,14 @@ struct SessionHeartRateDetailView: View {
         .navigationTitle("Sessions.Detail.HeartRate")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            let raw = await IIDXSessionWorkoutBridge.shared.heartRateSamples(
-                from: session.startDate,
-                to: session.endDate ?? .now
-            )
-            withAnimation(.smooth) {
-                samples = raw.map { SessionHeartRateSample(date: $0.date, bpm: $0.bpm) }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var overviewSection: some View {
-        if let stats = overviewStats {
-            HStack(spacing: 0.0) {
-                statColumn("Sessions.HeartRate.Average", value: stats.average)
-                statColumn("Sessions.HeartRate.Minimum", value: stats.minimum)
-                statColumn("Sessions.HeartRate.Maximum", value: stats.maximum)
-            }
-            .padding(.horizontal)
+            let loaded = await session.heartRateSamples()
+            withAnimation(.smooth) { samples = loaded }
         }
     }
 
     private var graphSection: some View {
         SessionHeartRateGraph(
-            session: session,
+            samples: samples,
             points: points,
             height: 280.0,
             isInteractive: true,
@@ -94,28 +76,13 @@ struct SessionHeartRateDetailView: View {
                     .lineLimit(1)
                 Spacer(minLength: 8.0)
                 Text(stat.date, format: .dateTime.hour().minute())
-                    .font(.caption)
+                    .font(.scoreline(.caption))
                     .foregroundStyle(.secondary)
             }
-            HStack(spacing: 0.0) {
-                statColumn("Sessions.HeartRate.Average", value: stat.average)
-                statColumn("Sessions.HeartRate.Minimum", value: stat.min)
-                statColumn("Sessions.HeartRate.Maximum", value: stat.max)
-            }
+            SessionHeartRateStatsRow(average: stat.average, minimum: stat.min, maximum: stat.max)
         }
         .padding(.horizontal)
         .padding(.vertical, 12.0)
-    }
-
-    private func statColumn(_ titleKey: LocalizedStringKey, value: Int) -> some View {
-        VStack(alignment: .leading, spacing: 2.0) {
-            Text(titleKey)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-            Text(verbatim: "\(value)")
-                .font(.title3.monospacedDigit().weight(.semibold))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var points: [SessionHeartRatePoint] {
@@ -124,23 +91,6 @@ struct SessionHeartRateDetailView: View {
             return SessionHeartRatePoint(id: play.id, date: play.captureDate, min: min, max: max)
         }
         .sorted { $0.date < $1.date }
-    }
-
-    private var overviewStats: HeartRateOverview? {
-        if !samples.isEmpty {
-            let bpms = samples.map(\.bpm)
-            let average = Int((Double(bpms.reduce(0, +)) / Double(bpms.count)).rounded())
-            return HeartRateOverview(average: average, minimum: bpms.min() ?? average, maximum: bpms.max() ?? average)
-        }
-        let snapshots = points
-        guard !snapshots.isEmpty else { return nil }
-        let mids = snapshots.map(\.mid)
-        let average = Int((mids.reduce(0.0, +) / Double(mids.count)).rounded())
-        return HeartRateOverview(
-            average: average,
-            minimum: snapshots.map(\.min).min() ?? average,
-            maximum: snapshots.map(\.max).max() ?? average
-        )
     }
 
     private var chartStats: [ChartHeartRate] {
@@ -163,12 +113,6 @@ struct SessionHeartRateDetailView: View {
                 )
             }
     }
-}
-
-private struct HeartRateOverview {
-    let average: Int
-    let minimum: Int
-    let maximum: Int
 }
 
 private struct ChartHeartRate: Identifiable {

@@ -41,11 +41,7 @@ final class AnalyticsModel {
 
     let fetcher = IIDXReader()
     let difficulties: [Int] = Array(1...12)
-    let sessionStore: IIDXSessionStore?
-
-    init(sessionStore: IIDXSessionStore? = nil) {
-        self.sessionStore = sessionStore
-    }
+    @ObservationIgnored private var reloadID = UUID()
 
     var towerChartEntries: [IIDXTowerEntry] {
         let thirtyDaysAgo = Calendar.current.date(byAdding: .day, value: -30, to: .now)!
@@ -81,14 +77,8 @@ final class AnalyticsModel {
 
     func reload(playType: IIDXPlayType, iidxVersion: IIDXVersion, filters: FilterOptions? = nil) async {
         dataState = .loading
-        if let sessionStore {
-            await reloadFromLastSession(store: sessionStore, playType: playType)
-            towerEntries = await fetcher.allTowerEntries()
-            withAnimation(.smooth.speed(2.0)) {
-                dataState = .presenting
-            }
-            return
-        }
+        let id = UUID()
+        reloadID = id
         let importGroups = await fetcher.importGroups(for: iidxVersion)
         await withTaskGroup(of: ReloadResult.self) { group in
             group.addTask {
@@ -107,7 +97,15 @@ final class AnalyticsModel {
                 .tower(await IIDXReader().allTowerEntries())
             }
             for await result in group {
-                apply(result, importGroups: importGroups)
+                if id == reloadID { apply(result, importGroups: importGroups) }
+            }
+        }
+        guard id == reloadID else { return }
+        if iidxVersion.includesSessions {
+            let snapshots = await Self.sessionSnapshots(after: importGroups.last, playType: playType, filters: filters)
+            guard id == reloadID else { return }
+            for snapshot in snapshots {
+                applySession(snapshot)
             }
         }
         withAnimation(.smooth.speed(2.0)) {
@@ -164,7 +162,6 @@ final class AnalyticsModel {
         djLevel: [String: [Int: [String: Int]]],
         importGroups: [ImportGroup]
     ) {
-        guard !importGroups.isEmpty else { return }
         var newClearTypeData: [Date: [Int: OrderedDictionary<String, Int>]] = [:]
         var newDJLevelData: [Date: [Int: OrderedDictionary<String, Int>]] = [:]
         for importGroup in importGroups {
@@ -340,7 +337,7 @@ final class AnalyticsModel {
     // MARK: - Helpers
 
     nonisolated static func isClearLampImprovement(from previous: String, to latest: String) -> Bool {
-        let ranked = IIDXClearType.sortedStrings
+        let ranked = IIDXClearType.ascending.reversed().map(\.rawValue)
         guard let latestRank = ranked.firstIndex(of: latest),
               latestRank < ranked.firstIndex(of: IIDXClearType.failed.rawValue)! else { return false }
         let previousRank = ranked.firstIndex(of: previous) ?? ranked.count

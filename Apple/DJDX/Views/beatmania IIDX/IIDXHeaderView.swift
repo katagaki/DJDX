@@ -25,16 +25,11 @@ extension UnifiedView {
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
             }
             AnalyticsView(model: analyticsModel,
+                          sessionStore: sessionStore,
                           isEditing: $isEditingAnalytics,
                           analyticsNamespace: analyticsNamespace,
                           towerNamespace: towerNamespace)
                 .transition(.scale(scale: 0.9).combined(with: .opacity))
-            if !isEditingAnalytics {
-                AnalyticsGoalsSection(game: selectedGame, playStyle: playTypeToShow.rawValue)
-                    .transition(.scale(scale: 0.9).combined(with: .opacity))
-                IIDXSuggestionsSection(model: analyticsModel, analyticsNamespace: analyticsNamespace)
-                    .transition(.scale(scale: 0.9).combined(with: .opacity))
-            }
         }
         .animation(.smooth.speed(2.0), value: showProfileHeader)
     }

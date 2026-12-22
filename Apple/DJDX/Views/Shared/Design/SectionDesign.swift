@@ -10,8 +10,7 @@ enum DesignMetrics {
     static let barSegmentGap: CGFloat = 1.0
     static let profileHeight: CGFloat = 64.0
     static let emptyCardHeight: CGFloat = 56.0
-    static let sessionCardSize = CGSize(width: 124.0, height: 80.0)
-    static let sessionTitleSize: CGFloat = 17.0
+    static let sessionCardWidth: CGFloat = 176.0
     static let sectionHeaderIconSize: CGFloat = 32.0
     static let sectionHeaderIconFont: Font = .system(size: 16.0, weight: .bold)
 

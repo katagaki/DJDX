@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ScoreFilterButton: View {
 
@@ -31,6 +32,10 @@ struct ScoreFilterSheet: View {
     @Binding var isScoreRateVisible: Bool
     @Binding var isScoreVisible: Bool
     @Binding var isLastPlayDateVisible: Bool
+    @AppStorage(IIDXPlayDataSection.orderKey) private var sectionOrder = ""
+    @State private var draggedSection: IIDXPlayDataSection?
+    @State private var dropSection: IIDXPlayDataSection?
+    @AppStorage("Sessions.Visible") private var sessionsVisible = true
     var onReset: () -> Void
 
     @AppStorage(wrappedValue: true, "ScoresView.BeginnerLevelHidden") var isBeginnerLevelHidden: Bool
@@ -231,37 +236,116 @@ extension ScoreFilterSheet {
             }
         }
         FilterChipGroup(title: Text("More.PlayDataDisplay.Sections")) {
-            FilterTextChip(title: Text("Analytics.Section.Overview"), isOn: isOverviewVisible) {
-                isOverviewVisible.toggle()
-            }
-            FilterTextChip(title: Text("Analytics.Section.LastPlay"), isOn: isLastPlayVisible) {
-                isLastPlayVisible.toggle()
-            }
-            FilterTextChip(title: Text("Analytics.Section.PerLevel"), isOn: isPerLevelVisible) {
-                isPerLevelVisible.toggle()
-            }
-            FilterTextChip(title: Text("Goals.Title"), isOn: isGoalsVisible) {
-                isGoalsVisible.toggle()
-            }
-            FilterTextChip(title: Text("Analytics.Suggestions.NextDJLevel"),
-                              isOn: isSuggestionVisible(.iidxDJLevel)) {
-                toggleSuggestion(.iidxDJLevel)
-            }
-            ForEach(AnalyticsSuggestionCardID.iidxClearLampCards, id: \.self) { cardID in
-                if let target = cardID.targetClearType {
-                    FilterTextChip(title: Text("Analytics.Suggestions.NextClearLamp.\(target.rawValue)"),
-                                      isOn: isSuggestionVisible(cardID)) {
-                        toggleSuggestion(cardID)
+            let sections = IIDXPlayDataSection.order(from: sectionOrder)
+            ForEach(sections.filter { $0 != .sessions || Game.stored.supportsSessions }) { section in
+                sectionChip(for: section)
+                    .overlay(alignment: isDropTrailing(section, in: sections) ? .trailing : .leading) {
+                        if dropSection == section, draggedSection != section {
+                            Capsule()
+                                .fill(Color.accentColor)
+                                .frame(width: 3.0)
+                                .offset(x: isDropTrailing(section, in: sections) ? 4.5 : -4.5)
+                        }
                     }
-                }
-            }
-            FilterTextChip(title: Text("Analytics.Suggestions.NotPlayedRecently"),
-                              isOn: isSuggestionVisible(.iidxNotPlayedRecently)) {
-                toggleSuggestion(.iidxNotPlayedRecently)
+                    .onDrag {
+                        draggedSection = section
+                        return NSItemProvider(object: section.id as NSString)
+                    }
+                    .onDrop(of: [.text], delegate: SectionReorderDropDelegate(
+                        target: section,
+                        dragged: $draggedSection,
+                        dropTarget: $dropSection,
+                        order: $sectionOrder
+                    ))
             }
             FilterTextChip(title: Text("Analytics.Section.ScoreData"), isOn: isScoreDataVisible) {
                 isScoreDataVisible.toggle()
             }
         }
+        Text("More.PlayDataDisplay.Sections.ReorderHint")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+    }
+
+    func isDropTrailing(_ section: IIDXPlayDataSection, in sections: [IIDXPlayDataSection]) -> Bool {
+        guard let draggedSection,
+              let from = sections.firstIndex(of: draggedSection),
+              let destination = sections.firstIndex(of: section) else { return false }
+        return destination > from
+    }
+
+    @ViewBuilder
+    func sectionChip(for section: IIDXPlayDataSection) -> some View {
+        switch section {
+        case .overview:
+            FilterTextChip(title: Text("Analytics.Section.Overview"), isOn: isOverviewVisible) {
+                isOverviewVisible.toggle()
+            }
+        case .lastPlay:
+            FilterTextChip(title: Text("Analytics.Section.LastPlay"), isOn: isLastPlayVisible) {
+                isLastPlayVisible.toggle()
+            }
+        case .perLevel:
+            FilterTextChip(title: Text("Analytics.Section.PerLevel"), isOn: isPerLevelVisible) {
+                isPerLevelVisible.toggle()
+            }
+        case .goals:
+            FilterTextChip(title: Text("Goals.Title"), isOn: isGoalsVisible) {
+                isGoalsVisible.toggle()
+            }
+        case .sessions:
+            FilterTextChip(title: Text("ViewTitle.Sessions"), isOn: sessionsVisible) {
+                sessionsVisible.toggle()
+            }
+        case .suggestion(let cardID):
+            FilterTextChip(title: suggestionTitle(for: cardID), isOn: isSuggestionVisible(cardID)) {
+                toggleSuggestion(cardID)
+            }
+        }
+    }
+
+    func suggestionTitle(for cardID: AnalyticsSuggestionCardID) -> Text {
+        if let target = cardID.targetClearType {
+            return Text("Analytics.Suggestions.NextClearLamp.\(target.rawValue)")
+        }
+        return cardID == .iidxDJLevel
+            ? Text("Analytics.Suggestions.NextDJLevel")
+            : Text("Analytics.Suggestions.NotPlayedRecently")
+    }
+}
+
+struct SectionReorderDropDelegate: DropDelegate {
+    let target: IIDXPlayDataSection
+    @Binding var dragged: IIDXPlayDataSection?
+    @Binding var dropTarget: IIDXPlayDataSection?
+    @Binding var order: String
+
+    func dropEntered(info: DropInfo) {
+        dropTarget = target
+    }
+
+    func dropExited(info: DropInfo) {
+        if dropTarget == target { dropTarget = nil }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        defer {
+            dragged = nil
+            dropTarget = nil
+        }
+        var sections = IIDXPlayDataSection.order(from: order)
+        guard let dragged, dragged != target,
+              let from = sections.firstIndex(of: dragged),
+              let destination = sections.firstIndex(of: target) else { return false }
+        sections.move(fromOffsets: IndexSet(integer: from),
+                      toOffset: destination > from ? destination + 1 : destination)
+        withAnimation(.smooth.speed(2.0)) {
+            order = IIDXPlayDataSection.stored(sections)
+        }
+        return true
     }
 }

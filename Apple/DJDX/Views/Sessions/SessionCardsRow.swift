@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SessionCardsRow: View {
+    @ObservedObject private var bridge = IIDXSessionWorkoutBridge.shared
     var store: IIDXSessionStore
     var sessions: [IIDXPlaySession]
     var onResume: () -> Void
@@ -32,55 +33,39 @@ struct SessionCardsRow: View {
         }
     }
 
-    private var cornerRadius: CGFloat {
-        20.0
-    }
-
     private func activeSessionCard(_ session: IIDXPlaySession) -> some View {
-        VStack(alignment: .leading, spacing: 4.0) {
+        SessionCard(summary: IIDXSessionSummary(plays: store.plays)) {
             Text("Sessions.InProgress")
-                .font(.system(size: DesignMetrics.sessionTitleSize, weight: .black))
-                .fontWidth(.expanded)
-                .foregroundStyle(.primary)
-                .lineLimit(2, reservesSpace: true)
-                .minimumScaleFactor(0.6)
-            Spacer(minLength: 0.0)
-            Text(session.startDate, format: .dateTime.hour().minute())
-                .font(.caption2.bold())
-                .foregroundStyle(.secondary)
+        } detail: {
+            HStack(spacing: 6.0) {
+                if bridge.heartRate > 0 {
+                    Label("\(bridge.heartRate)", systemImage: "heart.fill")
+                        .labelStyle(SessionCardLabelStyle())
+                }
+                Group {
+                    if bridge.isPaused {
+                        Text(Duration.seconds(bridge.pausedElapsed ?? 0).formatted(.time(pattern: .minuteSecond)))
+                    } else {
+                        Text(bridge.runningStart ?? session.startDate, style: .timer)
+                    }
+                }
+                .monospacedDigit()
+                .multilineTextAlignment(.trailing)
+            }
         }
-        .padding(DesignMetrics.cardPadding)
-        .frame(width: DesignMetrics.sessionCardSize.width, height: DesignMetrics.sessionCardSize.height,
-               alignment: .leading)
-        .cardBackground()
+        .environment(\.cardRailColor, .accentColor)
     }
 
     private func sessionCard(_ session: IIDXPlaySession) -> some View {
-        VStack(alignment: .leading, spacing: 4.0) {
-            Text(verbatim: durationText(for: session))
-                .font(.system(size: DesignMetrics.sessionTitleSize, weight: .black))
-                .fontWidth(.expanded)
-                .foregroundStyle(.secondary)
-                .lineLimit(2, reservesSpace: true)
-            Spacer(minLength: 0.0)
-            Text(session.startDate, format: .dateTime.year().month().day())
-                .font(.caption2.bold())
-                .foregroundStyle(.secondary)
+        SessionCard(summary: store.summaries[session.id] ?? IIDXSessionSummary()) {
+            Text(session.startDate, format: dateFormat(for: session.startDate))
+        } detail: {
+            Text(verbatim: session.durationText)
         }
-        .padding(DesignMetrics.cardPadding)
-        .frame(width: DesignMetrics.sessionCardSize.width, height: DesignMetrics.sessionCardSize.height,
-               alignment: .leading)
-        .cardBackground()
     }
 
-    private func durationText(for session: IIDXPlaySession) -> String {
-        let totalMinutes = Int(session.duration / 60.0)
-        let hours = totalMinutes / 60
-        let minutes = totalMinutes % 60
-        if hours > 0 {
-            return String(localized: "Sessions.Duration.Hours.\(hours)") + "\n" +
-                String(localized: "Sessions.Duration.\(minutes)")
-        }
-        return String(localized: "Sessions.Duration.\(minutes)")
+    private func dateFormat(for date: Date) -> Date.FormatStyle {
+        let format = Date.FormatStyle.dateTime.month().day().weekday()
+        return Calendar.current.isDate(date, equalTo: .now, toGranularity: .year) ? format : format.year()
     }
 }

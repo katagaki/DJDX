@@ -2,34 +2,25 @@ import SwiftUI
 import UIKit
 
 struct SessionDetailView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var store: IIDXSessionStore
     var session: IIDXPlaySession
 
     @State private var plays: [IIDXCapturedPlay] = []
     @State private var isSummaryExpanded: Bool = true
-    @State private var isHeartRateExpanded: Bool = true
-    @State private var isDJLevelExpanded: Bool = true
-    @State private var isClearTypeExpanded: Bool = true
     @State private var isPlaysExpanded: Bool = true
     @State private var isConfirmingExport: Bool = false
     @State private var fileExport: SessionFileExportRequest?
     @State private var photoAlert: PhotoExportAlert?
+    @State private var heartRateSamples: [SessionHeartRateSample] = []
+    @State private var hasSongNames: Bool = true
+    @State private var isPresentingExternalDataSources: Bool = false
 
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 20.0) {
                 summarySection
-                heartRateSection
-                breakdownSection(
-                    title: "Sessions.Detail.DJLevelBreakdown",
-                    isExpanded: $isDJLevelExpanded,
-                    items: djLevelItems
-                )
-                breakdownSection(
-                    title: "Sessions.Detail.ClearTypeBreakdown",
-                    isExpanded: $isClearTypeExpanded,
-                    items: clearTypeItems
-                )
                 playsSection
             }
             .padding(.vertical, 8.0)
@@ -66,6 +57,18 @@ struct SessionDetailView: View {
         .onReceive(NotificationCenter.default.publisher(for: .capturedPlayDidChange)
             .receive(on: RunLoop.main)) { _ in
             plays = store.plays(for: session)
+        }
+        .task {
+            let loaded = await session.heartRateSamples()
+            withAnimation(.smooth) { heartRateSamples = loaded }
+        }
+        .task { hasSongNames = await IIDXReader().hasSessionSongNames() }
+        .onReceive(NotificationCenter.default.publisher(for: .externalDataChanged)
+            .merge(with: NotificationCenter.default.publisher(for: .dataImported))) { _ in
+            Task { hasSongNames = await IIDXReader().hasSessionSongNames() }
+        }
+        .sheet(isPresented: $isPresentingExternalDataSources) {
+            NavigationStack { MoreExternalDataSources() }
         }
         .sheet(item: $fileExport) { request in
             SessionDocumentExporter(urls: request.urls) {
@@ -128,42 +131,22 @@ struct SessionDetailView: View {
                 withAnimation(.smooth.speed(2.0)) { isSummaryExpanded.toggle() }
             }
             if isSummaryExpanded {
-                VStack(spacing: 0.0) {
-                    summaryRow("Shared.Date") {
-                        Text(session.startDate, format: .dateTime.year().month().day().hour().minute())
-                    }
-                    Divider()
-                    summaryRow("Sessions.Elapsed") {
-                        Text(verbatim: durationText)
-                    }
-                }
+                summaryCards
             }
         }
     }
 
     @ViewBuilder
-    private var heartRateSection: some View {
+    private var heartRateCard: some View {
         let points = heartRatePoints
-        if !points.isEmpty {
-            VStack(spacing: 12.0) {
-                AnalyticsSectionHeader(
-                    title: "Sessions.Detail.HeartRate",
-                    isCollapsible: true,
-                    isExpanded: isHeartRateExpanded
-                ) {
-                    withAnimation(.smooth.speed(2.0)) { isHeartRateExpanded.toggle() }
-                }
-                if isHeartRateExpanded {
-                    NavigationLink {
-                        SessionHeartRateDetailView(session: session, plays: plays)
-                    } label: {
-                        SessionHeartRateGraph(session: session, points: points)
-                            .padding(.horizontal)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                }
+        if !heartRateSamples.isEmpty || !points.isEmpty {
+            NavigationLink {
+                SessionHeartRateDetailView(session: session, plays: plays)
+            } label: {
+                SessionHeartRateCard(samples: heartRateSamples, points: points)
+                    .contentShape(.rect)
             }
+            .buttonStyle(.plain)
         }
     }
 
@@ -191,6 +174,17 @@ struct SessionDetailView: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 24.0)
                 } else {
+                    if !hasSongNames {
+                        SessionsNoticeRow(
+                            systemImage: "exclamationmark.triangle.fill",
+                            color: .orange,
+                            title: "Sessions.DataSource.Warning.Title",
+                            message: "Sessions.DataSource.Warning.Message"
+                        ) {
+                            isPresentingExternalDataSources = true
+                        }
+                        .padding(.horizontal)
+                    }
                     VStack(spacing: 0.0) {
                         Divider()
                         ForEach(plays.reversed()) { play in
@@ -223,26 +217,49 @@ struct SessionDetailView: View {
         plays = store.plays(for: session)
     }
 
-    @ViewBuilder
-    private func breakdownSection(
-        title: LocalizedStringKey,
-        isExpanded: Binding<Bool>,
-        items: [BreakdownBarItem]
-    ) -> some View {
-        if !items.isEmpty {
-            VStack(spacing: 12.0) {
-                AnalyticsSectionHeader(
-                    title: title,
-                    isCollapsible: true,
-                    isExpanded: isExpanded.wrappedValue
-                ) {
-                    withAnimation(.smooth.speed(2.0)) { isExpanded.wrappedValue.toggle() }
-                }
-                if isExpanded.wrappedValue {
-                    BreakdownBarView(items: items)
-                        .padding(.horizontal)
+    private var fillsCardHeight: Bool { !dynamicTypeSize.isAccessibilitySize }
+
+    private var averageDuration: TimeInterval? {
+        let others = store.sessions.filter { !$0.isActive && $0.id != session.id }
+        guard !others.isEmpty else { return nil }
+        return others.map(\.duration).reduce(0.0, +) / Double(others.count)
+    }
+
+    private var summaryCards: some View {
+        VStack(spacing: DesignMetrics.gap) {
+            cardRow {
+                SessionDateCard(session: session, fillsHeight: fillsCardHeight)
+                SessionElapsedCard(session: session, playCount: plays.count,
+                                   averageDuration: averageDuration, fillsHeight: fillsCardHeight)
+            }
+            if !plays.isEmpty {
+                cardRow {
+                    breakdownCard("Sessions.Detail.DJLevelBreakdown", items: djLevelItems)
+                    breakdownCard("Sessions.Detail.ClearTypeBreakdown", items: clearTypeItems)
                 }
             }
+            heartRateCard
+        }
+        .padding(.horizontal)
+    }
+
+    private func cardRow(@ViewBuilder content: () -> some View) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: DesignMetrics.gap))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: DesignMetrics.gap))
+        return layout { content() }
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private func breakdownCard(_ title: LocalizedStringKey, items: [BreakdownBarItem]) -> some View {
+        if !items.isEmpty {
+            IIDXChartCard(title: Text(title), fillsHeight: fillsCardHeight) {
+                BreakdownBarView(items: items, isCompact: true)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(title))
+            .accessibilityValue(Text(verbatim: items.map { "\($0.label) \($0.count)" }.joined(separator: ", ")))
         }
     }
 
@@ -272,25 +289,6 @@ struct SessionDetailView: View {
                 isFullCombo: clearType == .fullComboClear
             )
         }
-    }
-
-    private func summaryRow<Value: View>(
-        _ titleKey: LocalizedStringKey,
-        @ViewBuilder value: () -> Value
-    ) -> some View {
-        HStack {
-            Text(titleKey)
-            Spacer(minLength: 8.0)
-            value()
-                .foregroundStyle(.secondary)
-        }
-        .padding(.horizontal)
-        .padding(.vertical, 12.0)
-    }
-
-    private var durationText: String {
-        let minutes = Int(session.duration / 60.0)
-        return String(localized: "Sessions.Duration.\(minutes)")
     }
 }
 

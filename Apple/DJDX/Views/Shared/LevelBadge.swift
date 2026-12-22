@@ -31,20 +31,20 @@ struct LevelBadge: View {
                 .background {
                     ZStack(alignment: .topLeading) {
                         darkFill
-                        LevelBadgeSlash(isVertical: true, split: 14.5, lean: 4.5)
+                        LevelBadgeSlash(split: 14.5, lean: 4.5)
                             .fill(slashFill)
                     }
                 }
             case .horizontal:
                 HStack(spacing: 0.0) {
                     nameText(size: 10.0)
-                        .padding(.leading, 9.0)
-                        .padding(.trailing, 9.0)
+                        .padding(.leading, 7.0)
+                        .padding(.trailing, 6.0)
                         .frame(maxHeight: .infinity)
-                        .background { slash(lean: 5.0) }
+                        .background(slashFill)
                     number(size: 20.0)
-                        .padding(.leading, 9.0)
-                        .padding(.trailing, 10.0)
+                        .padding(.leading, 6.0)
+                        .padding(.trailing, 7.0)
                 }
                 .frame(height: 32.0)
                 .background { darkFill }
@@ -52,12 +52,12 @@ struct LevelBadge: View {
                 HStack(spacing: 0.0) {
                     nameText(size: 7.5)
                         .padding(.leading, 5.0)
-                        .padding(.trailing, 5.5)
+                        .padding(.trailing, 4.0)
                         .frame(maxHeight: .infinity)
-                        .background { slash(lean: 3.0) }
+                        .background(slashFill)
                     number(size: 13.0)
-                        .padding(.leading, 5.5)
-                        .padding(.trailing, 6.0)
+                        .padding(.leading, 4.0)
+                        .padding(.trailing, 5.0)
                 }
                 .frame(height: 20.0)
                 .background { darkFill }
@@ -79,13 +79,6 @@ struct LevelBadge: View {
 
     private var slashFill: LinearGradient {
         LinearGradient(colors: [soft, tint], startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-
-    private func slash(lean: CGFloat) -> some View {
-        GeometryReader { proxy in
-            LevelBadgeSlash(isVertical: false, split: proxy.size.width, lean: lean)
-                .fill(slashFill)
-        }
     }
 
     private func nameText(size: CGFloat) -> some View {
@@ -170,22 +163,15 @@ struct LevelNumberBadge: View {
 }
 
 struct LevelBadgeSlash: Shape {
-    var isVertical: Bool
     var split: CGFloat
     var lean: CGFloat
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
         path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        if isVertical {
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + split - lean))
-            path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + split + lean))
-        } else {
-            path.addLine(to: CGPoint(x: rect.minX + split + lean, y: rect.minY))
-            path.addLine(to: CGPoint(x: rect.minX + split - lean, y: rect.maxY))
-            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
-        }
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + split - lean))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + split + lean))
         path.closeSubpath()
         return path
     }

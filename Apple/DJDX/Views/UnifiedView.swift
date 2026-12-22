@@ -18,7 +18,6 @@ struct UnifiedView: View {
     @AppStorage(wrappedValue: DDRPlayStyle.single, "Global.DDR.Style") var ddrStyleToShow: DDRPlayStyle
     @AppStorage(wrappedValue: .single, "ScoresView.PlayTypeFilter") var playTypeToShow: IIDXPlayType
     @AppStorage(wrappedValue: true, "More.General.ShowProfileHeader") var showProfileHeader: Bool
-    @AppStorage(wrappedValue: AppMode.imports, "Global.AppMode") var appMode: AppMode
 
     @AppStorage(wrappedValue: false, "Review.IsPrompted", store: .standard) var hasReviewBeenPrompted: Bool
     @AppStorage(wrappedValue: 0, "Review.LaunchCount", store: .standard) var launchCount: Int
@@ -48,14 +47,7 @@ struct UnifiedView: View {
     @State var sdvxAnalyticsModel = SDVXAnalyticsModel()
     @State var polarisChordAnalyticsModel = PolarisChordAnalyticsModel()
     @State var ddrAnalyticsModel = DDRAnalyticsModel()
-    @State var sessionStore: IIDXSessionStore
-    @State var sessionAnalyticsModel: AnalyticsModel
-
-    init() {
-        let store = IIDXSessionStore()
-        _sessionStore = State(initialValue: store)
-        _sessionAnalyticsModel = State(initialValue: AnalyticsModel(sessionStore: store))
-    }
+    @State var sessionStore = IIDXSessionStore()
 
     @Namespace var analyticsNamespace
     @Namespace var sdvxAnalyticsNamespace
@@ -64,20 +56,10 @@ struct UnifiedView: View {
     @Namespace var towerNamespace
     @Namespace var importNamespace
 
-    var isSessionsMode: Bool {
-        appMode == .sessions && selectedGame.supportsSessions
-    }
-
     var body: some View {
         NavigationStack(path: $navigationManager.path) {
             ZStack {
-                if isSessionsMode {
-                    SessionsView(store: sessionStore,
-                                 analyticsModel: sessionAnalyticsModel,
-                                 isEditingAnalytics: $isEditingAnalytics,
-                                 analyticsNamespace: analyticsNamespace,
-                                 towerNamespace: towerNamespace)
-                } else if selectedGame == .soundVoltex {
+                if selectedGame == .soundVoltex {
                     SDVXScoresView(isEditingAnalytics: $isEditingAnalytics) {
                         sdvxHeader
                     }
@@ -96,35 +78,23 @@ struct UnifiedView: View {
                     .id(selectedGame)
                 }
             }
-            .navigationTitle(isSessionsMode ? "ViewTitle.Sessions" : "ViewTitle.Scores")
+            .navigationTitle("ViewTitle.Scores")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .principal) {
                     gameMenu
                 }
                 ToolbarItemGroup(placement: .topBarLeading) {
-                    if selectedGame.supportsSessions {
-                        Menu {
-                            Picker("ViewTitle.Mode", selection: $appMode) {
-                                Label("ViewTitle.Scores", systemImage: "music.note.list").tag(AppMode.imports)
-                                Label("ViewTitle.Sessions.Beta", systemImage: "figure.walk").tag(AppMode.sessions)
-                            }
-                        } label: {
-                            Image(systemName: appMode == .sessions ? "figure.walk" : "music.note.list")
+                    if selectedGame.supportsSessions && sessionStore.activeSession != nil {
+                        Button("Sessions.InProgress", systemImage: "figure.walk") {
+                            sessionStore.isActiveSessionMinimized = false
                         }
                     }
-                }
-                ToolbarSpacer(.fixed, placement: .topBarLeading)
-                ToolbarItemGroup(placement: .topBarLeading) {
-                    if isSessionsMode {
-                        sessionButton
-                    } else {
-                        Button("Shared.Import", systemImage: "arrow.down.circle.dotted") {
-                            isPresentingImport = true
-                        }
-                        .popoverTip(ImportMovedTip(), arrowEdge: .top)
-                        .matchedTransitionSource(id: "Import", in: importNamespace)
+                    Button("Shared.Import", systemImage: "arrow.down.circle.dotted") {
+                        isPresentingImport = true
                     }
+                    .popoverTip(ImportMovedTip(), arrowEdge: .top)
+                    .matchedTransitionSource(id: "Import", in: importNamespace)
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button {
@@ -149,7 +119,7 @@ struct UnifiedView: View {
             }
             .navigationDestination(for: AnalyticsPath.self) { viewPath in
                 AnalyticsDestinationView(
-                    model: isSessionsMode ? sessionAnalyticsModel : analyticsModel,
+                    model: analyticsModel,
                     path: viewPath,
                     analyticsNamespace: analyticsNamespace
                 )
@@ -256,18 +226,22 @@ struct UnifiedView: View {
         .onReceive(NotificationCenter.default.publisher(for: .dataImported)) { _ in
             Task.detached(priority: .utility) { await SpotlightIndexer.shared.refresh() }
         }
-        .onChange(of: selectedGame) { _, newValue in
-            if !newValue.supportsSessions {
-                appMode = .imports
-            }
-        }
-        .onChange(of: appMode) { _, _ in
+        .onChange(of: selectedGame) { _, _ in
             isEditingAnalytics = false
+        }
+        .onAppear { sessionStore.bootstrap() }
+        .environment(sessionStore)
+        .fullScreenCover(isPresented: Binding(
+            get: { sessionStore.activeSession != nil && !sessionStore.isActiveSessionMinimized },
+            set: { sessionStore.isActiveSessionMinimized = !$0 }
+        )) {
+            ActiveSessionView(store: sessionStore)
         }
         .onReceive(NotificationCenter.default.publisher(for: .startSessionRequested)
             .receive(on: RunLoop.main)) { notification in
             if sessionStore.activeSession == nil {
-                appMode = .sessions
+                selectedGame = .iidxArcade
+                isEditingAnalytics = false
                 if let requestedID = notification.object as? String {
                     sessionStore.adoptRemoteSession(id: requestedID)
                 } else {

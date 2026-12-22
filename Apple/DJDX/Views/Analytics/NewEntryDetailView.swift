@@ -28,7 +28,6 @@ struct NewEntryDetailView<Entry: IIDXNewEntry>: View {
     init(entries: [Entry],
          title: String,
          showsClearTypeBreakdown: Bool = false,
-         isSessionsMode: Bool = false,
          scoreDelta: ((Entry) -> Int)? = nil) {
         self.entries = entries
         self.title = title
@@ -36,11 +35,11 @@ struct NewEntryDetailView<Entry: IIDXNewEntry>: View {
         self.scoreDelta = scoreDelta
         self._sortMode = AppStorage(
             wrappedValue: .lastPlayDate,
-            isSessionsMode ? "SessionsView.SortOrder" : "ScoresView.SortOrder"
+            "ScoresView.SortOrder"
         )
         self._sortOrder = AppStorage(
             wrappedValue: .descending,
-            isSessionsMode ? "SessionsView.SortDirection" : "ScoresView.SortDirection"
+            "ScoresView.SortDirection"
         )
     }
 

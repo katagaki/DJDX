@@ -22,6 +22,7 @@ enum AnalyticsSuggestionCardID: String, Codable, Hashable, CaseIterable, Identif
     static let sdvxCards: [AnalyticsSuggestionCardID] = [.sdvxVolforce]
     static let ddrCards: [AnalyticsSuggestionCardID] = [.ddrFlareSkill]
     static let hiddenCardsKey = "Analytics.Suggestions.HiddenCards.v2"
+    static let expandedCardsKey = "Analytics.Suggestions.ExpandedCards"
     static let sectionLimit = 20
     static let defaultHidden: Set<AnalyticsSuggestionCardID> = [
         .iidxAlmostFullCombo, .iidxAlmostExHard, .iidxAlmostClear, .iidxAlmostEasy, .iidxAlmostAssist
@@ -95,9 +96,15 @@ struct AnalyticsSuggestionsSection<Content: View>: View {
     @ViewBuilder let content: (AnalyticsSuggestionCardID) -> Content
 
     @AppStorage(wrappedValue: Data(), AnalyticsSuggestionCardID.hiddenCardsKey) var hiddenCardsData: Data
-    @AppStorage(wrappedValue: Data(), "Analytics.Suggestions.CollapsedCards") var collapsedCardsData: Data
-    @State var hiddenCards: Set<AnalyticsSuggestionCardID> = AnalyticsSuggestionCardID.defaultHidden
-    @State var collapsedCards: Set<AnalyticsSuggestionCardID> = []
+    @AppStorage(wrappedValue: Data(), AnalyticsSuggestionCardID.expandedCardsKey) var expandedCardsData: Data
+
+    var hiddenCards: Set<AnalyticsSuggestionCardID> {
+        AnalyticsSuggestionCardID.decodedHidden(from: hiddenCardsData)
+    }
+
+    var expandedCards: Set<AnalyticsSuggestionCardID> {
+        (try? JSONDecoder().decode(Set<AnalyticsSuggestionCardID>.self, from: expandedCardsData)) ?? []
+    }
 
     var body: some View {
         let shownCards = cards.filter { !hiddenCards.contains($0) }
@@ -105,13 +112,13 @@ struct AnalyticsSuggestionsSection<Content: View>: View {
             if !shownCards.isEmpty {
                 VStack(spacing: DesignMetrics.sectionGap) {
                     ForEach(shownCards, id: \.self) { cardID in
-                        let isExpanded = !collapsedCards.contains(cardID)
+                        let isExpanded = expandedCards.contains(cardID)
                         VStack(spacing: 0.0) {
                             AnalyticsSectionHeader(
                                 title: title(cardID),
                                 isCollapsible: true,
                                 isExpanded: isExpanded,
-                                onToggle: { toggleCollapsed(cardID) }
+                                onToggle: { toggleExpanded(cardID) }
                             ) {
                                 if canShare(cardID) {
                                     Button("ShareCard.Title", systemImage: "square.and.arrow.up") {
@@ -130,42 +137,13 @@ struct AnalyticsSuggestionsSection<Content: View>: View {
                 .padding(.top, DesignMetrics.sectionGap)
             }
         }
-        .onAppear(perform: load)
-        .onChange(of: hiddenCardsData) { _, _ in
-            withAnimation(.smooth.speed(2.0)) {
-                hiddenCards = AnalyticsSuggestionCardID.decodedHidden(from: hiddenCardsData)
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .analyticsLayoutReset)) { _ in
-            withAnimation(.smooth.speed(2.0)) {
-                hiddenCards = AnalyticsSuggestionCardID.defaultHidden
-                collapsedCards = []
-            }
-            hiddenCardsData = AnalyticsSuggestionCardID.encodedHidden(hiddenCards)
-            saveCollapsed()
-        }
     }
 
-    func toggleCollapsed(_ cardID: AnalyticsSuggestionCardID) {
+    func toggleExpanded(_ cardID: AnalyticsSuggestionCardID) {
+        let expanded = expandedCards.symmetricDifference([cardID])
         withAnimation(.smooth.speed(2.0)) {
-            if collapsedCards.contains(cardID) {
-                collapsedCards.remove(cardID)
-            } else {
-                collapsedCards.insert(cardID)
-            }
+            expandedCardsData = (try? JSONEncoder().encode(expanded)) ?? Data()
         }
-        saveCollapsed()
-    }
-
-    func load() {
-        hiddenCards = AnalyticsSuggestionCardID.decodedHidden(from: hiddenCardsData)
-        if let decoded = try? JSONDecoder().decode(Set<AnalyticsSuggestionCardID>.self, from: collapsedCardsData) {
-            collapsedCards = decoded
-        }
-    }
-
-    func saveCollapsed() {
-        collapsedCardsData = (try? JSONEncoder().encode(collapsedCards)) ?? Data()
     }
 }
 

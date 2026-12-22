@@ -208,6 +208,24 @@ final class IIDXPlaySessionsDatabase: Sendable {
         return rows.map { Self.session(from: $0) }
     }
 
+    func sessionSummaries() -> [String: IIDXSessionSummary] {
+        guard let database = try? getReadConnection() else { return [:] }
+        let count = Self.pID.count
+        let query = Self.playTable
+            .select(Self.pSessionID, Self.pClearType, Self.pState, count)
+            .group(Self.pSessionID, Self.pClearType, Self.pState)
+        guard let rows = try? database.prepare(query) else { return [:] }
+        var summaries: [String: IIDXSessionSummary] = [:]
+        for row in rows {
+            summaries[row[Self.pSessionID], default: IIDXSessionSummary()].add(
+                count: row[count],
+                clearType: row[Self.pClearType],
+                state: IIDXCapturedPlayState(rawValue: row[Self.pState]) ?? .pending
+            )
+        }
+        return summaries
+    }
+
     func session(id: String) -> IIDXPlaySession? {
         guard let database = try? getReadConnection() else { return nil }
         guard let row = try? database.pluck(Self.sessionTable.filter(Self.sID == id)) else { return nil }
@@ -236,6 +254,14 @@ final class IIDXPlaySessionsDatabase: Sendable {
     func updatePlayState(id: String, state: IIDXCapturedPlayState) {
         guard let database = try? getWriteConnection() else { return }
         try? database.run(Self.playTable.filter(Self.pID == id).update(Self.pState <- state.rawValue))
+    }
+
+    func reviewedPlays(playType: IIDXPlayType) -> [IIDXCapturedPlay] {
+        guard let database = try? getReadConnection() else { return [] }
+        let query = Self.playTable.filter(Self.pPlayType == playType.rawValue &&
+            Self.pState == IIDXCapturedPlayState.done.rawValue).order(Self.pCaptureDate.desc)
+        guard let rows = try? database.prepare(query) else { return [] }
+        return rows.map { Self.play(from: $0) }
     }
 
     func plays(forSession sessionID: String) -> [IIDXCapturedPlay] {

@@ -4,6 +4,7 @@ struct IIDXSuggestionsSection: View {
     @EnvironmentObject var navigationManager: NavigationManager
 
     @Bindable var model: AnalyticsModel
+    let cardID: AnalyticsSuggestionCardID
     var analyticsNamespace: Namespace.ID
 
     @AppStorage(wrappedValue: .single, "ScoresView.PlayTypeFilter") var playTypeToShow: IIDXPlayType
@@ -11,22 +12,20 @@ struct IIDXSuggestionsSection: View {
     @State var shareCardID: AnalyticsSuggestionCardID?
 
     var body: some View {
-        if model.sessionStore == nil {
-            AnalyticsSuggestionsSection(
-                cards: AnalyticsSuggestionCardID.iidxCards,
-                title: sectionTitle,
-                canShare: canShare,
-                onShare: { shareCardID = $0 },
-                content: suggestionRows
+        AnalyticsSuggestionsSection(
+            cards: [cardID],
+            title: sectionTitle,
+            canShare: canShare,
+            onShare: { shareCardID = $0 },
+            content: suggestionRows
+        )
+        .sheet(item: $shareCardID) { cardID in
+            ShareCardComposer(
+                game: Game.stored,
+                profile: Game.stored == .iidxArcade ? .iidx(playType: playTypeToShow) : ShareCardProfile(),
+                entries: shareEntries(for: cardID),
+                playStyle: playTypeToShow.displayName()
             )
-            .sheet(item: $shareCardID) { cardID in
-                ShareCardComposer(
-                    game: Game.stored,
-                    profile: Game.stored == .iidxArcade ? .iidx(playType: playTypeToShow) : ShareCardProfile(),
-                    entries: shareEntries(for: cardID),
-                    playStyle: playTypeToShow.displayName()
-                )
-            }
         }
     }
 

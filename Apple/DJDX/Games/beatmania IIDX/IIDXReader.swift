@@ -60,7 +60,7 @@ actor IIDXReader {
         let startOfDay = Calendar.current.startOfDay(for: selectedDate)
         let startOfNextDay = Calendar.current.date(byAdding: .day, value: 1, to: startOfDay)!
 
-        if let sameDay = groups.first(where: {
+        if let sameDay = groups.last(where: {
             $0.importDate >= startOfDay && $0.importDate < startOfNextDay
         }) {
             return sameDay
@@ -152,12 +152,19 @@ actor IIDXReader {
         return result
     }
 
-    func songRecordImportGroupIDs(for title: String) -> [String] {
-        guard let database = try? IIDXPlayDataDatabase.current.getReadConnection() else { return [] }
-        let query = IIDXPlayDataDatabase.songRecordTable
-            .select(IIDXPlayDataDatabase.srImportGroupID)
-            .filter(IIDXPlayDataDatabase.srTitle == title)
-        return (try? database.prepare(query).map { $0[IIDXPlayDataDatabase.srImportGroupID] }) ?? []
+    func chartHistory(title: String, playType: IIDXPlayType, level: IIDXLevel) -> [Date: IIDXLevelScore] {
+        let db = IIDXPlayDataDatabase.self
+        guard let database = try? db.current.getReadConnection() else { return [:] }
+        let query = db.songRecordTable.filter(db.srTitle == title && db.srPlayType == playType.rawValue)
+        guard let rows = try? database.prepare(query) else { return [:] }
+        let dates = Dictionary(uniqueKeysWithValues: allImportGroups().map { ($0.id, $0.importDate) })
+        var history: [Date: IIDXLevelScore] = [:]
+        for row in rows {
+            guard let date = dates[row[db.srImportGroupID]],
+                  let value = Self.songRecord(from: row).score(for: level), value.score > 0 else { continue }
+            history[date] = value
+        }
+        return history
     }
 
     func songRecords(
@@ -694,6 +701,12 @@ actor IIDXReader {
                 )
             )
         }) ?? []
+    }
+
+    func hasSessionSongNames() -> Bool {
+        if bemaniWikiSongCount() > 0 { return true }
+        guard let database = try? IIDXPlayDataDatabase.shared.getReadConnection() else { return false }
+        return ((try? database.pluck(IIDXPlayDataDatabase.songRecordTable)) ?? nil) != nil
     }
 
     func bemaniWikiSongCount() -> Int {

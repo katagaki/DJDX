@@ -7915,6 +7915,29 @@
         }
       }
     },
+    "More.PlayDataDisplay.Sections.ReorderHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touch and hold, then drag to reorder."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長押ししてドラッグすると並べ替えられます。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住並拖移即可重新排序。"
+          }
+        }
+      }
+    },
     "More.PlayDataDisplay.ShowArtist" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9754,6 +9777,23 @@
         }
       }
     },
+    "Scores.SessionBest" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session best awaiting import"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インポート未確認のセッション記録"
+          }
+        }
+      }
+    },
     "Scores.Viewer.Characteristics" : {
       "localizations" : {
         "en" : {
@@ -10743,48 +10783,25 @@
         }
       }
     },
-    "Sessions.DataSource.Warning.Action" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Data Sources"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "外部データソースを開く"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟外部資料來源"
-          }
-        }
-      }
-    },
     "Sessions.DataSource.Warning.Message" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "When BEMANIWiki 2nd data is not downloaded, song names may be inaccurate or may not appear."
+            "value" : "Download BEMANIWiki 2nd data to improve them."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BEMANIWiki 2ndデータがダウンロードされていないと、曲名が正しく取得できなかったり、表示されないことがあります。"
+            "value" : "BEMANIWiki 2ndデータを取得すると改善できます。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "若未下載 BEMANIWiki 2nd 資料，可能無法正確取得曲名，或無法顯示曲名。"
+            "value" : "下載 BEMANIWiki 2nd 資料即可改善。"
           }
         }
       }
@@ -11568,6 +11585,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "經過時間"
+          }
+        }
+      }
+    },
+    "Sessions.Elapsed.LongerThanAverage.%@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ over average"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均より %@ 長い"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比平均長 %@"
+          }
+        }
+      }
+    },
+    "Sessions.Elapsed.SameAsAverage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same as average"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均と同じ"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "與平均相同"
+          }
+        }
+      }
+    },
+    "Sessions.Elapsed.ShorterThanAverage.%@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ under average"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均より %@ 短い"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比平均短 %@"
           }
         }
       }
