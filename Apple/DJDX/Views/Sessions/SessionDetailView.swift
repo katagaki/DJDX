@@ -2,14 +2,14 @@ import SwiftUI
 import UIKit
 
 struct SessionDetailView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var store: IIDXSessionStore
     var session: IIDXPlaySession
 
     @State private var plays: [IIDXCapturedPlay] = []
     @State private var isSummaryExpanded: Bool = true
     @State private var isHeartRateExpanded: Bool = true
-    @State private var isDJLevelExpanded: Bool = true
-    @State private var isClearTypeExpanded: Bool = true
     @State private var isPlaysExpanded: Bool = true
     @State private var isConfirmingExport: Bool = false
     @State private var fileExport: SessionFileExportRequest?
@@ -22,16 +22,6 @@ struct SessionDetailView: View {
             LazyVStack(spacing: 20.0) {
                 summarySection
                 heartRateSection
-                breakdownSection(
-                    title: "Sessions.Detail.DJLevelBreakdown",
-                    isExpanded: $isDJLevelExpanded,
-                    items: djLevelItems
-                )
-                breakdownSection(
-                    title: "Sessions.Detail.ClearTypeBreakdown",
-                    isExpanded: $isClearTypeExpanded,
-                    items: clearTypeItems
-                )
                 playsSection
             }
             .padding(.vertical, 8.0)
@@ -147,6 +137,7 @@ struct SessionDetailView: View {
                         Text(verbatim: durationText)
                     }
                 }
+                breakdownCards
             }
         }
     }
@@ -245,24 +236,25 @@ struct SessionDetailView: View {
     }
 
     @ViewBuilder
-    private func breakdownSection(
-        title: LocalizedStringKey,
-        isExpanded: Binding<Bool>,
-        items: [BreakdownBarItem]
-    ) -> some View {
+    private var breakdownCards: some View {
+        if !plays.isEmpty {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: DesignMetrics.gap))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: DesignMetrics.gap))
+            layout {
+                breakdownCard("Sessions.Detail.DJLevelBreakdown", items: djLevelItems)
+                breakdownCard("Sessions.Detail.ClearTypeBreakdown", items: clearTypeItems)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal)
+        }
+    }
+
+    @ViewBuilder
+    private func breakdownCard(_ title: LocalizedStringKey, items: [BreakdownBarItem]) -> some View {
         if !items.isEmpty {
-            VStack(spacing: 12.0) {
-                AnalyticsSectionHeader(
-                    title: title,
-                    isCollapsible: true,
-                    isExpanded: isExpanded.wrappedValue
-                ) {
-                    withAnimation(.smooth.speed(2.0)) { isExpanded.wrappedValue.toggle() }
-                }
-                if isExpanded.wrappedValue {
-                    BreakdownBarView(items: items)
-                        .padding(.horizontal)
-                }
+            IIDXChartCard(title: Text(title), fillsHeight: !dynamicTypeSize.isAccessibilitySize) {
+                BreakdownBarView(items: items)
             }
         }
     }
