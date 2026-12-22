@@ -9,7 +9,6 @@ struct SessionDetailView: View {
 
     @State private var plays: [IIDXCapturedPlay] = []
     @State private var isSummaryExpanded: Bool = true
-    @State private var isHeartRateExpanded: Bool = true
     @State private var isPlaysExpanded: Bool = true
     @State private var isConfirmingExport: Bool = false
     @State private var fileExport: SessionFileExportRequest?
@@ -22,7 +21,6 @@ struct SessionDetailView: View {
         ScrollView {
             LazyVStack(spacing: 20.0) {
                 summarySection
-                heartRateSection
                 playsSection
             }
             .padding(.vertical, 8.0)
@@ -159,28 +157,18 @@ struct SessionDetailView: View {
     }
 
     @ViewBuilder
-    private var heartRateSection: some View {
+    private var heartRateCard: some View {
         let points = heartRatePoints
         if !points.isEmpty {
-            VStack(spacing: 12.0) {
-                AnalyticsSectionHeader(
-                    title: "Sessions.Detail.HeartRate",
-                    isCollapsible: true,
-                    isExpanded: isHeartRateExpanded
-                ) {
-                    withAnimation(.smooth.speed(2.0)) { isHeartRateExpanded.toggle() }
+            NavigationLink {
+                SessionHeartRateDetailView(session: session, plays: plays)
+            } label: {
+                IIDXChartCard(title: Text("Sessions.Detail.HeartRate")) {
+                    SessionHeartRateGraph(session: session, points: points, height: 130.0)
                 }
-                if isHeartRateExpanded {
-                    NavigationLink {
-                        SessionHeartRateDetailView(session: session, plays: plays)
-                    } label: {
-                        SessionHeartRateGraph(session: session, points: points)
-                            .padding(.horizontal)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                }
+                .contentShape(.rect)
             }
+            .buttonStyle(.plain)
         }
     }
 
@@ -266,6 +254,7 @@ struct SessionDetailView: View {
                     breakdownCard("Sessions.Detail.ClearTypeBreakdown", items: clearTypeItems)
                 }
             }
+            heartRateCard
         }
         .padding(.horizontal)
     }
