@@ -232,7 +232,7 @@ struct SessionDetailView: View {
         VStack(spacing: DesignMetrics.gap) {
             cardRow {
                 SessionDateCard(session: session, fillsHeight: fillsCardHeight)
-                SessionElapsedCard(session: session, plays: plays, fillsHeight: fillsCardHeight)
+                SessionElapsedCard(session: session, playCount: plays.count, fillsHeight: fillsCardHeight)
             }
             if !plays.isEmpty {
                 cardRow {

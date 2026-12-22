@@ -38,7 +38,7 @@ struct SessionDateCard: View {
 
 struct SessionElapsedCard: View {
     let session: IIDXPlaySession
-    let plays: [IIDXCapturedPlay]
+    let playCount: Int
     var fillsHeight: Bool = false
 
     private var segments: [(text: String, isNumber: Bool)] {
@@ -68,37 +68,20 @@ struct SessionElapsedCard: View {
                 }
                 .lineLimit(1)
                 .squashedHorizontally()
-                timeline
+                HStack(alignment: .firstTextBaseline, spacing: 3.0) {
+                    Text(verbatim: "\(playCount)")
+                        .scaledFont(size: 11.0) { .scoreline(size: $0, weight: .bold, width: .standard) }
+                    Text("Sessions.History.Plays")
+                        .cardLabel()
+                }
+                .foregroundStyle(.secondary)
+                .squashedHorizontally()
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Sessions.Elapsed"))
-        .accessibilityValue(Text(verbatim: session.durationText))
-    }
-
-    private var timeline: some View {
-        GeometryReader { proxy in
-            let tickWidth: CGFloat = 3.0
-            ZStack(alignment: .leading) {
-                Color.hairline
-                    .frame(height: 2.0)
-                ForEach(plays) { play in
-                    let elapsed = play.captureDate.timeIntervalSince(session.startDate)
-                    let progress = min(max(elapsed / max(session.duration, 1.0), 0.0), 1.0)
-                    Group {
-                        if play.clearType == IIDXClearType.fullComboClear.rawValue {
-                            FullComboRainbowFill()
-                        } else {
-                            IIDXClearType.color(for: play.clearType)
-                        }
-                    }
-                    .frame(width: tickWidth)
-                    .offset(x: (proxy.size.width - tickWidth) * progress)
-                }
-            }
-            .frame(maxHeight: .infinity)
-        }
-        .frame(height: DesignMetrics.barHeight)
+        .accessibilityValue(Text(verbatim: session.durationText + ", \(playCount) "
+                                 + String(localized: "Sessions.History.Plays")))
     }
 }
 
