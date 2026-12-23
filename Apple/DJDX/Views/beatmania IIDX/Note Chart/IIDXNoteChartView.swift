@@ -50,6 +50,13 @@ struct IIDXNoteChartView: View {
                                                noteThickness: noteThickness, spacing: sheetSpacing) {
                             mode = .player
                         }
+                        Text("NoteChart.Sheet.Hint")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .padding(.horizontal, 16.0)
+                            .padding(.bottom, 8.0)
                     }
                 }
             } else if let loadError {
@@ -189,10 +196,9 @@ struct IIDXNoteChartView: View {
             }
         case .sheet:
             ToolbarItem(placement: .bottomBar) {
-                Text("NoteChart.Sheet.Hint")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                Image(systemName: "slider.horizontal.3")
+                    .hidden()
+                    .accessibilityHidden(true)
             }
             .sharedBackgroundVisibility(.hidden)
         }
@@ -204,7 +210,7 @@ struct IIDXNoteChartView: View {
                                                range: 0.5...10.0, step: 0.5)
             }
         }
-        ToolbarSpacer(.fixed, placement: .bottomBar)
+        ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItem(placement: .bottomBar) {
             Button("NoteChart.Options", systemImage: "slider.horizontal.3") {
                 isPresentingSettings = true
