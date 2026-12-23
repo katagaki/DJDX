@@ -40,7 +40,7 @@ struct IIDXNoteChartView: View {
         Group {
             if let chart {
                 VStack(spacing: 0.0) {
-                    header(chart)
+                    header
                     switch mode {
                     case .player:
                         IIDXNoteChartPlayerView(chart: chart, playback: playback, laneMap: laneMap, playSide: playSide,
@@ -158,26 +158,14 @@ struct IIDXNoteChartView: View {
         .disabled(chart == nil)
     }
 
-    private func header(_ chart: IIDXNoteChart) -> some View {
+    private var header: some View {
         HStack(spacing: 8.0) {
             LevelBadge(name: request.level.chartName, level: String(request.difficulty),
                        tint: request.level.chartColor, layout: .compact)
             IIDXPlayTypeBadge(playType: request.playType, size: 8.0)
-            Spacer(minLength: 0.0)
-            Text("NoteChart.BPM.\(bpmText(chart))")
-            Text("NoteChart.Notes.\(chart.noteCount)")
         }
-        .font(.caption.weight(.semibold).monospacedDigit())
-        .foregroundStyle(.white.opacity(0.7))
-        .padding(.horizontal, 16.0)
+        .frame(maxWidth: .infinity)
         .padding(.vertical, 8.0)
-    }
-
-    private func bpmText(_ chart: IIDXNoteChart) -> String {
-        let range = chart.bpmRange
-        let lower = range.lowerBound.formatted(.number.precision(.fractionLength(0...1)).grouping(.never))
-        let upper = range.upperBound.formatted(.number.precision(.fractionLength(0...1)).grouping(.never))
-        return lower == upper ? lower : "\(lower)–\(upper)"
     }
 
     // MARK: Toolbar

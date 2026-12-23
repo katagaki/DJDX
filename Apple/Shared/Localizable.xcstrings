@@ -8216,28 +8216,6 @@
         }
       }
     },
-    "NoteChart.BPM.%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BPM %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BPM %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BPM %@"
-          }
-        }
-      }
-    },
     "NoteChart.Click" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8509,28 +8487,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一小節"
-          }
-        }
-      }
-    },
-    "NoteChart.Notes.%lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld notes"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lldノーツ"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld notes"
           }
         }
       }

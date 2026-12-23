@@ -56,9 +56,4 @@ struct IIDXNoteChart: Sendable, Equatable {
     func measure(atTick tick: Double) -> Measure? {
         measures.last { $0.tick <= tick } ?? measures.first
     }
-
-    var bpmRange: ClosedRange<Double> {
-        let values = tempos.map(\.bpm)
-        return (values.min() ?? 0.0)...(values.max() ?? 0.0)
-    }
 }
