@@ -85,10 +85,9 @@ final class IIDXSessionStore {
         guard let activeSession else { return }
         let id = UUID().uuidString
         let captureDate = Date()
-        guard let filename = IIDXSessionImageStore.shared.write(imageData, id: id) else {
-            return
-        }
-        let isInserted = switch activeSession.game {
+        let filename = IIDXSessionImageStore.filename(for: id)
+        let game = activeSession.game
+        let isInserted = switch game {
         case .soundVoltex:
             sdvxDatabase.insertPlay(SDVXCapturedPlay(
                 id: id, sessionID: activeSession.id, captureDate: captureDate,
@@ -100,19 +99,27 @@ final class IIDXSessionStore {
                 source: source, rawImageFilename: filename
             ))
         }
-        guard isInserted else {
-            IIDXSessionImageStore.shared.delete(filename: filename)
-            return
-        }
+        guard isInserted else { return }
         IIDXSessionWorkoutBridge.shared.setWorkoutPaused(false)
         refreshPlays()
         IIDXSessionLiveActivityController.shared.refresh(sessionID: activeSession.id)
         IIDXSessionLiveActivityController.shared.pushSessionInfoToWatch(sessionID: activeSession.id)
-        let game = activeSession.game
-        Task {
+        Task.detached(priority: .userInitiated) {
             switch game {
-            case .soundVoltex: await SDVXSessionCaptureProcessor.shared.submit(id)
-            default: await IIDXSessionCaptureProcessor.shared.submit(id)
+            case .soundVoltex:
+                IIDXSessionImageStore.shared.write(imageData, id: id)
+                await SDVXSessionCaptureProcessor.shared.submit(id)
+            default:
+                if let cgImage = IIDXSessionImageStore.decodeUpright(imageData) {
+                    IIDXSessionImageStore.shared.stageInFlight(cgImage, filename: filename)
+                    Task.detached(priority: .utility) {
+                        IIDXSessionImageStore.shared.write(cgImage, id: id, fallbackData: imageData)
+                    }
+                    await IIDXSessionCaptureProcessor.shared.submit(id, image: cgImage)
+                } else {
+                    IIDXSessionImageStore.shared.write(imageData, id: id)
+                    await IIDXSessionCaptureProcessor.shared.submit(id)
+                }
             }
         }
         snapshotHeartRate(playID: id, game: game, at: captureDate)

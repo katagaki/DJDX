@@ -92,7 +92,7 @@ struct ActiveSessionView: View {
         }
         .onAppear {
             if store.activeSession?.game != .soundVoltex {
-                Task.detached(priority: .userInitiated) { await IIDXResultReader.prewarm() }
+                Task.detached(priority: .userInitiated) { await IIDXSessionCaptureProcessor.shared.prewarm() }
             }
             consumePendingCaptureRequest()
         }

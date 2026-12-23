@@ -270,6 +270,7 @@ struct ExternalDataReloader {
         await Task.detached(priority: .utility) {
             IIDXSessionCaptureProcessor.backfillDifficultiesFromBEMANIWiki()
         }.value
+        await IIDXSessionCaptureProcessor.shared.invalidateSongCandidates()
         return await IIDXReader().bemaniWikiSongCount()
     }
 

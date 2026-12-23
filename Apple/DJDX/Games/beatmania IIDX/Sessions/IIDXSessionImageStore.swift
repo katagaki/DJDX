@@ -16,13 +16,15 @@ struct RecognizedTextResult: Codable, Sendable {
     var title: [RecognizedTextBox]
 }
 
-final class IIDXSessionImageStore: Sendable {
+final class IIDXSessionImageStore: @unchecked Sendable {
     static let shared = IIDXSessionImageStore()
 
     static let maxDimension: Int = 2048
     static let compressionQuality: Double = 0.8
 
     private let directory: URL
+    private let lock = NSLock()
+    private var inFlightImages: [String: UIImage] = [:]
 
     private init() {
         directory = SharedContainer.containerURL
@@ -31,16 +33,34 @@ final class IIDXSessionImageStore: Sendable {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
+    static func filename(for id: String) -> String {
+        "\(id).heic"
+    }
+
     func url(for filename: String) -> URL {
         directory.appendingPathComponent(filename)
     }
 
+    func stageInFlight(_ image: CGImage, filename: String) {
+        let uiImage = UIImage(cgImage: image)
+        lock.lock()
+        inFlightImages[filename] = uiImage
+        lock.unlock()
+    }
+
+    private func clearInFlight(filename: String) {
+        lock.lock()
+        inFlightImages.removeValue(forKey: filename)
+        lock.unlock()
+    }
+
     @discardableResult
     func write(_ imageData: Data, id: String) -> String? {
-        let filename = "\(id).heic"
+        let filename = Self.filename(for: id)
         let encoded = Self.encode(imageData) ?? imageData
         do {
             try encoded.write(to: url(for: filename), options: .atomic)
+            clearInFlight(filename: filename)
             return filename
         } catch {
             debugPrint("Failed to write session image: \(error)")
@@ -48,11 +68,21 @@ final class IIDXSessionImageStore: Sendable {
         }
     }
 
-    static func encode(
-        _ imageData: Data,
-        maxDimension: Int = maxDimension,
-        compressionQuality: Double = compressionQuality
-    ) -> Data? {
+    @discardableResult
+    func write(_ image: CGImage, id: String, fallbackData: Data? = nil) -> String? {
+        let filename = Self.filename(for: id)
+        guard let encoded = Self.encode(image) ?? fallbackData else { return nil }
+        do {
+            try encoded.write(to: url(for: filename), options: .atomic)
+            clearInFlight(filename: filename)
+            return filename
+        } catch {
+            debugPrint("Failed to write session image: \(error)")
+            return nil
+        }
+    }
+
+    static func decodeUpright(_ imageData: Data, maxDimension: Int = maxDimension) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(imageData as CFData, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -62,6 +92,23 @@ final class IIDXSessionImageStore: Sendable {
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
             return nil
         }
+        return decoded(image)
+    }
+
+    private static func decoded(_ image: CGImage) -> CGImage {
+        guard let context = CGContext(
+            data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: image.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return image }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return context.makeImage() ?? image
+    }
+
+    static func encode(
+        _ image: CGImage,
+        compressionQuality: Double = compressionQuality
+    ) -> Data? {
         let output = NSMutableData()
         let type = (UTType.heic.identifier as CFString)
         guard let destination = CGImageDestinationCreateWithData(output, type, 1, nil) else { return nil }
@@ -72,13 +119,27 @@ final class IIDXSessionImageStore: Sendable {
         return output as Data
     }
 
+    static func encode(
+        _ imageData: Data,
+        maxDimension: Int = maxDimension,
+        compressionQuality: Double = compressionQuality
+    ) -> Data? {
+        guard let image = decodeUpright(imageData, maxDimension: maxDimension) else { return nil }
+        return encode(image, compressionQuality: compressionQuality)
+    }
+
     func data(for filename: String) -> Data? {
         try? Data(contentsOf: url(for: filename))
     }
 
     func image(for filename: String) -> UIImage? {
-        guard let data = data(for: filename) else { return nil }
-        return UIImage(data: data)
+        if let data = data(for: filename), let image = UIImage(data: data) {
+            return image
+        }
+        lock.lock()
+        let fallback = inFlightImages[filename]
+        lock.unlock()
+        return fallback
     }
 
     func writeRecognizedText(_ result: RecognizedTextResult, id: String) {
@@ -95,6 +156,7 @@ final class IIDXSessionImageStore: Sendable {
     }
 
     func delete(filename: String) {
+        clearInFlight(filename: filename)
         try? FileManager.default.removeItem(at: url(for: filename))
         let id = (filename as NSString).deletingPathExtension
         try? FileManager.default.removeItem(at: ocrJSONURL(id: id))
