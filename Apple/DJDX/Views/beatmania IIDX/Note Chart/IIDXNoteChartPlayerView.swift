@@ -11,7 +11,6 @@ struct IIDXNoteChartPlayerView: View {
     let laneCover: Double
 
     @State private var scrubOrigin: Double?
-    @State private var wasPlayingBeforeSeek: Bool = false
 
     private static let visibleTicksAtUnitSpeed = 464.0
     private static let greenNumberAtUnitSpeed = 174_000.0
@@ -20,7 +19,7 @@ struct IIDXNoteChartPlayerView: View {
     var body: some View {
         VStack(spacing: 0.0) {
             playfield
-            seekBar
+            IIDXNoteChartSeekBar(chart: chart, playback: playback)
         }
     }
 
@@ -112,65 +111,5 @@ struct IIDXNoteChartPlayerView: View {
                 playback.seek(to: chart.time(atTick: max(tick, 0.0)))
             }
             .onEnded { _ in scrubOrigin = nil }
-    }
-
-    // MARK: Seek Bar
-
-    private var seekBar: some View {
-        TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
-            let time = playback.time(at: timeline.date)
-            HStack(spacing: 10.0) {
-                measureButton("NoteChart.PreviousMeasure", systemImage: "backward.end.fill", offset: -1)
-                Text(verbatim: timeText(time))
-                Slider(value: Binding { time } set: { playback.seek(to: $0) }, in: 0.0...max(chart.duration, 1.0)) {
-                    Text("NoteChart.Position")
-                } onEditingChanged: { isEditing in
-                    if isEditing {
-                        wasPlayingBeforeSeek = playback.isPlaying
-                        playback.pause()
-                    } else if wasPlayingBeforeSeek {
-                        playback.play()
-                    }
-                }
-                Text(verbatim: timeText(chart.duration))
-                measureButton("NoteChart.NextMeasure", systemImage: "forward.end.fill", offset: 1)
-            }
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: 560.0)
-        .padding(.horizontal, 8.0)
-        .padding(.vertical, 4.0)
-    }
-
-    private func measureButton(_ label: LocalizedStringKey, systemImage: String, offset: Int) -> some View {
-        Button {
-            seek(byMeasures: offset)
-        } label: {
-            Image(systemName: systemImage)
-                .font(.subheadline)
-                .foregroundStyle(.white)
-                .frame(width: 36.0, height: 40.0)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .buttonRepeatBehavior(.enabled)
-        .accessibilityLabel(label)
-    }
-
-    private func seek(byMeasures offset: Int) {
-        let tick = chart.tick(atTime: playback.time(at: .now)) + 0.5
-        guard let index = chart.measures.lastIndex(where: { $0.tick <= tick }) else { return }
-        let isPastStart = tick - chart.measures[index].tick > IIDXNoteChart.ticksPerBeat
-        let target = offset < 0 && isPastStart ? index : index + offset
-        guard chart.measures.indices.contains(target) else {
-            playback.seek(to: offset < 0 ? 0.0 : chart.duration)
-            return
-        }
-        playback.seek(to: chart.time(atTick: chart.measures[target].tick))
-    }
-
-    private func timeText(_ time: Double) -> String {
-        Duration.seconds(time).formatted(.time(pattern: .minuteSecond))
     }
 }
