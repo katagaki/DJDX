@@ -91,7 +91,7 @@ struct SessionLiveActivityView: View {
 
     private var metricsBar: some View {
         HStack(spacing: 0.0) {
-            metricCell(icon: context.state.isPaused ? "pause.fill" : "stopwatch") {
+            metricCell(icon: context.state.isPaused ? "pause.fill" : "stopwatch", valueWidth: 64.0) {
                 timeText
             }
             Spacer(minLength: 12.0)
@@ -120,13 +120,14 @@ struct SessionLiveActivityView: View {
         .background(Color("AccentColor").opacity(0.5))
     }
 
-    private func metricCell(icon: String, @ViewBuilder value: () -> some View) -> some View {
+    private func metricCell(icon: String, valueWidth: CGFloat = 38.0,
+                            @ViewBuilder value: () -> some View) -> some View {
         HStack(spacing: 5.0) {
             Image(systemName: icon)
                 .frame(width: 18.0)
             value()
                 .monospacedDigit()
-                .frame(width: 38.0, alignment: .leading)
+                .frame(width: valueWidth, alignment: .leading)
         }
         .lineLimit(1)
     }
