@@ -46,17 +46,15 @@ actor SDVXSessionCaptureProcessor {
         database.updatePlayState(id: playID, state: .processing)
         notify(playID)
 
-        let staged = IIDXLiveResultAccumulator.shared.takeStaged(for: playID)
         guard let imageData = IIDXSessionImageStore.shared.data(for: play.rawImageFilename) else {
             finish(play, state: .failed, message: "Image unavailable")
             return
         }
         do {
             let songs = loadSongCandidates()
-            let photo = SDVXResultParser.parse(regions: try await SDVXResultReader.detect(imageData: imageData),
+            let parse = SDVXResultParser.parse(regions: try await SDVXResultReader.detect(imageData: imageData),
                                                songs: songs)
-            let live = SDVXResultParser.parse(regions: staged, songs: songs)
-            play.apply(photo.merging(live: live))
+            play.apply(parse)
             let isAcceptable = play.ocrConfidence >= Self.acceptableConfidence && play.hasConfidentResult
             finish(play, state: isAcceptable ? .done : .needsReview, message: nil)
         } catch {

@@ -23,26 +23,6 @@ struct SDVXResultParse: Sendable {
     var maxChain: Int = 0
     var clearType: SDVXClearType = .unknown
     var confidence: Double = 0.0
-
-    var identity: String? {
-        guard isSongMatched, let songTitle, score > 0 else { return nil }
-        return "\(songTitle)|\(difficulty.rawValue)|\(score)"
-    }
-
-    func merging(live: SDVXResultParse) -> SDVXResultParse {
-        let isSameResult = songTitle == live.songTitle && score == live.score
-        let canPreferLive = isSameResult || identity == nil || live.identity == nil
-        let prefersLive = live.confidence > confidence && canPreferLive
-        var result = prefersLive ? live : self
-        guard isSameResult else { return result }
-        let other = prefersLive ? self : live
-        if result.clearType == .unknown { result.clearType = other.clearType }
-        if result.difficulty == .unknown {
-            result.difficulty = other.difficulty
-            result.level = other.level
-        }
-        return result
-    }
 }
 
 enum SDVXResultParser {

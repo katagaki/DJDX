@@ -10576,29 +10576,6 @@
         }
       }
     },
-    "Sessions.Camera.AutoDetect" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatically Detect Results"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自動的にリザルトを検出"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自動偵測結果"
-          }
-        }
-      }
-    },
     "Sessions.Camera.Denied.Message" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10651,65 +10628,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fit the result screen inside the frame"
+            "value" : "Fill the view with the result screen"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "リザルト画面を枠内に収めてください"
+            "value" : "リザルト画面を大きく写してください"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請將結果畫面對準框內"
-          }
-        }
-      }
-    },
-    "Sessions.Camera.Options" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Options"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "オプション"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選項"
-          }
-        }
-      }
-    },
-    "Sessions.Camera.ShowStagedResults" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show Staged Results"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "検出中のリザルトを表示"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示偵測中的結果"
+            "value" : "請讓結果畫面填滿畫面"
           }
         }
       }

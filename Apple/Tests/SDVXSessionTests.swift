@@ -18,7 +18,6 @@ struct SDVXSessionTests {
         clearTypesFollowGauge()
         importedClearTypesAreRecognized()
         unmatchedSongNeedsReview()
-        liveReadingFillsPhotoGaps()
         importsAreNotMutated()
         bestsAreReconciledIndependently()
         capturesNeedingReviewAreIgnored()
@@ -96,28 +95,6 @@ struct SDVXSessionTests {
             let record = SDVXSongRecord(csvRowData: ["クリアランク": value])
             expect(record.clearTypeEnum == clearType, "CSV clear rank \(value) was not recognized")
         }
-    }
-
-    static func liveReadingFillsPhotoGaps() {
-        var photo = SDVXResultParse()
-        photo.songTitle = "Song Title"
-        photo.isSongMatched = true
-        photo.score = 9_900_000
-        photo.clearType = .maxxive
-        photo.confidence = 0.4
-        var live = photo
-        live.difficulty = .maximum
-        live.level = "18.3"
-        live.clearType = .unknown
-        live.confidence = 1.0
-        for merged in [photo.merging(live: live), live.merging(live: photo)] {
-            expect(merged.difficulty == .maximum && merged.level == "18.3", "Chart was not filled in")
-            expect(merged.clearType == .maxxive, "Clear type was not filled in")
-            expect(merged.confidence == 1.0, "Stronger reading was not kept")
-        }
-        live.songTitle = "Other Song"
-        live.score = 9_000_000
-        expect(photo.merging(live: live).songTitle == "Song Title", "Different live result replaced the photo")
     }
 
     static func unmatchedSongNeedsReview() {

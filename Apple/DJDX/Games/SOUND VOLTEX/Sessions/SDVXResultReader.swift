@@ -15,26 +15,23 @@ enum SDVXResultReader {
     private static let photoTiles: [CGRect] = [0.0, 1.0 - tileSpan].flatMap { posY in
         [0.0, 1.0 - tileSpan].map { CGRect(x: $0, y: posY, width: tileSpan, height: tileSpan) }
     }
-    private static let liveTiles: [CGRect] = [0.0, 1.0 - tileSpan].map {
-        CGRect(x: $0, y: 0.35, width: tileSpan, height: 0.4)
-    }
     private static let recognizedNumbers: Set<String> = ["score_now", "ex_score"]
 
     static func detect(imageData: Data) async throws -> [DetectedRegion] {
         guard let image = uprightImage(from: imageData) else {
             throw IIDXSessionTextRecognizerError.invalidImage
         }
-        return try await detect(cgImage: image, tiles: photoTiles)
+        return try await detect(cgImage: image)
     }
 
-    static func detect(cgImage image: CGImage, tiles: [CGRect] = liveTiles) async throws -> [DetectedRegion] {
+    private static func detect(cgImage image: CGImage) async throws -> [DetectedRegion] {
         let size = CGSize(width: image.width, height: image.height)
         let lines = try await IIDXSessionTextRecognizer.recognize(
             cgImage: image, languages: IIDXSessionTextRecognizer.numericLanguages
         )
         var alignment = SDVXResultAligner.align(lines: lines, imageSize: size)
         if alignment == nil {
-            alignment = SDVXResultAligner.align(lines: await tiledLines(in: image, tiles: tiles), imageSize: size)
+            alignment = SDVXResultAligner.align(lines: await tiledLines(in: image, tiles: photoTiles), imageSize: size)
         }
         guard let alignment, let rectifier = SDVXResultRectifier(image: image, projection: alignment.projection) else {
             return []

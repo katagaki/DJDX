@@ -81,14 +81,13 @@ final class IIDXSessionStore {
         NotificationCenter.default.post(name: .playSessionDidChange, object: endedID)
     }
 
-    func capture(_ imageData: Data, source: IIDXCapturedPlaySource, staged: [DetectedRegion] = []) {
+    func capture(_ imageData: Data, source: IIDXCapturedPlaySource) {
         guard let activeSession else { return }
         let id = UUID().uuidString
         let captureDate = Date()
         guard let filename = IIDXSessionImageStore.shared.write(imageData, id: id) else {
             return
         }
-        IIDXLiveResultAccumulator.shared.stage(staged, for: id)
         let isInserted = switch activeSession.game {
         case .soundVoltex:
             sdvxDatabase.insertPlay(SDVXCapturedPlay(

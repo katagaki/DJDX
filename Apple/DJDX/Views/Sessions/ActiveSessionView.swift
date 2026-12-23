@@ -72,8 +72,8 @@ struct ActiveSessionView: View {
         }
         .interactiveDismissDisabled()
         .fullScreenCover(isPresented: $isPresentingCamera) {
-            SessionCameraView(game: store.activeSession?.game ?? .iidxArcade) { data, staged in
-                store.capture(data, source: .camera, staged: staged)
+            SessionCameraView(game: store.activeSession?.game ?? .iidxArcade) { data in
+                store.capture(data, source: .camera)
                 isPresentingCamera = false
             } onCancel: {
                 isPresentingCamera = false

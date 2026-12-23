@@ -5,7 +5,7 @@ import UIKit
 
 struct SessionCameraView: UIViewControllerRepresentable {
     let game: Game
-    var onCapture: (Data, [DetectedRegion]) -> Void
+    var onCapture: (Data) -> Void
     var onCancel: () -> Void
     var onUnavailable: () -> Void = {}
 
@@ -21,57 +21,30 @@ struct SessionCameraView: UIViewControllerRepresentable {
 }
 
 final class SessionCameraViewController: UIViewController {
-    var onCapture: ((Data, [DetectedRegion]) -> Void)?
+    var onCapture: ((Data) -> Void)?
     var onCancel: (() -> Void)?
     var onUnavailable: (() -> Void)?
 
     private let session = AVCaptureSession()
     private let photoOutput = AVCapturePhotoOutput()
-    private let videoDataOutput = AVCaptureVideoDataOutput()
-    private let liveProbe: LiveResultProbe
     private let sessionQueue = DispatchQueue(label: "com.tsubuzaki.DJDX.SessionCamera")
-    private let videoQueue = DispatchQueue(label: "com.tsubuzaki.DJDX.SessionCamera.Video")
     private let previewLayer = AVCaptureVideoPreviewLayer()
     private let topGradient = CAGradientLayer()
     private let bottomGradient = CAGradientLayer()
     private let hintLabel = UILabel()
     private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
     private var previewRotationObservation: NSKeyValueObservation?
-    private var captureRotationObservation: NSKeyValueObservation?
     private var captureDelegate: PhotoCaptureDelegate?
 
     private let overlayView = UIView()
     private let shutterButton = UIButton(type: .custom)
     private let cancelButton = UIButton(type: .system)
-    private let optionsButton = UIButton(type: .system)
-    private let playerSideControl = UISegmentedControl(items: ["1P", "2P"])
     private let shutterHaptic = UIImpactFeedbackGenerator(style: .rigid)
     private var overlayAngle: CGFloat = .pi / 2
-
-    private let scoreRegionLayer = CAShapeLayer()
-    private let titleRegionLayer = CAShapeLayer()
-    private let scoreRegionColor = UIColor.systemTeal
-    private let titleRegionColor = UIColor.systemYellow
-    private let scoreRegion: CGRect
-    private let titleRegion: CGRect
     private let isPortraitScreen: Bool
-    private let playerSideDefaultsKey = "Sessions.Camera.IsPlayer2"
-    private var isPlayer2 = false
-    private let guidePerspective: CGFloat = 0.14
-
-    private let stagedOverlay = StagedResultsOverlayView()
-    private var stagedTimer: Timer?
 
     init(game: Game) {
-        liveProbe = LiveResultProbe(game: game)
         isPortraitScreen = game == .soundVoltex
-        if isPortraitScreen {
-            scoreRegion = CGRect(x: 0.03, y: 0.53, width: 0.94, height: 0.18)
-            titleRegion = CGRect(x: 0.03, y: 0.43, width: 0.80, height: 0.09)
-        } else {
-            scoreRegion = CGRect(x: 0.03, y: 0.04, width: 0.45, height: 0.94)
-            titleRegion = CGRect(x: 0.50, y: 0.82, width: 0.29, height: 0.16)
-        }
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -92,36 +65,21 @@ final class SessionCameraViewController: UIViewController {
         overlayView.backgroundColor = .clear
         overlayView.isUserInteractionEnabled = false
         view.addSubview(overlayView)
-        configureRegionLayer(scoreRegionLayer, color: scoreRegionColor)
-        configureRegionLayer(titleRegionLayer, color: titleRegionColor)
-        overlayView.layer.addSublayer(scoreRegionLayer)
-        overlayView.layer.addSublayer(titleRegionLayer)
         configureControls()
-        configureStagedOverlay()
         sessionQueue.async { [weak self] in self?.configureSession() }
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         shutterHaptic.prepare()
-        NotificationCenter.default.addObserver(self, selector: #selector(powerStateDidChange),
-                                               name: .NSProcessInfoPowerStateDidChange, object: nil)
         sessionQueue.async { [weak self] in
             guard let self, !self.session.isRunning else { return }
             self.session.startRunning()
         }
     }
 
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        applyLiveDetectionState()
-    }
-
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        liveProbe.stop()
-        stopStagedTimer()
-        NotificationCenter.default.removeObserver(self, name: .NSProcessInfoPowerStateDidChange, object: nil)
         sessionQueue.async { [weak self] in
             guard let self, self.session.isRunning else { return }
             self.session.stopRunning()
@@ -132,7 +90,6 @@ final class SessionCameraViewController: UIViewController {
         super.viewWillTransition(to: size, with: coordinator)
         coordinator.animate(alongsideTransition: nil) { [weak self] _ in
             self?.applyPreviewRotation()
-            self?.applyVideoOutputRotation()
         }
     }
 
@@ -156,15 +113,9 @@ final class SessionCameraViewController: UIViewController {
         overlayView.center = CGPoint(x: bounds.midX, y: bounds.midY)
         overlayView.transform = CGAffineTransform(rotationAngle: overlayAngle)
 
-        layoutOverlay()
+        layoutHintLabel()
         layoutControls()
         applyPreviewRotation()
-        applyVideoOutputRotation()
-    }
-
-    private func layoutOverlay() {
-        updateRegionGuides()
-        positionHintLabel(in: guideRect())
     }
 
     private func layoutControls() {
@@ -173,22 +124,15 @@ final class SessionCameraViewController: UIViewController {
         let landscape = bounds.width > bounds.height
 
         cancelButton.frame = CGRect(x: safe.left + 20, y: safe.top + 20, width: 48, height: 48)
-        optionsButton.frame = CGRect(x: bounds.width - safe.right - 20 - 48, y: safe.top + 20, width: 48, height: 48)
 
         let shutter: CGFloat = 80
-        let player = playerSideControl.intrinsicContentSize
         if landscape {
             shutterButton.frame = CGRect(x: bounds.width - safe.right - 24 - shutter,
                                          y: bounds.midY - shutter / 2, width: shutter, height: shutter)
-            playerSideControl.frame = CGRect(x: bounds.width - safe.right - 22 - player.width,
-                                             y: bounds.height - safe.bottom - 20 - player.height,
-                                             width: player.width, height: player.height)
         } else {
             shutterButton.frame = CGRect(x: bounds.midX - shutter / 2,
                                          y: bounds.height - safe.bottom - 24 - shutter,
                                          width: shutter, height: shutter)
-            playerSideControl.frame = CGRect(x: safe.left + 20, y: shutterButton.frame.midY - player.height / 2,
-                                             width: player.width, height: player.height)
         }
     }
 
@@ -198,21 +142,12 @@ final class SessionCameraViewController: UIViewController {
         return UIEdgeInsets(top: safe.right, left: safe.top, bottom: safe.left, right: safe.bottom)
     }
 
-    private func guideRect() -> CGRect {
+    private func layoutHintLabel() {
         let safe = overlayView.bounds.inset(by: overlaySafeInsets())
-        var available = CGRect(x: safe.minX + 16, y: safe.minY + 12, width: safe.width - 40, height: safe.height - 24)
-        if isPortraitScreen {
-            let bounds = overlayView.bounds
-            let frame = bounds.height > bounds.width ? CGSize(width: 3.0, height: 4.0) : CGSize(width: 4.0, height: 3.0)
-            available = available.intersection(AVMakeRect(aspectRatio: frame, insideRect: bounds).insetBy(dx: 8, dy: 8))
-        }
-        let aspect: CGFloat = isPortraitScreen ? 9.0 / 16.0 : 4.0 / 3.0
-        var size = CGSize(width: available.width, height: available.width / aspect)
-        if size.height > available.height {
-            size = CGSize(width: available.height * aspect, height: available.height)
-        }
-        return CGRect(x: available.midX - size.width / 2, y: available.midY - size.height / 2,
-                      width: size.width, height: size.height)
+        let maxWidth = max(0, safe.width - 176)
+        let size = hintLabel.sizeThatFits(CGSize(width: maxWidth, height: .greatestFiniteMagnitude))
+        let width = min(size.width, maxWidth)
+        hintLabel.frame = CGRect(x: safe.midX - width / 2, y: safe.minY + 36, width: width, height: size.height)
     }
 
     private func applyPreviewRotation() {
@@ -236,18 +171,6 @@ final class SessionCameraViewController: UIViewController {
         }
         session.addInput(input)
         session.addOutput(photoOutput)
-        if DeviceCapability.supportsLiveDetection {
-            videoDataOutput.videoSettings = [
-                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-                kCVPixelBufferWidthKey as String: 1440,
-                kCVPixelBufferHeightKey as String: 1080
-            ]
-            videoDataOutput.alwaysDiscardsLateVideoFrames = true
-            videoDataOutput.setSampleBufferDelegate(liveProbe, queue: videoQueue)
-            if session.canAddOutput(videoDataOutput) {
-                session.addOutput(videoDataOutput)
-            }
-        }
         session.commitConfiguration()
         session.startRunning()
 
@@ -268,11 +191,6 @@ final class SessionCameraViewController: UIViewController {
             \.videoRotationAngleForHorizonLevelPreview, options: [.initial, .new]
         ) { [weak self] _, _ in
             Task { @MainActor in self?.applyPreviewRotation() }
-        }
-        captureRotationObservation = coordinator.observe(
-            \.videoRotationAngleForHorizonLevelCapture, options: [.initial, .new]
-        ) { [weak self] _, _ in
-            Task { @MainActor in self?.applyVideoOutputRotation() }
         }
     }
 
@@ -303,23 +221,9 @@ final class SessionCameraViewController: UIViewController {
         hintLabel.shadowColor = UIColor.black.withAlphaComponent(0.6)
         hintLabel.shadowOffset = CGSize(width: 0, height: 1)
 
-        isPlayer2 = UserDefaults.standard.bool(forKey: playerSideDefaultsKey)
-        playerSideControl.selectedSegmentIndex = isPlayer2 ? 1 : 0
-        playerSideControl.selectedSegmentTintColor = .white
-        playerSideControl.backgroundColor = UIColor.black.withAlphaComponent(0.35)
-        playerSideControl.setTitleTextAttributes(
-            [.foregroundColor: UIColor.white, .font: UIFont.systemFont(ofSize: 14, weight: .semibold)], for: .normal)
-        playerSideControl.setTitleTextAttributes(
-            [.foregroundColor: UIColor.black, .font: UIFont.systemFont(ofSize: 14, weight: .semibold)], for: .selected)
-        playerSideControl.addTarget(self, action: #selector(playerSideChanged), for: .valueChanged)
-
         overlayView.addSubview(hintLabel)
         view.addSubview(shutterButton)
         view.addSubview(cancelButton)
-        view.addSubview(playerSideControl)
-        playerSideControl.isHidden = isPortraitScreen
-
-        configureOptionsButton()
     }
 
     private func circleImage(diameter: CGFloat) -> UIImage {
@@ -364,242 +268,14 @@ final class SessionCameraViewController: UIViewController {
         onCancel?()
     }
 
-    @objc private func playerSideChanged() {
-        isPlayer2 = playerSideControl.selectedSegmentIndex == 1
-        UserDefaults.standard.set(isPlayer2, forKey: playerSideDefaultsKey)
-        layoutOverlay()
-    }
-
     private func handleCaptured(_ data: Data?) {
         captureDelegate = nil
         if let data {
-            let staged = autoDetectEnabled ? IIDXLiveResultAccumulator.shared.snapshot() : []
-            onCapture?(data, staged)
+            onCapture?(data)
         } else {
             shutterButton.isEnabled = true
         }
     }
-}
-
-extension SessionCameraViewController {
-    private var autoDetectPreference: Bool {
-        get { UserDefaults.standard.object(forKey: "Sessions.Camera.AutoDetect") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "Sessions.Camera.AutoDetect") }
-    }
-
-    private var autoDetectEnabled: Bool {
-        DeviceCapability.supportsLiveDetection
-            && !ProcessInfo.processInfo.isLowPowerModeEnabled
-            && autoDetectPreference
-    }
-
-    private var showStagedResults: Bool {
-        get { UserDefaults.standard.bool(forKey: "Sessions.Camera.ShowStagedResults") }
-        set { UserDefaults.standard.set(newValue, forKey: "Sessions.Camera.ShowStagedResults") }
-    }
-
-    func configureOptionsButton() {
-        var config = glassButtonConfiguration()
-        config.image = UIImage(systemName: "ellipsis",
-                               withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold))
-        config.cornerStyle = .fixed
-        config.background.cornerRadius = 24
-        optionsButton.configuration = config
-        optionsButton.showsMenuAsPrimaryAction = true
-        optionsButton.menu = buildOptionsMenu()
-        optionsButton.accessibilityLabel = NSLocalizedString("Sessions.Camera.Options", comment: "")
-        optionsButton.isHidden = !DeviceCapability.supportsLiveDetection
-        view.addSubview(optionsButton)
-    }
-
-    private func buildOptionsMenu() -> UIMenu {
-        let autoTitle = NSLocalizedString("Sessions.Camera.AutoDetect", comment: "")
-        let autoToggle = UIAction(title: autoTitle, state: autoDetectPreference ? .on : .off) { [weak self] _ in
-            self?.toggleAutoDetect()
-        }
-        let stagedTitle = NSLocalizedString("Sessions.Camera.ShowStagedResults", comment: "")
-        let stagedToggle = UIAction(title: stagedTitle, state: showStagedResults ? .on : .off) { [weak self] _ in
-            self?.toggleStagedResults()
-        }
-        return UIMenu(children: [autoToggle, stagedToggle])
-    }
-
-    private func toggleAutoDetect() {
-        autoDetectPreference.toggle()
-        optionsButton.menu = buildOptionsMenu()
-        applyLiveDetectionState()
-    }
-
-    private func applyLiveDetectionState() {
-        if autoDetectEnabled {
-            liveProbe.start()
-            startStagedTimer()
-        } else {
-            liveProbe.stop()
-            stopStagedTimer()
-        }
-    }
-
-    @objc func powerStateDidChange() {
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.applyLiveDetectionState()
-            self.optionsButton.menu = self.buildOptionsMenu()
-        }
-    }
-
-    private func toggleStagedResults() {
-        showStagedResults.toggle()
-        optionsButton.menu = buildOptionsMenu()
-        if showStagedResults { startStagedTimer() } else { stopStagedTimer() }
-    }
-
-    func configureStagedOverlay() {
-        stagedOverlay.translatesAutoresizingMaskIntoConstraints = false
-        stagedOverlay.isHidden = true
-        view.addSubview(stagedOverlay)
-        NSLayoutConstraint.activate([
-            stagedOverlay.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 78.0),
-            stagedOverlay.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            stagedOverlay.widthAnchor.constraint(lessThanOrEqualToConstant: 280.0)
-        ])
-    }
-
-    func startStagedTimer() {
-        stagedTimer?.invalidate()
-        guard showStagedResults else {
-            stagedOverlay.isHidden = true
-            return
-        }
-        stagedTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
-            self?.stagedOverlay.update(with: IIDXLiveResultAccumulator.shared.snapshot())
-        }
-    }
-
-    func stopStagedTimer() {
-        stagedTimer?.invalidate()
-        stagedTimer = nil
-        stagedOverlay.isHidden = true
-    }
-
-    func applyVideoOutputRotation() {
-        guard let coordinator = rotationCoordinator,
-              let connection = videoDataOutput.connection(with: .video) else { return }
-        let angle = coordinator.videoRotationAngleForHorizonLevelCapture
-        if connection.isVideoRotationAngleSupported(angle) {
-            connection.videoRotationAngle = angle
-        }
-    }
-
-    func guideCorners() -> Corners {
-        let rect = guideRect()
-        if isPortraitScreen {
-            return Corners(topLeft: CGPoint(x: rect.minX, y: rect.minY), topRight: CGPoint(x: rect.maxX, y: rect.minY),
-                           bottomRight: CGPoint(x: rect.maxX, y: rect.maxY),
-                           bottomLeft: CGPoint(x: rect.minX, y: rect.maxY))
-        }
-        let inset = rect.height * guidePerspective
-        if isPlayer2 {
-            return Corners(topLeft: CGPoint(x: rect.minX, y: rect.minY + inset),
-                           topRight: CGPoint(x: rect.maxX, y: rect.minY),
-                           bottomRight: CGPoint(x: rect.maxX, y: rect.maxY),
-                           bottomLeft: CGPoint(x: rect.minX, y: rect.maxY - inset))
-        }
-        return Corners(topLeft: CGPoint(x: rect.minX, y: rect.minY),
-                       topRight: CGPoint(x: rect.maxX, y: rect.minY + inset),
-                       bottomRight: CGPoint(x: rect.maxX, y: rect.maxY - inset),
-                       bottomLeft: CGPoint(x: rect.minX, y: rect.maxY))
-    }
-
-    private func quadPath(_ corners: Corners, cornerRadius radius: CGFloat) -> UIBezierPath {
-        let points = [corners.topLeft, corners.topRight, corners.bottomRight, corners.bottomLeft]
-        let path = UIBezierPath()
-        let count = points.count
-        for index in 0..<count {
-            let curr = points[index]
-            let prev = points[(index + count - 1) % count]
-            let next = points[(index + 1) % count]
-            let dirPrev = unitVector(from: curr, to: prev)
-            let dirNext = unitVector(from: curr, to: next)
-            let clamped = min(radius, min(distance(curr, prev), distance(curr, next)) / 2)
-            let start = along(curr, dirPrev, clamped)
-            if index == 0 { path.move(to: start) } else { path.addLine(to: start) }
-            path.addQuadCurve(to: along(curr, dirNext, clamped), controlPoint: curr)
-        }
-        path.close()
-        return path
-    }
-
-    private func regionQuad(_ region: CGRect, in corners: Corners) -> Corners {
-        let uMin = isPlayer2 && !isPortraitScreen ? (1 - region.minX - region.width) : region.minX
-        let uMax = uMin + region.width
-        let vMin = region.minY
-        let vMax = region.minY + region.height
-        return Corners(topLeft: bilerp(uMin, vMin, corners), topRight: bilerp(uMax, vMin, corners),
-                       bottomRight: bilerp(uMax, vMax, corners), bottomLeft: bilerp(uMin, vMax, corners))
-    }
-
-    private func bilerp(_ uPos: CGFloat, _ vPos: CGFloat, _ corners: Corners) -> CGPoint {
-        lerp(lerp(corners.topLeft, corners.topRight, uPos),
-             lerp(corners.bottomLeft, corners.bottomRight, uPos), vPos)
-    }
-
-    private func lerp(_ start: CGPoint, _ end: CGPoint, _ fraction: CGFloat) -> CGPoint {
-        CGPoint(x: start.x + (end.x - start.x) * fraction, y: start.y + (end.y - start.y) * fraction)
-    }
-
-    private func unitVector(from start: CGPoint, to end: CGPoint) -> CGPoint {
-        let deltaX = end.x - start.x, deltaY = end.y - start.y
-        let len = max((deltaX * deltaX + deltaY * deltaY).squareRoot(), 0.0001)
-        return CGPoint(x: deltaX / len, y: deltaY / len)
-    }
-
-    private func along(_ origin: CGPoint, _ dir: CGPoint, _ dist: CGFloat) -> CGPoint {
-        CGPoint(x: origin.x + dir.x * dist, y: origin.y + dir.y * dist)
-    }
-
-    private func distance(_ start: CGPoint, _ end: CGPoint) -> CGFloat {
-        ((start.x - end.x) * (start.x - end.x) + (start.y - end.y) * (start.y - end.y)).squareRoot()
-    }
-
-    private func configureRegionLayer(_ layer: CAShapeLayer, color: UIColor) {
-        layer.fillColor = color.withAlphaComponent(0.10).cgColor
-        layer.strokeColor = color.withAlphaComponent(0.95).cgColor
-        layer.lineWidth = 2
-        layer.lineJoin = .round
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.35
-        layer.shadowRadius = 2
-        layer.shadowOffset = .zero
-    }
-
-    func updateRegionGuides() {
-        let corners = guideCorners()
-        let scoreQuad = regionQuad(scoreRegion, in: corners)
-        let titleQuad = regionQuad(titleRegion, in: corners)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        scoreRegionLayer.frame = overlayView.bounds
-        titleRegionLayer.frame = overlayView.bounds
-        scoreRegionLayer.path = quadPath(scoreQuad, cornerRadius: 10).cgPath
-        titleRegionLayer.path = quadPath(titleQuad, cornerRadius: 8).cgPath
-        CATransaction.commit()
-    }
-
-    func positionHintLabel(in guide: CGRect) {
-        let maxWidth = guide.width - 24
-        let size = hintLabel.sizeThatFits(CGSize(width: maxWidth, height: .greatestFiniteMagnitude))
-        let width = min(size.width, maxWidth)
-        hintLabel.frame = CGRect(x: guide.midX - width / 2, y: guide.minY + 24, width: width, height: size.height)
-    }
-
-}
-
-struct Corners {
-    var topLeft: CGPoint
-    var topRight: CGPoint
-    var bottomRight: CGPoint
-    var bottomLeft: CGPoint
 }
 
 private final class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
