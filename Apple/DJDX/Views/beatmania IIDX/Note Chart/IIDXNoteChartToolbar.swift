@@ -1,7 +1,8 @@
 import SwiftUI
 
-struct IIDXNoteChartHiSpeedControl: View {
+struct IIDXNoteChartStepper: View {
 
+    let title: LocalizedStringKey
     @Binding var value: Double
     let range: ClosedRange<Double>
     let step: Double
@@ -10,7 +11,7 @@ struct IIDXNoteChartHiSpeedControl: View {
         HStack(spacing: 0.0) {
             button(systemImage: "minus", delta: -step)
             VStack(spacing: 0.0) {
-                Text("NoteChart.HiSpeed")
+                Text(title)
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Text(verbatim: value.formatted(.number.precision(.fractionLength(2))))
@@ -24,7 +25,7 @@ struct IIDXNoteChartHiSpeedControl: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 4.0)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("NoteChart.HiSpeed")
+        .accessibilityLabel(title)
         .accessibilityValue(Text(verbatim: value.formatted()))
         .accessibilityAdjustableAction { direction in
             adjust(by: direction == .increment ? step : -step)
@@ -59,7 +60,6 @@ struct IIDXNoteChartSettings: View {
     @Binding var playSide: IIDXPlaySide
     @Binding var arrangement: IIDXNoteChartArrangement
     @Binding var laneCover: Double
-    @Binding var sheetWidth: Double
     @Binding var isClickEnabled: Bool
     @Binding var isScratchClickSeparate: Bool
     let onShuffle: () -> Void
@@ -88,10 +88,7 @@ struct IIDXNoteChartSettings: View {
                         .controlSize(.small)
                 }
             }
-            switch mode {
-            case .player: playerSettings
-            case .sheet: sheetSettings
-            }
+            if mode == .player { playerSettings }
         }
         .padding(20.0)
         .frame(width: 330.0)
@@ -125,20 +122,6 @@ struct IIDXNoteChartSettings: View {
             }
         }
         .font(.subheadline)
-    }
-
-    private var sheetSettings: some View {
-        section("NoteChart.SheetWidth") {
-            HStack(spacing: 10.0) {
-                Slider(value: $sheetWidth, in: 1.0...3.0, step: 0.25) {
-                    Text("NoteChart.SheetWidth")
-                }
-                Text(verbatim: "×\(sheetWidth.formatted())")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .frame(width: 40.0, alignment: .trailing)
-            }
-        }
     }
 
     private func section(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {

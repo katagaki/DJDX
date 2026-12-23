@@ -21,8 +21,7 @@ struct IIDXNoteChartView: View {
     @AppStorage("NoteChart.PlaySide") private var playSide: IIDXPlaySide = .side1P
     @AppStorage("NoteChart.Mode") private var mode: Mode = .player
     @AppStorage("NoteChart.HiSpeed") private var hiSpeed: Double = 3.0
-    @AppStorage("NoteChart.SheetHiSpeed") private var sheetHiSpeed: Double = 1.0
-    @AppStorage("NoteChart.SheetWidth") private var sheetWidth: Double = 1.0
+    @AppStorage("NoteChart.SheetSpacing") private var sheetSpacing: Double = 1.0
     @AppStorage("NoteChart.LaneCover") private var laneCover: Double = 0.0
     @AppStorage("NoteChart.Click") private var isClickEnabled: Bool = false
     @AppStorage("NoteChart.ClickScratch") private var isScratchClickSeparate: Bool = true
@@ -47,7 +46,7 @@ struct IIDXNoteChartView: View {
                                                 hiSpeed: hiSpeed, laneCover: laneCover)
                     case .sheet:
                         IIDXNoteChartSheetView(chart: chart, playback: playback, laneMap: laneMap, playSide: playSide,
-                                               hiSpeed: sheetHiSpeed, widthScale: sheetWidth) {
+                                               spacing: sheetSpacing) {
                             mode = .player
                         }
                     }
@@ -199,8 +198,9 @@ struct IIDXNoteChartView: View {
         ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItem(placement: .bottomBar) {
             switch mode {
-            case .player: IIDXNoteChartHiSpeedControl(value: $hiSpeed, range: 0.5...10.0, step: 0.25)
-            case .sheet: IIDXNoteChartHiSpeedControl(value: $sheetHiSpeed, range: 0.5...10.0, step: 0.5)
+            case .player: IIDXNoteChartStepper(title: "NoteChart.HiSpeed", value: $hiSpeed, range: 0.5...10.0, step: 0.25)
+            case .sheet: IIDXNoteChartStepper(title: "NoteChart.SheetSpacing", value: $sheetSpacing,
+                                               range: 0.5...10.0, step: 0.5)
             }
         }
         ToolbarSpacer(.fixed, placement: .bottomBar)
@@ -211,7 +211,7 @@ struct IIDXNoteChartView: View {
             .popover(isPresented: $isPresentingSettings) {
                 IIDXNoteChartSettings(mode: mode, playType: request.playType, playback: playback,
                                       playSide: $playSide, arrangement: $arrangement, laneCover: $laneCover,
-                                      sheetWidth: $sheetWidth, isClickEnabled: $isClickEnabled,
+                                      isClickEnabled: $isClickEnabled,
                                       isScratchClickSeparate: $isScratchClickSeparate) {
                     laneMap = arrangement.laneMap()
                 }

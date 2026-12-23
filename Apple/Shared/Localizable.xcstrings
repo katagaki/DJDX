@@ -8719,25 +8719,25 @@
         }
       }
     },
-    "NoteChart.SheetWidth" : {
+    "NoteChart.SheetSpacing" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lane Width"
+            "value" : "Note Spacing"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "レーン幅"
+            "value" : "ノーツ間隔"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "軌道寬度"
+            "value" : "音符間距"
           }
         }
       }

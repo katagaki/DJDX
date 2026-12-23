@@ -6,11 +6,14 @@ struct IIDXNoteChartSheetView: View {
     let playback: IIDXNoteChartPlayback
     let laneMap: [Int]
     let playSide: IIDXPlaySide
-    let hiSpeed: Double
-    let widthScale: Double
+    let spacing: Double
     let onOpenPlayer: () -> Void
 
+    @State private var anchorTick: Double = 0.0
+
     private static let gutter: CGFloat = 26.0
+    private static let columnSpacing: CGFloat = 10.0
+    private static let sidePadding: CGFloat = 12.0
     private static let ticksPerColumnAtUnitSpeed = IIDXNoteChart.ticksPerMeasure * 4.0
 
     private struct Page: Identifiable {
@@ -25,26 +28,34 @@ struct IIDXNoteChartSheetView: View {
             let pages = pages()
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
-                    LazyHStack(alignment: .bottom, spacing: 10.0) {
+                    LazyHStack(alignment: .bottom, spacing: Self.columnSpacing) {
                         ForEach(pages) { page in
                             column(page, height: geometry.size.height)
                         }
                     }
-                    .padding(.horizontal, 12.0)
+                    .padding(.horizontal, Self.sidePadding)
                 }
-                .onAppear { scrollToCurrentPage(pages, proxy: proxy) }
-                .onChange(of: hiSpeed) { scrollToCurrentPage(self.pages(), proxy: proxy) }
-                .onChange(of: widthScale) { scrollToCurrentPage(self.pages(), proxy: proxy) }
+                .onScrollPhaseChange { _, phase, context in
+                    guard phase == .idle, !pages.isEmpty else { return }
+                    let pitch = columnWidth + Self.gutter + Self.columnSpacing
+                    let index = Int(((context.geometry.contentOffset.x - Self.sidePadding) / pitch).rounded())
+                    anchorTick = pages[min(max(index, 0), pages.count - 1)].start
+                }
+                .onAppear {
+                    anchorTick = chart.tick(atTime: playback.time(at: .now))
+                    scrollToAnchor(pages, proxy: proxy)
+                }
+                .onChange(of: spacing) { scrollToAnchor(self.pages(), proxy: proxy) }
             }
         }
         .padding(.bottom, 8.0)
     }
 
-    private var columnWidth: CGFloat { (chart.playType == .double ? 250.0 : 130.0) * widthScale }
+    private var columnWidth: CGFloat { chart.playType == .double ? 250.0 : 130.0 }
 
     private func pages() -> [Page] {
-        let limit = Self.ticksPerColumnAtUnitSpeed / hiSpeed
-        if limit < IIDXNoteChart.ticksPerMeasure { return slices(of: limit) }
+        let limit = Self.ticksPerColumnAtUnitSpeed / spacing
+        if limit.truncatingRemainder(dividingBy: IIDXNoteChart.ticksPerMeasure) != 0.0 { return slices(of: limit) }
         var pages: [Page] = []
         var pending: [IIDXNoteChart.Measure] = []
         func flush() {
@@ -71,7 +82,7 @@ struct IIDXNoteChartSheetView: View {
     }
 
     private func column(_ page: Page, height: CGFloat) -> some View {
-        let limit = Self.ticksPerColumnAtUnitSpeed / hiSpeed
+        let limit = Self.ticksPerColumnAtUnitSpeed / spacing
         let inset: CGFloat = 10.0
         let scale = max(height - inset, 1.0) / max(limit, page.end - page.start)
         let renderer = IIDXNoteChartRenderer(chart: chart, laneMap: laneMap, playSide: playSide,
@@ -118,9 +129,8 @@ struct IIDXNoteChartSheetView: View {
         return context
     }
 
-    private func scrollToCurrentPage(_ pages: [Page], proxy: ScrollViewProxy) {
-        let tick = chart.tick(atTime: playback.time(at: .now))
-        guard let page = pages.last(where: { $0.start <= tick + 0.5 }) else { return }
+    private func scrollToAnchor(_ pages: [Page], proxy: ScrollViewProxy) {
+        guard let page = pages.last(where: { $0.start <= anchorTick + 0.5 }) else { return }
         proxy.scrollTo(page.id, anchor: .leading)
     }
 }
