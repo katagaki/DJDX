@@ -83,9 +83,8 @@ struct IIDXNoteChartView: View {
                 .sharedBackgroundVisibility(.hidden)
             ToolbarItem(placement: .principal) { title }
             ToolbarItem(placement: .topBarTrailing) { modeButton }
-            if chart != nil { bottomToolbar }
+            if loadError == nil { bottomToolbar }
         }
-        .toolbar(.hidden, for: .tabBar)
         .task { await load(isRefreshing: false) }
         .onChange(of: mode) { _, newValue in
             if newValue == .sheet { playback.pause() }
@@ -180,6 +179,7 @@ struct IIDXNoteChartView: View {
                     Label(playback.isPlaying ? "NoteChart.Pause" : "NoteChart.Play",
                           systemImage: playback.isPlaying ? "pause.fill" : "play.fill")
                 }
+                .disabled(chart == nil)
             }
         case .sheet:
             ToolbarItem(placement: .bottomBar) {
