@@ -3,7 +3,7 @@ import Foundation
 import Security
 
 struct LampIdentity: Sendable, Equatable {
-    static let transferMagic: [UInt8] = [0x4C, 0x01]
+    static let transferPrefix = "DJDX-ID1:"
 
     let privateKey: P256.Signing.PrivateKey
 
@@ -15,16 +15,16 @@ struct LampIdentity: Sendable, Equatable {
         self.privateKey = privateKey
     }
 
-    init?(transferMessage message: [UInt8]) {
-        guard message.count == Self.transferMagic.count + 32,
-              Array(message.prefix(Self.transferMagic.count)) == Self.transferMagic,
-              let key = try? P256.Signing.PrivateKey(rawRepresentation: message.dropFirst(Self.transferMagic.count)) else {
+    init?(transferCode code: String) {
+        guard code.hasPrefix(Self.transferPrefix),
+              let data = Self.data(base64URL: String(code.dropFirst(Self.transferPrefix.count))), data.count == 32,
+              let key = try? P256.Signing.PrivateKey(rawRepresentation: data) else {
             return nil
         }
         privateKey = key
     }
 
-    var transferMessage: [UInt8] { Self.transferMagic + [UInt8](privateKey.rawRepresentation) }
+    var transferCode: String { Self.transferPrefix + Self.base64URL(privateKey.rawRepresentation) }
 
     var contributorID: String {
         Self.base64URL(SHA256.hash(data: privateKey.publicKey.x963Representation).prefix(16))
@@ -50,6 +50,11 @@ struct LampIdentity: Sendable, Equatable {
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
+    }
+
+    static func data(base64URL text: String) -> Data? {
+        let base64 = text.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        return Data(base64Encoded: base64 + String(repeating: "=", count: (4 - base64.count % 4) % 4))
     }
 
     static func crockfordBase32(_ bytes: [UInt8]) -> String {

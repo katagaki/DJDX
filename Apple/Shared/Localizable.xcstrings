@@ -254,28 +254,6 @@
         }
       }
     },
-    "Lamp.PairingNumber.%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pairing number %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ペアリング番号 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配對號碼 %@"
-          }
-        }
-      }
-    },
     "Lamp.Prompt.Message" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -414,28 +392,6 @@
         }
       }
     },
-    "Lamp.Receive.Blocks.%lld.%lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld of %2$lld blocks"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld/%2$lldブロック"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld/%2$lld 區塊"
-          }
-        }
-      }
-    },
     "Lamp.Receive.CameraDenied" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -465,19 +421,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hold this device upright and fit the whole chart in view."
+            "value" : "Scan the QR code shown on your other device."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このデバイスを縦向きに持ち、譜面全体が収まるようにしてください。"
+            "value" : "もう一方のデバイスに表示されたQRコードを読み取ってください。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請直向握持此裝置，並讓整個譜面進入畫面。"
+            "value" : "請掃描另一台裝置上顯示的 QR 碼。"
           }
         }
       }
@@ -488,132 +444,63 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This chart doesn't contain an anonymous ID."
+            "value" : "This QR code doesn't contain an anonymous ID."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この譜面には匿名IDが含まれていません。"
+            "value" : "このQRコードには匿名IDが含まれていません。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此譜面不包含匿名ID。"
+            "value" : "此 QR 碼不包含匿名ID。"
           }
         }
       }
     },
-    "Lamp.Receive.Reacquiring" : {
-      "extractionState" : "manual",
+    "Lamp.Received.Message.%@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chart lost, hold steady…"
+            "value" : "Check that this matches the other device.\n\nAnonymous ID: %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "譜面を見失いました。そのまま保持してください…"
+            "value" : "もう一方のデバイスと一致していることを確認してください。\n\n匿名ID：%@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "失去譜面，請保持穩定…"
+            "value" : "請確認與另一台裝置相符。\n\n匿名ID：%@"
           }
         }
       }
     },
-    "Lamp.Receive.Reading" : {
-      "extractionState" : "manual",
+    "Lamp.Received.Replace.%@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reading chart…"
+            "value" : "Check that this matches the other device.\n\nAnonymous ID: %@\n\nThis replaces the anonymous ID on this device."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "譜面を読み取っています…"
+            "value" : "もう一方のデバイスと一致していることを確認してください。\n\n匿名ID：%@\n\nこのデバイスの匿名IDは置き換えられます。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在讀取譜面…"
-          }
-        }
-      }
-    },
-    "Lamp.Receive.Searching" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Searching for chart…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "譜面を探しています…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在尋找譜面…"
-          }
-        }
-      }
-    },
-    "Lamp.Received.Message.%@.%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check that pairing number %1$@ matches the other device.\n\nAnonymous ID: %2$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ペアリング番号 %1$@ がもう一方のデバイスと一致していることを確認してください。\n\n匿名ID：%2$@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請確認配對號碼 %1$@ 與另一台裝置相符。\n\n匿名ID：%2$@"
-          }
-        }
-      }
-    },
-    "Lamp.Received.Replace.%@.%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check that pairing number %1$@ matches the other device.\n\nAnonymous ID: %2$@\n\nThis replaces the anonymous ID on this device."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ペアリング番号 %1$@ がもう一方のデバイスと一致していることを確認してください。\n\n匿名ID：%2$@\n\nこのデバイスの匿名IDは置き換えられます。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請確認配對號碼 %1$@ 與另一台裝置相符。\n\n匿名ID：%2$@\n\n此裝置的匿名ID將被取代。"
+            "value" : "請確認與另一台裝置相符。\n\n匿名ID：%@\n\n此裝置的匿名ID將被取代。"
           }
         }
       }
@@ -1055,25 +942,48 @@
         }
       }
     },
+    "Lamp.Send.Code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transfer QR Code"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "転送用QRコード"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轉移用 QR 碼"
+          }
+        }
+      }
+    },
     "Lamp.Send.Hint" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Point the other device's camera at this screen."
+            "value" : "On your other device, choose Transfer from Another Device and scan this code. Don't share it: anyone who scans it can use your anonymous ID."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "もう一方のデバイスのカメラをこの画面に向けてください。"
+            "value" : "もう一方のデバイスで「別のデバイスから転送」を選び、このコードを読み取ってください。読み取った人は誰でもあなたの匿名IDを使用できるため、共有しないでください。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請將另一台裝置的相機對準此畫面。"
+            "value" : "請在另一台裝置上選擇「從其他裝置轉移」並掃描此碼。任何掃描此碼的人都能使用你的匿名ID，請勿分享。"
           }
         }
       }

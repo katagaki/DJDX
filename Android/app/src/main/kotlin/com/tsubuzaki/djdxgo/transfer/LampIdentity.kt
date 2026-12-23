@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.math.BigInteger
 import java.security.KeyStore
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Cipher
@@ -16,11 +17,11 @@ import javax.crypto.spec.SecretKeySpec
 
 class LampIdentity private constructor(val privateKey: ByteArray) {
 
-    val transferMessage: ByteArray get() = TRANSFER_MAGIC + privateKey
+    val transferCode: String get() = TRANSFER_PREFIX + base64Url(privateKey)
 
     val publicKey: ByteArray by lazy { P256.publicKey(BigInteger(1, privateKey)) }
 
-    val contributorId: String by lazy { base64Url(ChartCodec.sha256(publicKey).copyOf(16)) }
+    val contributorId: String by lazy { base64Url(MessageDigest.getInstance("SHA-256").digest(publicKey).copyOf(16)) }
 
     val deletionCode: String by lazy {
         crockfordBase32(hkdfSha256(privateKey, "LAMP1".toByteArray(), "deletion-code".toByteArray(), 16)).chunked(4).joinToString("-")
@@ -31,7 +32,7 @@ class LampIdentity private constructor(val privateKey: ByteArray) {
     override fun hashCode(): Int = privateKey.contentHashCode()
 
     companion object {
-        private val TRANSFER_MAGIC = byteArrayOf(0x4C, 0x01)
+        private const val TRANSFER_PREFIX = "DJDX-ID1:"
 
         fun generate(): LampIdentity {
             val random = SecureRandom()
@@ -48,9 +49,10 @@ class LampIdentity private constructor(val privateKey: ByteArray) {
             return LampIdentity(bytes.copyOf())
         }
 
-        fun fromTransferMessage(message: ByteArray): LampIdentity? {
-            if (message.size != TRANSFER_MAGIC.size + 32 || !message.copyOf(TRANSFER_MAGIC.size).contentEquals(TRANSFER_MAGIC)) return null
-            return fromPrivateKey(message.copyOfRange(TRANSFER_MAGIC.size, message.size))
+        fun fromTransferCode(code: String): LampIdentity? {
+            if (!code.startsWith(TRANSFER_PREFIX)) return null
+            val bytes = runCatching { Base64.getUrlDecoder().decode(code.removePrefix(TRANSFER_PREFIX)) }.getOrNull()
+            return bytes?.let(::fromPrivateKey)
         }
 
         fun base64Url(bytes: ByteArray): String =
