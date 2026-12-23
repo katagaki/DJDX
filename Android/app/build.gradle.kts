@@ -108,6 +108,9 @@ dependencies {
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.view)
 
+    // QR codes
+    implementation(libs.zxing.core)
+
     // Compose
     implementation(libs.activity.compose)
     implementation(platform(libs.compose.bom))

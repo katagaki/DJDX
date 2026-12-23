@@ -724,6 +724,14 @@ actor IIDXReader {
         return (try? database.scalar(TextageDatabase.chartTable.count)) ?? 0
     }
 
+    func textageScoreReferences() -> [TextageScoreReference] {
+        guard let database = try? TextageDatabase.shared.getReadConnection(),
+              let rows = try? database.prepare(TextageDatabase.chartTable) else { return [] }
+        return rows.map {
+            TextageScoreReference(version: $0[TextageDatabase.chartVersion], tag: $0[TextageDatabase.chartTag])
+        }
+    }
+
     func textageChart(title: String) -> TextageChart? {
         guard let database = try? TextageDatabase.shared.getReadConnection() else { return nil }
         let col = TextageDatabase.self

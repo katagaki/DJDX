@@ -36,9 +36,14 @@ actor IIDXChartAnalyzer {
             return await task.value?.0
         }
 
+        let request = IIDXNoteChartRequest(textageChart: nil, chartViewerChart: chart,
+                                           level: difficulty, playType: playType)
         let cachedChart = read(IIDXChartData.self, from: chartDirectory, key: key)
         let task = Task.detached { () -> (IIDXChartProfile, IIDXChartData)? in
             var chartData = cachedChart
+            if chartData == nil {
+                chartData = await Self.storedChart(for: request)
+            }
             if chartData == nil {
                 chartData = await Self.fetchChart(scoreURL: scoreURL)
             }
@@ -57,6 +62,19 @@ actor IIDXChartAnalyzer {
             write(chartData, to: chartDirectory, key: key)
         }
         return profile
+    }
+
+    private static func storedChart(for request: IIDXNoteChartRequest?) async -> IIDXChartData? {
+        guard let request, let chart = try? await TextageScoreStore.shared.chart(for: request),
+              chart.isVerified else { return nil }
+        return IIDXChartData(
+            notes: chart.notes.map { note in
+                IIDXChartNote(lane: note.lane, time: note.time * 1000.0,
+                              type: note.endTime == nil ? "normal" : "charge",
+                              endTime: note.endTime.map { $0 * 1000.0 })
+            },
+            bpmChanges: chart.tempos.map { IIDXChartBPMChange(time: $0.time * 1000.0, bpm: $0.bpm) }
+        )
     }
 
     private static func fetchChart(scoreURL: URL) async -> IIDXChartData? {

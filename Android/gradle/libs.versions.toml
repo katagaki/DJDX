@@ -17,6 +17,7 @@ navigation = "2.9.8"
 room = "2.8.4"
 serialization = "1.11.0"
 webkit = "1.16.0"
+zxing = "3.6.0"
 
 [libraries]
 # Kotlin & Coroutines
@@ -52,6 +53,9 @@ room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
 camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
 camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
+
+# QR codes
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 
 # Compose
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }

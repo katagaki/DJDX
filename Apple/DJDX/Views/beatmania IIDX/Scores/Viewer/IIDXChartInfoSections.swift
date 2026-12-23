@@ -9,7 +9,8 @@ struct IIDXChartInfoSections: View {
     var playType: IIDXPlayType
     var chartRadarData: ChartRadarData?
     var scoreHistory: IIDXScoreHistoryData?
-    var onOpenTextage: (URL?, URL?) -> Void
+    var songRecord: IIDXSongRecord?
+    var onOpenNoteChart: (IIDXNoteChartRequest) -> Void
 
     @State private var textageChart: TextageChart?
     @State private var textageChartViewerChart: TextageChartViewerChart?
@@ -60,10 +61,19 @@ struct IIDXChartInfoSections: View {
     }
 
     private func loadChartInfo() async {
-        guard level != .beginner else { return }
         textageChart = await fetcher.textageChart(title: songTitle)
         textageChartViewerChart = await fetcher.textageChartViewerChart(title: songTitle)
         await reloadChartTraits()
+    }
+
+    private var noteChartRequest: IIDXNoteChartRequest? {
+        var request = IIDXNoteChartRequest(textageChart: textageChart, chartViewerChart: textageChartViewerChart,
+                                           level: level, playType: playType)
+        request?.songTitle = songTitle
+        request?.songVersion = songRecord?.version ?? ""
+        request?.genre = songRecord?.genre ?? ""
+        request?.artist = songRecord?.artist ?? ""
+        return request
     }
 
     private var isChartTraitsAvailable: Bool {
@@ -89,38 +99,15 @@ struct IIDXChartInfoSections: View {
                 chartActionLabel(image: Image(.listIconYouTube), label: "YouTube")
             }
             .buttonStyle(.plain)
-            if level != .beginner, textageChart != nil || textageChartViewerChart != nil {
-                switch playType {
-                case .single:
-                    textageButton(playSide: .side1P,
-                                  image: Image(.listIconTextage),
-                                  label: "Scores.Viewer.OpenTextage.1P")
-                    textageButton(playSide: .side2P,
-                                  image: Image(.listIconTextageFlipped),
-                                  label: "Scores.Viewer.OpenTextage.2P")
-                case .double:
-                    textageButton(playSide: .notApplicable,
-                                  image: Image(.listIconTextage),
-                                  label: "Scores.Viewer.OpenTextage.DP")
+            if let request = noteChartRequest {
+                Divider()
+                Button {
+                    onOpenNoteChart(request)
+                } label: {
+                    chartActionLabel(image: Image(.listIconTextage), label: "Scores.Viewer.OpenNoteChart")
                 }
+                .buttonStyle(.plain)
             }
-        }
-    }
-
-    @ViewBuilder
-    func textageButton(playSide: IIDXPlaySide,
-                       image: Image,
-                       label: LocalizedStringKey) -> some View {
-        let legacyURL = textageChart?.pageURL(for: level, playType: playType, playSide: playSide)
-        let chartViewerURL = textageChartViewerChart?.pageURL(for: level, playType: playType)
-        if legacyURL != nil || chartViewerURL != nil {
-            Divider()
-            Button {
-                onOpenTextage(legacyURL, chartViewerURL)
-            } label: {
-                chartActionLabel(image: image, label: label)
-            }
-            .buttonStyle(.plain)
         }
     }
 

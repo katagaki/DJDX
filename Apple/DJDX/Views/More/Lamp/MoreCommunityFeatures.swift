@@ -14,7 +14,6 @@ struct MoreCommunityFeatures: View {
     @State var isSending: Bool = false
     @State var isReceiving: Bool = false
     @State var receivedIdentity: LampIdentity?
-    @State var receivedPairingNumber: String = ""
     @State var isConfirmingReceive: Bool = false
     @State var isReceivedInvalid: Bool = false
 
@@ -76,14 +75,14 @@ struct MoreCommunityFeatures: View {
         .task(id: "\(isEnabled)\(identity?.contributorID ?? "")") {
             await refreshPendingScores()
         }
-        .fullScreenCover(isPresented: $isSending) {
+        .sheet(isPresented: $isSending) {
             if let identity {
-                ChartSenderView(message: identity.transferMessage)
+                LampTransferCodeView(identity: identity)
             }
         }
         .fullScreenCover(isPresented: $isReceiving) {
-            ChartReceiverView { message in
-                receive(message)
+            LampTransferScannerView { code in
+                receive(code)
             }
         }
         .alert("Lamp.Received.Title", isPresented: $isConfirmingReceive) {
@@ -95,9 +94,9 @@ struct MoreCommunityFeatures: View {
             }
         } message: {
             if isReplacing {
-                Text("Lamp.Received.Replace.\(receivedPairingNumber).\(receivedIdentity?.contributorID ?? "")")
+                Text("Lamp.Received.Replace.\(receivedIdentity?.contributorID ?? "")")
             } else {
-                Text("Lamp.Received.Message.\(receivedPairingNumber).\(receivedIdentity?.contributorID ?? "")")
+                Text("Lamp.Received.Message.\(receivedIdentity?.contributorID ?? "")")
             }
         }
         .alert("Lamp.Receive.Invalid", isPresented: $isReceivedInvalid) {
@@ -230,8 +229,8 @@ struct MoreCommunityFeatures: View {
         }
     }
 
-    func receive(_ message: [UInt8]) {
-        guard let received = LampIdentity(transferMessage: message) else {
+    func receive(_ code: String) {
+        guard let received = LampIdentity(transferCode: code) else {
             Task {
                 try? await Task.sleep(for: .milliseconds(600))
                 isReceivedInvalid = true
@@ -239,7 +238,6 @@ struct MoreCommunityFeatures: View {
             return
         }
         receivedIdentity = received
-        receivedPairingNumber = ChartCodec.pairingNumber(for: message)
         Task {
             try? await Task.sleep(for: .milliseconds(600))
             isConfirmingReceive = true

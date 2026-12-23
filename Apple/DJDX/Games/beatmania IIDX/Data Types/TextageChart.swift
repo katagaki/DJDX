@@ -35,24 +35,6 @@ struct TextageChart: Sendable, Hashable {
         level(for: difficulty, playType: playType) > 0
     }
 
-    func pageURL(for difficulty: IIDXLevel,
-                 playType: IIDXPlayType,
-                 playSide: IIDXPlaySide) -> URL? {
-        let levelValue = level(for: difficulty, playType: playType)
-        guard levelValue > 0, levelValue < Self.base36.count,
-              let difficultyChar = Self.difficultyChar(for: difficulty) else { return nil }
-
-        let folder = version == 35 ? "s" : String(version)
-        let sideChar: String
-        switch playType {
-        case .double: sideChar = "D"
-        case .single: sideChar = playSide == .side2P ? "2" : "1"
-        }
-        let levelChar = String(Self.base36[levelValue])
-        let query = "\(sideChar)\(difficultyChar)\(levelChar)00"
-        return URL(string: "https://textage.cc/score/\(folder)/\(tag).html?\(query)")
-    }
-
     static func difficultyChar(for difficulty: IIDXLevel) -> String? {
         switch difficulty {
         case .normal: return "N"
