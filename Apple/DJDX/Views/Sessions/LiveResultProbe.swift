@@ -7,13 +7,19 @@ final class LiveResultProbe: NSObject, AVCaptureVideoDataOutputSampleBufferDeleg
     private static let maxDimension: CGFloat = 1920.0
     private static let minimumInterval: CFTimeInterval = 0.3
 
+    private let game: Game
     private let lock = NSLock()
     private var latest: CVPixelBuffer?
     private var running = false
     private var generation = 0
     private let ciContext = CIContext(options: [.cacheIntermediates: false])
     private var songs: [IIDXSongCandidate] = []
+    private var sdvxSongs: [SDVXSongCandidate] = []
     private var loadedSongs = false
+
+    init(game: Game) {
+        self.game = game
+    }
 
     func captureOutput(_ output: AVCaptureOutput,
                        didOutput sampleBuffer: CMSampleBuffer,
@@ -47,7 +53,10 @@ final class LiveResultProbe: NSObject, AVCaptureVideoDataOutputSampleBufferDeleg
 
     private func loop(generation: Int) async {
         if !loadedSongs {
-            songs = IIDXSessionCaptureProcessor.fetchSongCandidates()
+            switch game {
+            case .soundVoltex: sdvxSongs = SDVXSessionCaptureProcessor.fetchSongCandidates()
+            default: songs = IIDXSessionCaptureProcessor.fetchSongCandidates()
+            }
             loadedSongs = true
         }
         var lastPass: CFTimeInterval = 0
@@ -65,10 +74,19 @@ final class LiveResultProbe: NSObject, AVCaptureVideoDataOutputSampleBufferDeleg
             let started = CACurrentMediaTime()
             lastPass = started
             do {
-                let regions = try await IIDXResultReader.detect(cgImage: image)
-                guard isCurrent(generation) else { return }
-                let parse = IIDXResultParser.parse(regions: regions, songs: songs)
-                IIDXLiveResultAccumulator.shared.ingest(regions: regions, parse: parse, at: started)
+                switch game {
+                case .soundVoltex:
+                    let regions = try await SDVXResultReader.detect(cgImage: image)
+                    guard isCurrent(generation) else { return }
+                    let parse = SDVXResultParser.parse(regions: regions, songs: sdvxSongs)
+                    IIDXLiveResultAccumulator.shared.replace(regions: regions, identity: parse.identity,
+                                                             confidence: parse.confidence, at: CACurrentMediaTime())
+                default:
+                    let regions = try await IIDXResultReader.detect(cgImage: image)
+                    guard isCurrent(generation) else { return }
+                    let parse = IIDXResultParser.parse(regions: regions, songs: songs)
+                    IIDXLiveResultAccumulator.shared.ingest(regions: regions, parse: parse, at: started)
+                }
             } catch {
                 debugPrint("Live detection failed: \(error)")
             }

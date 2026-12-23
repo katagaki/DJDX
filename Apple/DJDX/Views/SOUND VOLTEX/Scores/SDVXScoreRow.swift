@@ -41,11 +41,13 @@ struct SDVXScoreRow<Accessory: View>: View {
                             .sdvxScoreText()
                             .fixedSize()
                     }
-                    Divider().frame(maxHeight: 14.0)
-                    Text(verbatim: record.clearTypeEnum.abbreviation)
-                        .foregroundStyle(record.clearTypeEnum.color)
-                        .font(.playline(.caption, weight: .regular))
-                        .fixedSize()
+                    if record.clearTypeEnum != .unknown {
+                        Divider().frame(maxHeight: 14.0)
+                        Text(verbatim: record.clearTypeEnum.abbreviation)
+                            .foregroundStyle(record.clearTypeEnum.color)
+                            .font(.playline(.caption, weight: .regular))
+                            .fixedSize()
+                    }
                 }
                 .font(.caption)
                 .squashedHorizontally()
@@ -57,9 +59,11 @@ struct SDVXScoreRow<Accessory: View>: View {
             Spacer(minLength: 0.0)
 
             // Difficulty + level label
-            LevelBadge(name: record.difficultyEnum.rawValue, level: record.level,
-                       tint: record.difficultyEnum.color, layout: .horizontal)
-                .padding([.top, .bottom], verticalPadding)
+            if record.difficultyEnum != .unknown {
+                LevelBadge(name: record.difficultyEnum.rawValue, level: record.level,
+                           tint: record.difficultyEnum.color, layout: .horizontal)
+                    .padding([.top, .bottom], verticalPadding)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.trailing)

@@ -6400,19 +6400,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Starts a beatmania IIDX session."
+            "value" : "Starts a session for the selected game."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "beatmania IIDXのセッションを開始します。"
+            "value" : "選択中のゲームのセッションを開始します。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開始 beatmania IIDX 遊玩記錄。"
+            "value" : "開始所選遊戲的遊玩記錄。"
           }
         }
       }
@@ -10802,6 +10802,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下載 BEMANIWiki 2nd 資料即可改善。"
+          }
+        }
+      }
+    },
+    "Sessions.DataSource.Warning.Message.SDVX" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download sdvx.in data or import your scores to improve them."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sdvx.inデータの取得またはスコアのインポートで改善できます。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下載 sdvx.in 資料或匯入分數即可改善。"
           }
         }
       }

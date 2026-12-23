@@ -22,4 +22,6 @@ struct SessionActivityAttributes: ActivityAttributes {
     var sessionStart: Date
     var gameShortName: String
     var gameIconAssetName: String
+
+    var isSoundVoltex: Bool { gameIconAssetName == "GameIconSDVX" }
 }

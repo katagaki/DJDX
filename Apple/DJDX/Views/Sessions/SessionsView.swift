@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SessionsView: View {
     var store: IIDXSessionStore
+    var game: Game
 
     @AppStorage("Sessions.Visible") private var visible = true
     @AppStorage("Sessions.Expanded") private var expanded = true
@@ -19,7 +20,7 @@ struct SessionsView: View {
                     if store.activeSession == nil {
                         Button("Sessions.Start", systemImage: "play.fill") {
                             expanded = true
-                            store.startSession()
+                            store.startSession(game: game)
                         }
                         .sectionHeaderButton()
                     } else {
@@ -30,14 +31,14 @@ struct SessionsView: View {
                     }
                 }
                 if expanded {
-                    if store.sessions.isEmpty && store.activeSession == nil {
+                    let sessions = store.sessions.filter { $0.game == game && !$0.isActive }
+                    if sessions.isEmpty && store.activeSession == nil {
                         Text("Sessions.History.Empty.Message")
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal)
                     } else {
-                        SessionCardsRow(store: store, sessions: store.sessions.filter { !$0.isActive }
-                            .sorted { $0.startDate > $1.startDate }) {
+                        SessionCardsRow(store: store, sessions: sessions.sorted { $0.startDate > $1.startDate }) {
                             store.isActiveSessionMinimized = false
                         }
                     }

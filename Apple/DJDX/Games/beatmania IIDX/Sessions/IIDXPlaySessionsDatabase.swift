@@ -187,6 +187,7 @@ final class IIDXPlaySessionsDatabase: Sendable {
         if let workoutUUID = session?.workoutUUID {
             IIDXSessionWorkoutBridge.dismissWorkoutUUID(workoutUUID)
         }
+        SDVXPlaySessionsDatabase.shared.deletePlays(forSession: id)
         for play in capturedPlays {
             IIDXSessionImageStore.shared.delete(filename: play.rawImageFilename)
         }

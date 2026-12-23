@@ -229,3 +229,25 @@ actor SDVXReader {
         )
     }
 }
+
+extension SDVXReader {
+
+    // MARK: Sessions
+
+    func unifiedSongRecords(for version: SDVXVersion, includeUnplayedCatalog: Bool = false) -> SDVXUnifiedScores {
+        let imports = latestSongRecords(for: version, includeUnplayedCatalog: includeUnplayedCatalog)
+        guard version == .nabla else { return SDVXUnifiedScores(records: imports) }
+        return SDVXUnifiedScores.merge(imports: imports, plays: SDVXPlaySessionsDatabase.shared.reviewedPlays())
+    }
+
+    func reviewedPlays(title: String, difficulty: SDVXDifficulty) -> [SDVXCapturedPlay] {
+        let key = SongTitleMatcher.key(for: title)
+        return SDVXPlaySessionsDatabase.shared.reviewedPlays().filter {
+            $0.difficulty == difficulty && SongTitleMatcher.key(for: $0.songTitle ?? "") == key
+        }
+    }
+
+    func hasSessionSongNames() -> Bool {
+        sdvxInChartCount() > 0 || latestImportGroupID() != nil
+    }
+}

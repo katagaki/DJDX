@@ -347,7 +347,7 @@ struct AnalyticsView: View {
             }
         case .sessions:
             if !isEditing && selectedGame.supportsSessions {
-                SessionsView(store: sessionStore)
+                SessionsView(store: sessionStore, game: selectedGame)
             }
         case .suggestion(let cardID):
             if !isEditing {

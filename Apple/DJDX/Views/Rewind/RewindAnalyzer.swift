@@ -241,7 +241,7 @@ struct RewindAnalyzer: Sendable {
         return RewindSessionSummary(
             sessions: sessions.count,
             totalDuration: sessions.reduce(0.0) { $0 + $1.duration },
-            plays: sessions.reduce(0) { $0 + database.plays(forSession: $1.id).count },
+            plays: sessions.reduce(0) { $0 + CapturedPlay.plays(forSession: $1.id, game: game).count },
             longestDuration: sessions.map(\.duration).max() ?? 0.0,
             topVenue: venues.max { $0.value < $1.value }?.key
         )

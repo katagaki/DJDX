@@ -77,6 +77,7 @@ struct SessionLiveActivityView: View {
                     rank: context.state.lastDJLevel,
                     clearType: context.state.lastClearType,
                     score: context.state.lastScore,
+                    isSoundVoltex: context.attributes.isSoundVoltex,
                     detailLayout: .stacked,
                     titleSpacing: 7.0,
                     titleSize: 20.0
@@ -144,6 +145,7 @@ struct SessionResultLabel: View {
     var rank: String?
     var clearType: String?
     var score: Int?
+    var isSoundVoltex: Bool = false
     var alignment: HorizontalAlignment = .leading
     var detailLayout: SessionResultDetailLayout = .inline
     var titleSpacing: CGFloat = 3.0
@@ -154,8 +156,8 @@ struct SessionResultLabel: View {
     var body: some View {
         VStack(alignment: alignment, spacing: titleSpacing) {
             Text(verbatim: title)
-                .font(.system(size: titleSize, weight: .heavy))
-                .fontWidth(.compressed)
+                .font(.system(size: titleSize, weight: isSoundVoltex ? .bold : .heavy))
+                .fontWidth(isSoundVoltex ? .standard : .compressed)
                 .lineLimit(1)
             if rank != nil || clearType != nil || score != nil {
                 switch detailLayout {
@@ -169,7 +171,7 @@ struct SessionResultLabel: View {
     private var inlineDetails: some View {
         HStack(spacing: 6.0) {
             if let rank {
-                RankText(rank: rank, size: rankSize)
+                RankText(rank: rank, isSoundVoltex: isSoundVoltex, size: rankSize)
             }
             if let clearType {
                 Text(verbatim: clearTypeAbbreviation(clearType))
@@ -195,7 +197,7 @@ struct SessionResultLabel: View {
     private var stackedDetails: some View {
         HStack(spacing: 8.0) {
             if let rank {
-                RankText(rank: rank, size: 34.0)
+                RankText(rank: rank, isSoundVoltex: isSoundVoltex, size: 34.0)
             }
             VStack(alignment: .leading, spacing: 3.0) {
                 if let clearType {
@@ -213,11 +215,12 @@ struct SessionResultLabel: View {
             .font(.system(size: detailSize, weight: .heavy))
             .fontWidth(.expanded)
             .lineLimit(1)
+            .layoutPriority(1.0)
         }
     }
 
     private var scoreStyle: LinearGradient {
-        LinearGradient(colors: [.cyan, .blue], startPoint: .top, endPoint: .bottom)
+        isSoundVoltex ? .sdvxScore : LinearGradient(colors: [.cyan, .blue], startPoint: .top, endPoint: .bottom)
     }
 
     private func clearTypeAbbreviation(_ clearType: String) -> String {
@@ -229,6 +232,12 @@ struct SessionResultLabel: View {
         case "HARD CLEAR": return "H-CLEAR"
         case "EX HARD CLEAR": return "EXH-CLEAR"
         case "FAILED": return "FAILED"
+        case "PLAYED": return "PLAY"
+        case "COMPLETE": return "COMP"
+        case "EXCESSIVE COMPLETE": return "EXC"
+        case "MAXXIVE COMPLETE": return "MAXX"
+        case "ULTIMATE CHAIN": return "UC"
+        case "PERFECT ULTIMATE CHAIN": return "PUC"
         default: return clearType
         }
     }
@@ -257,6 +266,11 @@ struct SessionResultLabel: View {
         case "EX HARD CLEAR":
             return AnyShapeStyle(LinearGradient(colors: [whiteOr(.orange), .yellow, whiteOr(.orange)],
                                                 startPoint: .top, endPoint: .bottom))
+        case "PLAYED": return AnyShapeStyle(.gray)
+        case "COMPLETE": return AnyShapeStyle(.green)
+        case "EXCESSIVE COMPLETE": return AnyShapeStyle(.red)
+        case "MAXXIVE COMPLETE": return AnyShapeStyle(.indigo)
+        case "ULTIMATE CHAIN", "PERFECT ULTIMATE CHAIN": return AnyShapeStyle(.pink)
         default:
             return AnyShapeStyle(.primary)
         }
@@ -267,15 +281,19 @@ struct RankText: View {
     @Environment(\.colorScheme) private var colorScheme
 
     let rank: String
+    var isSoundVoltex: Bool = false
     var size: CGFloat = 20.0
 
     var body: some View {
         Text(verbatim: rank)
             .font(.playline(size: size, weight: .bold, width: .expanded))
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
             .foregroundStyle(djLevelStyle)
     }
 
     private var djLevelStyle: LinearGradient {
+        if isSoundVoltex { return .sdvxGrade }
         switch colorScheme {
         case .dark:
             return LinearGradient(colors: [.white, .cyan], startPoint: .top, endPoint: .bottom)
@@ -332,12 +350,14 @@ struct SessionLiveActivity: Widget {
                             title: context.state.lastSongTitle ?? context.attributes.gameShortName,
                             clearType: context.state.lastClearType,
                             score: context.state.lastScore,
+                            isSoundVoltex: context.attributes.isSoundVoltex,
                             titleSize: 15.0,
                             detailSize: 11.0
                         )
                         Spacer()
                         if let rank = context.state.lastDJLevel {
-                            RankText(rank: rank, size: 22.0)
+                            RankText(rank: rank, isSoundVoltex: context.attributes.isSoundVoltex, size: 22.0)
+                                .layoutPriority(1.0)
                         }
                     }
                     .padding(.horizontal, 4.0)

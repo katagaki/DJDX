@@ -19,6 +19,8 @@ extension UnifiedView {
             if !isEditingAnalytics {
                 AnalyticsGoalsSection(game: .soundVoltex, playStyle: "")
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
+                SessionsView(store: sessionStore, game: .soundVoltex)
+                    .transition(.scale(scale: 0.9).combined(with: .opacity))
                 SDVXSuggestionsSection(model: sdvxAnalyticsModel, analyticsNamespace: sdvxAnalyticsNamespace)
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
             }

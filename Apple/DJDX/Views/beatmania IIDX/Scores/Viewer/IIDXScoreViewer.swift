@@ -147,7 +147,7 @@ struct IIDXScoreViewer: View {
 
     private func loadAttempts() async {
         attempts = []
-        guard Game.stored.supportsSessions, version == .zinrai, selectedLevel != .all else { return }
+        guard Game.stored == .iidxArcade, version == .zinrai, selectedLevel != .all else { return }
         let level = selectedLevel
         let title = songRecord.titleCompact()
         let style = songRecord.playType

@@ -7,7 +7,7 @@ struct IIDXSessionSummary: Sendable {
 
     init() {}
 
-    init(plays: [IIDXCapturedPlay]) {
+    init(plays: [CapturedPlay]) {
         for play in plays {
             add(count: 1, clearType: play.clearType, state: play.state)
         }

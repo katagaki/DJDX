@@ -63,6 +63,7 @@ struct WorkoutView: View {
                         rank: workoutManager.lastDJLevel,
                         clearType: workoutManager.lastClearType,
                         score: workoutManager.lastScore,
+                        isSoundVoltex: workoutManager.isSoundVoltex,
                         fallbackSummary: workoutManager.lastResultSummary
                     )
                 }

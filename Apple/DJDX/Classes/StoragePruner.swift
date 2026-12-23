@@ -41,7 +41,7 @@ enum StoragePruner {
 
     static func compressSessionImages() async -> Int64 {
         await Task.detached(priority: .utility) { () -> Int64 in
-            guard let referenced = IIDXPlaySessionsDatabase.shared.referencedImageFilenames() else { return 0 }
+            guard let referenced = CapturedPlay.referencedImageFilenames() else { return 0 }
             let store = IIDXSessionImageStore.shared
             var reclaimed: Int64 = 0
             for filename in Set(referenced) {
@@ -87,7 +87,7 @@ enum StoragePruner {
     private static func removeOrphanedSessionImages() -> Int64 {
         let fileManager = FileManager.default
         let directory = sessionImagesDirectory()
-        guard let referenced = IIDXPlaySessionsDatabase.shared.referencedImageFilenames(),
+        guard let referenced = CapturedPlay.referencedImageFilenames(),
               let items = try? fileManager.contentsOfDirectory(
                 at: directory, includingPropertiesForKeys: [.contentModificationDateKey]
               ) else { return 0 }

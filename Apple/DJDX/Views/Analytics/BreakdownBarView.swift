@@ -8,6 +8,7 @@ struct BreakdownBarItem: Identifiable {
     var metallicLabel: IIDXMetallicText?
     var levelBadge: String?
     var isFullCombo: Bool = false
+    var styledLabel: ((Font.TextStyle) -> AnyView)?
 }
 
 struct BreakdownBarView: View {
@@ -60,6 +61,9 @@ struct BreakdownBarView: View {
                         metallicLabel
                             .playline(.caption2, width: .standard)
                             .fixedSize()
+                    } else if let styledLabel = item.styledLabel {
+                        styledLabel(.caption2)
+                            .fixedSize()
                     }
                     Text(verbatim: "\(item.count)")
                         .scaledFont(size: 10.0, relativeTo: .caption2) {
@@ -79,6 +83,8 @@ struct BreakdownBarView: View {
                     if let metallicLabel = item.metallicLabel {
                         metallicLabel
                             .playline(.caption)
+                    } else if let styledLabel = item.styledLabel {
+                        styledLabel(.caption)
                     } else if let levelBadge = item.levelBadge {
                         RoundedRectangle(cornerRadius: 2.0)
                             .fill(item.color)

@@ -51,7 +51,7 @@ final class SDVXAnalyticsModel {
 
     func reload(version: SDVXVersion, filters: SDVXFilterOptions? = nil) async {
         dataState = .loading
-        let allRecords = await fetcher.latestSongRecords(for: version)
+        let allRecords = await fetcher.unifiedSongRecords(for: version).records
         let records = filters.map { filters in allRecords.filter { filters.matches($0) } } ?? allRecords
 
         var clearByDiff: [SDVXDifficulty: OrderedDictionary<String, Int>] = [:]

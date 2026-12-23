@@ -25,13 +25,12 @@ struct CapturedPlayDetailView: View {
     @State private var isReanalyzing: Bool = false
     @State private var needsReview: Bool = false
     @FocusState private var songFieldFocused: Bool
-    @Environment(\.colorScheme) private var colorScheme
 
     private let reader = IIDXReader()
 
     var body: some View {
-        GeometryReader { proxy in
-            responsiveLayout(in: proxy)
+        CapturedPlayEditorLayout(image: capturedImage, imageFilename: play.rawImageFilename, game: .iidxArcade) {
+            editorForm
         }
         .background {
             AppBackgroundGradient()
@@ -77,7 +76,7 @@ struct CapturedPlayDetailView: View {
                 Text("Sessions.Detail.Chart")
                     .sectionListHeader()
                 songField
-                FilterChipGroup(title: chipTitle("Shared.Level", needsAttention: levelNeedsAttention)) {
+                FilterChipGroup(title: Text.attentionTitle("Shared.Level", needsAttention: levelNeedsAttention)) {
                     ForEach(IIDXLevel.sorted, id: \.self) { option in
                         let tint = IIDXLevelLabel(levelType: option, score: IIDXLevelScore()).foregroundColor()
                         FilterChip(isOn: level == option,
@@ -91,7 +90,7 @@ struct CapturedPlayDetailView: View {
                         }
                     }
                 }
-                FilterChipGroup(title: chipTitle("Shared.Difficulty", needsAttention: difficultyNeedsAttention)) {
+                FilterChipGroup(title: Text.attentionTitle("Shared.Difficulty", needsAttention: difficultyNeedsAttention)) {
                     ForEach(IIDXDifficulty.sortedInts, id: \.self) { option in
                         FilterChip(isOn: difficulty == option,
                                    isDimmed: difficulty > 0 && difficulty != option) {
@@ -112,8 +111,8 @@ struct CapturedPlayDetailView: View {
                 Text("Sessions.Detail.Result")
                     .sectionListHeader()
                     .padding(.top, 6.0)
-                FilterChipGroup(title: chipTitle("Sessions.Detail.ClearType",
-                                                 needsAttention: clearTypeNeedsAttention)) {
+                FilterChipGroup(title: Text.attentionTitle("Sessions.Detail.ClearType",
+                                                             needsAttention: clearTypeNeedsAttention)) {
                     ForEach(IIDXClearType.ascending.reversed(), id: \.self) { option in
                         FilterChip(isOn: clearType == option,
                                    isDimmed: clearType != .unknown && clearType != option) {
@@ -124,7 +123,8 @@ struct CapturedPlayDetailView: View {
                         }
                     }
                 }
-                FilterChipGroup(title: chipTitle("Sessions.Detail.DJLevel", needsAttention: djLevelNeedsAttention)) {
+                FilterChipGroup(title: Text.attentionTitle("Sessions.Detail.DJLevel",
+                                                             needsAttention: djLevelNeedsAttention)) {
                     ForEach(IIDXDJLevel.sorted.reversed(), id: \.self) { option in
                         FilterChip(isOn: djLevel == option,
                                    isDimmed: djLevel != .none && djLevel != option) {
@@ -197,44 +197,6 @@ struct CapturedPlayDetailView: View {
     private var exScoreNeedsAttention: Bool { needsReview && exScore <= 0 }
     private var judgmentNeedsAttention: Bool { needsReview && perfectGreat + great <= 0 }
 
-    @ViewBuilder
-    private func responsiveLayout(in proxy: GeometryProxy) -> some View {
-        if proxy.size.width > proxy.size.height {
-            HStack(spacing: 0.0) {
-                dockedImage(in: proxy, landscape: true)
-                editorForm
-            }
-        } else {
-            VStack(spacing: 0.0) {
-                dockedImage(in: proxy, landscape: false)
-                editorForm
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func dockedImage(in proxy: GeometryProxy, landscape: Bool) -> some View {
-        if let capturedImage {
-            if landscape {
-                DetectorOverlayImage(image: capturedImage, imageFilename: play.rawImageFilename)
-                    .frame(maxHeight: .infinity)
-                    .frame(width: min(
-                        proxy.size.height * capturedImage.size.width / capturedImage.size.height,
-                        proxy.size.width / 2.0
-                    ))
-            } else {
-                DetectorOverlayImage(image: capturedImage, imageFilename: play.rawImageFilename)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: min(
-                        proxy.size.width * capturedImage.size.height / capturedImage.size.width,
-                        proxy.size.height / 2.0
-                    ))
-            }
-            Divider()
-                .ignoresSafeArea()
-        }
-    }
-
     private func loadSongIndex() async -> [SongEntry] {
         var index = await reader.fetchAllSongs().map {
             SongEntry(title: $0.title, compact: $0.titleCompact(),
@@ -254,51 +216,19 @@ struct CapturedPlayDetailView: View {
             songSuggestions = []
             return
         }
-        let index = songIndex
-        let playType = playType
+        let index = songIndex.map { song in
+            SongSuggestion(title: song.title, compact: song.compact,
+                           isPreferred: playType == .single ? song.hasSingle : song.hasDouble)
+        }
         searchTask = Task {
             try? await Task.sleep(for: .milliseconds(150))
             if Task.isCancelled { return }
             let results = await Task.detached {
-                Self.rank(needle: needle, playType: playType, index: index)
+                SongSuggestion.rank(needle: needle, in: index)
             }.value
             if Task.isCancelled { return }
             songSuggestions = results
         }
-    }
-
-    private nonisolated static func rank(
-        needle: String, playType: IIDXPlayType, index: [SongEntry]
-    ) -> [String] {
-        if index.contains(where: { $0.compact == needle }) { return [] }
-
-        func hasNotes(_ song: SongEntry) -> Bool {
-            playType == .single ? song.hasSingle : song.hasDouble
-        }
-
-        let ranked = index.compactMap { entry -> (song: SongEntry, score: Double)? in
-            let candidate = entry.compact
-            guard candidate.count >= 2 else { return nil }
-            if candidate.contains(needle) {
-                return (entry, Double(candidate.count - needle.count) / Double(candidate.count))
-            }
-            let longest = max(candidate.count, needle.count)
-            guard Double(abs(candidate.count - needle.count)) / Double(longest) <= 0.4 else { return nil }
-            let ratio = needle.editRatio(to: candidate)
-            guard ratio <= 0.4 else { return nil }
-            return (entry, 1.0 + ratio)
-        }
-        .sorted { lhs, rhs in
-            if lhs.score != rhs.score { return lhs.score < rhs.score }
-            let lhsNotes = hasNotes(lhs.song), rhsNotes = hasNotes(rhs.song)
-            if lhsNotes != rhsNotes { return lhsNotes }
-            if lhs.song.title.count != rhs.song.title.count {
-                return lhs.song.title.count < rhs.song.title.count
-            }
-            return lhs.song.title < rhs.song.title
-        }
-
-        return ranked.prefix(6).map(\.song.title)
     }
 
     private var fields: [AnyHashable] {
@@ -373,60 +303,9 @@ extension CapturedPlayDetailView {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
-    private var ink: Color { colorScheme == .dark ? .white : .black }
-
     private var songField: some View {
-        VStack(spacing: 0.0) {
-            HStack(spacing: 8.0) {
-                TextField("Sessions.Detail.Song", text: $songTitle)
-                    .fontWeight(.heavy)
-                    .fontWidth(.compressed)
-                    .focused($songFieldFocused)
-                attentionMark(songNeedsAttention)
-            }
-            .padding(.horizontal, 12.0)
-            .padding(.vertical, 10.0)
-            if songFieldFocused {
-                ForEach(songSuggestions, id: \.self) { title in
-                    Divider()
-                    Button {
-                        songTitle = title
-                        songSuggestions = []
-                        songFieldFocused = false
-                    } label: {
-                        Text(verbatim: title)
-                            .font(.title3)
-                            .fontWeight(.heavy)
-                            .fontWidth(.compressed)
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                            .padding(.horizontal, 12.0)
-                            .padding(.vertical, 10.0)
-                            .frame(maxWidth: .infinity, minHeight: 52.0, alignment: .leading)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-        .background(ink.opacity(0.06), in: .rect(cornerRadius: 8.0))
-    }
-
-    private func chipTitle(_ key: LocalizedStringKey, needsAttention: Bool) -> Text {
-        if needsAttention {
-            return Text(key) + Text(verbatim: " ") + Text(Image(systemName: "exclamationmark.circle.fill"))
-                .foregroundColor(.orange)
-        }
-        return Text(key)
-    }
-
-    @ViewBuilder
-    private func attentionMark(_ needsAttention: Bool) -> some View {
-        if needsAttention {
-            Image(systemName: "exclamationmark.circle.fill")
-                .foregroundStyle(.orange)
-                .accessibilityLabel(Text("Sessions.Detail.NeedsAttention"))
-        }
+        CapturedPlaySongField(title: $songTitle, suggestions: $songSuggestions,
+                              isFocused: $songFieldFocused, needsAttention: songNeedsAttention)
     }
 
     private var resultEditor: some View {
@@ -436,7 +315,7 @@ extension CapturedPlayDetailView {
                 Text("Sessions.Detail.ExScore")
                     .cardLabel()
                     .foregroundStyle(.secondary)
-                attentionMark(exScoreNeedsAttention)
+                AttentionMark(isVisible: exScoreNeedsAttention)
                 Spacer(minLength: 8.0)
                 StyledNumberField(value: $exScore, font: .scoreline(.title3)) { value in
                     IIDXScoreText(value, style: .title3)
@@ -460,37 +339,12 @@ extension CapturedPlayDetailView {
                              needsAttention: Bool = false) -> some View {
         HStack(alignment: .center, spacing: 8.0) {
             IIDXJudgmentLabel(judgment: judgment, size: 20.0, outlineScale: 0.4)
-            attentionMark(needsAttention)
+            AttentionMark(isVisible: needsAttention)
             Spacer(minLength: 8.0)
             StyledNumberField(value: value, font: HitlineFont.swiftUI(size: 22.0)) { number in
                 IIDXJudgmentLabel(judgment: judgment, text: String(number), size: 22.0, outlineScale: 0.44)
             }
         }
-    }
-}
-
-private struct StyledNumberField<Label: View>: View {
-    @Binding var value: Int
-    let font: Font
-    @ViewBuilder let label: (Int) -> Label
-    @FocusState private var isFocused: Bool
-
-    var body: some View {
-        ZStack {
-            TextField("", value: $value, format: .number.grouping(.never))
-                .font(font)
-                .keyboardType(.numberPad)
-                .multilineTextAlignment(.center)
-                .fixedSize()
-                .focused($isFocused)
-                .opacity(isFocused ? 1.0 : 0.0)
-            if !isFocused {
-                label(value)
-                    .allowsHitTesting(false)
-            }
-        }
-        .contentShape(.rect)
-        .onTapGesture { isFocused = true }
     }
 }
 

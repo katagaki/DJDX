@@ -1,12 +1,27 @@
 import SwiftUI
 
 struct SessionCard<Title: View, Detail: View>: View {
+    let game: Game
     let summary: IIDXSessionSummary
     @ViewBuilder let title: Title
     @ViewBuilder let detail: Detail
 
-    private var clearTypes: [IIDXClearType] {
-        IIDXClearType.sortedWithoutNoPlay.filter { summary.clearTypes[$0.rawValue, default: 0] > 0 }
+    private var clearTypes: [String] {
+        let sorted = game == .soundVoltex
+            ? SDVXClearType.sortedStringsWithoutNoPlay
+            : IIDXClearType.sortedWithoutNoPlay.map(\.rawValue)
+        return sorted.filter { summary.clearTypes[$0, default: 0] > 0 }
+    }
+
+    @ViewBuilder
+    private func clearFill(_ clearType: String) -> some View {
+        if game == .soundVoltex {
+            SDVXClearType(rawValue: clearType)?.color ?? .gray
+        } else if clearType == IIDXClearType.fullComboClear.rawValue {
+            FullComboRainbowFill()
+        } else {
+            IIDXClearType.color(for: clearType)
+        }
     }
 
     var body: some View {
@@ -49,19 +64,13 @@ struct SessionCard<Title: View, Detail: View>: View {
 
     private var clearBar: some View {
         GeometryReader { geometry in
-            let total = clearTypes.reduce(0) { $0 + summary.clearTypes[$1.rawValue, default: 0] }
+            let total = clearTypes.reduce(0) { $0 + summary.clearTypes[$1, default: 0] }
             let gaps = DesignMetrics.barSegmentGap * CGFloat(max(clearTypes.count - 1, 0))
             HStack(spacing: DesignMetrics.barSegmentGap) {
                 ForEach(clearTypes, id: \.self) { clearType in
-                    Group {
-                        if clearType == .fullComboClear {
-                            FullComboRainbowFill()
-                        } else {
-                            IIDXClearType.color(for: clearType.rawValue)
-                        }
-                    }
-                    .frame(width: (geometry.size.width - gaps)
-                           * CGFloat(summary.clearTypes[clearType.rawValue, default: 0]) / CGFloat(max(total, 1)))
+                    clearFill(clearType)
+                        .frame(width: (geometry.size.width - gaps)
+                               * CGFloat(summary.clearTypes[clearType, default: 0]) / CGFloat(max(total, 1)))
                 }
             }
         }
@@ -69,7 +78,7 @@ struct SessionCard<Title: View, Detail: View>: View {
         .background { if clearTypes.isEmpty { Color.hairline } }
         .accessibilityElement()
         .accessibilityLabel(Text(verbatim: clearTypes.map {
-            "\($0.rawValue) \(summary.clearTypes[$0.rawValue, default: 0])"
+            "\($0) \(summary.clearTypes[$0, default: 0])"
         }.joined(separator: ", ")))
     }
 }

@@ -34,7 +34,7 @@ struct SessionCardsRow: View {
     }
 
     private func activeSessionCard(_ session: IIDXPlaySession) -> some View {
-        SessionCard(summary: IIDXSessionSummary(plays: store.plays)) {
+        SessionCard(game: session.game, summary: IIDXSessionSummary(plays: store.plays)) {
             Text("Sessions.InProgress")
         } detail: {
             HStack(spacing: 6.0) {
@@ -57,7 +57,7 @@ struct SessionCardsRow: View {
     }
 
     private func sessionCard(_ session: IIDXPlaySession) -> some View {
-        SessionCard(summary: store.summaries[session.id] ?? IIDXSessionSummary()) {
+        SessionCard(game: session.game, summary: store.summaries[session.id] ?? IIDXSessionSummary()) {
             Text(session.startDate, format: dateFormat(for: session.startDate))
         } detail: {
             Text(verbatim: session.durationText)

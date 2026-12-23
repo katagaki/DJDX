@@ -4,12 +4,13 @@ import UIKit
 
 
 struct SessionCameraView: UIViewControllerRepresentable {
+    let game: Game
     var onCapture: (Data, [DetectedRegion]) -> Void
     var onCancel: () -> Void
     var onUnavailable: () -> Void = {}
 
     func makeUIViewController(context: Context) -> SessionCameraViewController {
-        let controller = SessionCameraViewController()
+        let controller = SessionCameraViewController(game: game)
         controller.onCapture = onCapture
         controller.onCancel = onCancel
         controller.onUnavailable = onUnavailable
@@ -27,7 +28,7 @@ final class SessionCameraViewController: UIViewController {
     private let session = AVCaptureSession()
     private let photoOutput = AVCapturePhotoOutput()
     private let videoDataOutput = AVCaptureVideoDataOutput()
-    private let liveProbe = LiveResultProbe()
+    private let liveProbe: LiveResultProbe
     private let sessionQueue = DispatchQueue(label: "com.tsubuzaki.DJDX.SessionCamera")
     private let videoQueue = DispatchQueue(label: "com.tsubuzaki.DJDX.SessionCamera.Video")
     private let previewLayer = AVCaptureVideoPreviewLayer()
@@ -51,14 +52,32 @@ final class SessionCameraViewController: UIViewController {
     private let titleRegionLayer = CAShapeLayer()
     private let scoreRegionColor = UIColor.systemTeal
     private let titleRegionColor = UIColor.systemYellow
-    private let scoreRegion = CGRect(x: 0.03, y: 0.04, width: 0.45, height: 0.94)
-    private let titleRegion = CGRect(x: 0.50, y: 0.82, width: 0.29, height: 0.16)
+    private let scoreRegion: CGRect
+    private let titleRegion: CGRect
+    private let isPortraitScreen: Bool
     private let playerSideDefaultsKey = "Sessions.Camera.IsPlayer2"
     private var isPlayer2 = false
     private let guidePerspective: CGFloat = 0.14
 
     private let stagedOverlay = StagedResultsOverlayView()
     private var stagedTimer: Timer?
+
+    init(game: Game) {
+        liveProbe = LiveResultProbe(game: game)
+        isPortraitScreen = game == .soundVoltex
+        if isPortraitScreen {
+            scoreRegion = CGRect(x: 0.03, y: 0.53, width: 0.94, height: 0.18)
+            titleRegion = CGRect(x: 0.03, y: 0.43, width: 0.80, height: 0.09)
+        } else {
+            scoreRegion = CGRect(x: 0.03, y: 0.04, width: 0.45, height: 0.94)
+            titleRegion = CGRect(x: 0.50, y: 0.82, width: 0.29, height: 0.16)
+        }
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -129,8 +148,9 @@ final class SessionCameraViewController: UIViewController {
         CATransaction.commit()
 
         let isPortrait = bounds.height > bounds.width
-        overlayAngle = isPortrait ? .pi / 2 : 0
-        overlayView.bounds = isPortrait
+        let isRotated = isPortrait && !isPortraitScreen
+        overlayAngle = isRotated ? .pi / 2 : 0
+        overlayView.bounds = isRotated
             ? CGRect(x: 0, y: 0, width: bounds.height, height: bounds.width)
             : bounds
         overlayView.center = CGPoint(x: bounds.midX, y: bounds.midY)
@@ -180,8 +200,13 @@ final class SessionCameraViewController: UIViewController {
 
     private func guideRect() -> CGRect {
         let safe = overlayView.bounds.inset(by: overlaySafeInsets())
-        let available = CGRect(x: safe.minX + 16, y: safe.minY + 12, width: safe.width - 40, height: safe.height - 24)
-        let aspect: CGFloat = 4.0 / 3.0
+        var available = CGRect(x: safe.minX + 16, y: safe.minY + 12, width: safe.width - 40, height: safe.height - 24)
+        if isPortraitScreen {
+            let bounds = overlayView.bounds
+            let frame = bounds.height > bounds.width ? CGSize(width: 3.0, height: 4.0) : CGSize(width: 4.0, height: 3.0)
+            available = available.intersection(AVMakeRect(aspectRatio: frame, insideRect: bounds).insetBy(dx: 8, dy: 8))
+        }
+        let aspect: CGFloat = isPortraitScreen ? 9.0 / 16.0 : 4.0 / 3.0
         var size = CGSize(width: available.width, height: available.width / aspect)
         if size.height > available.height {
             size = CGSize(width: available.height * aspect, height: available.height)
@@ -292,6 +317,7 @@ final class SessionCameraViewController: UIViewController {
         view.addSubview(shutterButton)
         view.addSubview(cancelButton)
         view.addSubview(playerSideControl)
+        playerSideControl.isHidden = isPortraitScreen
 
         configureOptionsButton()
     }
@@ -467,6 +493,11 @@ extension SessionCameraViewController {
 
     func guideCorners() -> Corners {
         let rect = guideRect()
+        if isPortraitScreen {
+            return Corners(topLeft: CGPoint(x: rect.minX, y: rect.minY), topRight: CGPoint(x: rect.maxX, y: rect.minY),
+                           bottomRight: CGPoint(x: rect.maxX, y: rect.maxY),
+                           bottomLeft: CGPoint(x: rect.minX, y: rect.maxY))
+        }
         let inset = rect.height * guidePerspective
         if isPlayer2 {
             return Corners(topLeft: CGPoint(x: rect.minX, y: rect.minY + inset),
@@ -500,7 +531,7 @@ extension SessionCameraViewController {
     }
 
     private func regionQuad(_ region: CGRect, in corners: Corners) -> Corners {
-        let uMin = isPlayer2 ? (1 - region.minX - region.width) : region.minX
+        let uMin = isPlayer2 && !isPortraitScreen ? (1 - region.minX - region.width) : region.minX
         let uMax = uMin + region.width
         let vMin = region.minY
         let vMax = region.minY + region.height

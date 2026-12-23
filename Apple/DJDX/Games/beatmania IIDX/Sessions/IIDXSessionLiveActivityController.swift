@@ -26,7 +26,7 @@ final class IIDXSessionLiveActivityController {
             sessionID: session.id,
             sessionStart: session.startDate,
             gameShortName: session.game.shortName,
-            gameIconAssetName: "GameIconIIDX"
+            gameIconAssetName: session.game == .soundVoltex ? "GameIconSDVX" : "GameIconIIDX"
         )
         let content = ActivityContent(state: contentState(for: session.id), staleDate: nil)
         guard let activity = try? Activity.request(attributes: attributes, content: content) else {
@@ -83,6 +83,7 @@ final class IIDXSessionLiveActivityController {
         let state = contentState(for: sessionID)
         IIDXSessionWorkoutBridge.shared.pushSessionInfo(
             sessionID: sessionID,
+            game: database.session(id: sessionID)?.game ?? .iidxArcade,
             playCount: state.playCount,
             lastSongTitle: state.lastSongTitle,
             lastDJLevel: state.lastDJLevel,
@@ -146,16 +147,17 @@ final class IIDXSessionLiveActivityController {
     }
 
     private func contentState(for sessionID: String) -> SessionActivityAttributes.ContentState {
-        let plays = database.plays(forSession: sessionID)
-        let last = plays.last
+        let game = database.session(id: sessionID)?.game ?? .iidxArcade
+        let plays = CapturedPlay.plays(forSession: sessionID, game: game)
+        let last = plays.last.map(Self.result)
         let isProcessing = plays.contains { !$0.state.isTerminal }
         return SessionActivityAttributes.ContentState(
             playCount: plays.count,
-            lastSongTitle: last?.songTitle,
-            lastDJLevel: last.flatMap(Self.djLevel),
-            lastClearType: last.flatMap(Self.clearType),
-            lastScore: last.flatMap(Self.score),
-            lastResultSummary: last.flatMap(Self.summary),
+            lastSongTitle: plays.last?.songTitle,
+            lastDJLevel: last?.rank,
+            lastClearType: last?.clearType,
+            lastScore: last?.score,
+            lastResultSummary: last?.summary,
             bestThisSession: Self.best(plays),
             heartRate: latestHeartRate,
             activeCalories: latestActiveCalories,
@@ -166,37 +168,49 @@ final class IIDXSessionLiveActivityController {
         )
     }
 
-    private static func djLevel(_ play: IIDXCapturedPlay) -> String? {
-        play.djLevel != IIDXDJLevel.none.rawValue ? play.djLevel : nil
-    }
+    private struct Result {
+        var rank: String?
+        var clearType: String?
+        var clearTypeAbbreviation: String?
+        var score: Int?
 
-    private static func clearType(_ play: IIDXCapturedPlay) -> String? {
-        play.clearType != IIDXClearType.noPlay.rawValue ? play.clearType : nil
-    }
-
-    private static func score(_ play: IIDXCapturedPlay) -> Int? {
-        play.exScore > 0 ? play.exScore : nil
-    }
-
-    private static func summary(_ play: IIDXCapturedPlay) -> String? {
-        var parts: [String] = []
-        if play.clearType != IIDXClearType.noPlay.rawValue {
-            parts.append(IIDXClearType.abbreviation(for: play.clearType))
+        var summary: String? {
+            let parts = [clearTypeAbbreviation, rank, score.map(String.init)].compactMap { $0 }
+            return parts.isEmpty ? nil : parts.joined(separator: " · ")
         }
-        if play.djLevel != IIDXDJLevel.none.rawValue {
-            parts.append(play.djLevel)
-        }
-        if play.exScore > 0 {
-            parts.append("\(play.exScore)")
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    private static func best(_ plays: [IIDXCapturedPlay]) -> String? {
-        let levels = plays
-            .map { IIDXDJLevel(rawValue: $0.djLevel) ?? .none }
-            .filter { $0 != .none }
-        guard let best = levels.max(by: { $0 < $1 }) else { return nil }
-        return best.rawValue
+    private static func result(_ play: CapturedPlay) -> Result {
+        switch play {
+        case .iidx(let play):
+            let hasClearType = play.clearType != IIDXClearType.noPlay.rawValue
+            return Result(
+                rank: play.djLevel != IIDXDJLevel.none.rawValue ? play.djLevel : nil,
+                clearType: hasClearType ? play.clearType : nil,
+                clearTypeAbbreviation: hasClearType ? IIDXClearType.abbreviation(for: play.clearType) : nil,
+                score: play.exScore > 0 ? play.exScore : nil
+            )
+        case .sdvx(let play):
+            let hasClearType = play.clearType != .noPlay && play.clearType != .unknown
+            return Result(
+                rank: play.grade != .none ? play.grade.rawValue : nil,
+                clearType: hasClearType ? play.clearType.rawValue : nil,
+                clearTypeAbbreviation: hasClearType ? play.clearType.abbreviation : nil,
+                score: play.score > 0 ? play.score : nil
+            )
+        }
+    }
+
+    private static func best(_ plays: [CapturedPlay]) -> String? {
+        let levels = plays.compactMap { play -> IIDXDJLevel? in
+            guard case .iidx(let play) = play else { return nil }
+            return IIDXDJLevel(rawValue: play.djLevel)
+        }.filter { $0 != .none }
+        if let best = levels.max(by: { $0 < $1 }) { return best.rawValue }
+        let scores = plays.compactMap { play -> Int? in
+            guard case .sdvx(let play) = play, play.score > 0 else { return nil }
+            return play.score
+        }
+        return scores.max().map { SDVXGrade.grade(forScore: $0).rawValue }
     }
 }

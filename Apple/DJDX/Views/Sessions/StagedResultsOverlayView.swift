@@ -7,8 +7,10 @@ final class StagedResultsOverlayView: UIView {
         ("TITLE", "song_title"),
         ("CHART", "difficulty_label"),
         ("CLEAR", "clear_type_now"),
+        ("CLEAR", "clear_type"),
         ("DJ", "dj_level_now"),
         ("SCORE", "score_now"),
+        ("EX", "ex_score"),
         ("MISS", "miss_count_now")
     ]
 

@@ -71,6 +71,11 @@ struct SDVXAnalyticsView: View {
         .onChange(of: filters) { _, _ in
             Task { await reload() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .capturedPlayDidChange)
+            .merge(with: NotificationCenter.default.publisher(for: .playSessionDidChange))
+            .debounce(for: .seconds(0.4), scheduler: RunLoop.main)) { _ in
+            Task { await reload() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .dataImported)) { _ in
             Task { await reload() }
         }
