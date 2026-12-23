@@ -84,12 +84,22 @@ struct IIDXNoteChartSettings: View {
                     }
                 }
                 .pickerStyle(.segmented)
+            } accessory: {
                 if arrangement == .random {
-                    Button("NoteChart.Arrangement.Shuffle", systemImage: "shuffle", action: onShuffle)
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                    Button(action: onShuffle) {
+                        HStack(spacing: 4.0) {
+                            Image(systemName: "shuffle")
+                            Text("NoteChart.Arrangement.Shuffle")
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tint)
+                        .contentShape(.rect.inset(by: -10.0))
+                    }
+                    .buttonStyle(.plain)
+                    .transition(.opacity)
                 }
             }
+            .animation(.smooth(duration: 0.2), value: arrangement)
             section("NoteChart.NoteThickness") {
                 Picker("NoteChart.NoteThickness", selection: $noteThickness) {
                     ForEach(IIDXNoteChartNoteThickness.allCases) { option in
@@ -134,11 +144,16 @@ struct IIDXNoteChartSettings: View {
         .font(.subheadline)
     }
 
-    private func section(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
+    private func section(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View,
+                         @ViewBuilder accessory: () -> some View = { EmptyView() }) -> some View {
         VStack(alignment: .leading, spacing: 6.0) {
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+            HStack(spacing: 8.0) {
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0.0)
+                accessory()
+            }
             content()
         }
     }
