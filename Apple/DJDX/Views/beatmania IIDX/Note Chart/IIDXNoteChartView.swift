@@ -149,11 +149,9 @@ struct IIDXNoteChartView: View {
         Button {
             mode = mode == .player ? .sheet : .player
         } label: {
-            if mode == .player {
-                Label("NoteChart.Mode.Sheet", systemImage: "rectangle.split.3x1")
-            } else {
-                Label("NoteChart.Mode.Player", systemImage: "play.rectangle")
-            }
+            Label(mode == .player ? "NoteChart.Mode.Sheet" : "NoteChart.Mode.Player",
+                  image: mode == .player ? .notechartSheet : .notechartPlayer)
+                .contentTransition(.symbolEffect(.replace))
         }
         .disabled(chart == nil)
     }
