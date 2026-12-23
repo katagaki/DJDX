@@ -3,6 +3,7 @@ import Foundation
 enum ScoresPath: Hashable {
     case scoreViewer(songRecord: IIDXSongRecord, initialLevel: IIDXLevel = .all)
     case textageViewer(legacyURL: URL?, chartViewerURL: URL?)
+    case noteChart(IIDXNoteChartRequest)
 }
 
 enum AnalyticsPath: Hashable {

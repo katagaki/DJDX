@@ -3,11 +3,9 @@ import SwiftSoup
 
 enum ExternalDataSourceID: String, CaseIterable, Identifiable {
     case textage
-    case textageChartViewer
     case sdvxIn
-    case wikiIidx
+    case bemaniWiki
     case bm2dx
-    case wikiDdr
 
     var id: Self { self }
 }
@@ -25,11 +23,9 @@ final class ExternalDataPrefetcher {
     static let shared = ExternalDataPrefetcher()
 
     static let orderedSources: [ExternalDataSourceID] = [
-        .textageChartViewer,
         .textage,
         .sdvxIn,
-        .wikiIidx,
-        .wikiDdr,
+        .bemaniWiki,
         .bm2dx
     ]
 
@@ -67,7 +63,8 @@ final class ExternalDataPrefetcher {
 
     private func download(_ source: ExternalDataSourceID, iidxVersion: IIDXVersion) async {
         statuses[source] = .downloading(0.0)
-        let count = await ExternalDataReloader.reload(source, iidxVersion: iidxVersion) { done, total in
+        let count = await ExternalDataReloader.reload(source, iidxVersion: iidxVersion,
+                                                      includesNoteCharts: false) { done, total in
             let progress = total > 0 ? Double(done) / Double(total) : 0.0
             self.statuses[source] = .downloading(progress)
         }
@@ -84,15 +81,14 @@ struct ExternalDataReloader {
     static func reload(
         _ id: ExternalDataSourceID,
         iidxVersion: IIDXVersion,
+        includesNoteCharts: Bool = true,
         progress: @escaping Progress = { _, _ in }
     ) async -> Int {
         let count: Int = switch id {
-        case .textage: await refreshingInfinitasCharts(await reloadTextage(progress: progress))
-        case .textageChartViewer: await reloadTextageChartViewer(progress: progress)
+        case .textage: await reloadTextage(includesNoteCharts: includesNoteCharts, progress: progress)
         case .sdvxIn: await reloadSDVXIn(progress: progress)
-        case .wikiIidx: await refreshingInfinitasCharts(await reloadWikiIIDX(version: iidxVersion, progress: progress))
+        case .bemaniWiki: await reloadBemaniWiki(version: iidxVersion, progress: progress)
         case .bm2dx: await reloadBM2DX(progress: progress)
-        case .wikiDdr: await reloadWikiDDR(progress: progress)
         }
         if !Task.isCancelled {
             NotificationCenter.default.post(name: .externalDataChanged, object: nil)
@@ -103,11 +99,9 @@ struct ExternalDataReloader {
     static func entryCount(for id: ExternalDataSourceID) async -> Int {
         switch id {
         case .textage: await IIDXReader().textageChartCount()
-        case .textageChartViewer: await IIDXReader().textageChartViewerChartCount()
         case .sdvxIn: await SDVXReader().sdvxInChartCount()
-        case .wikiIidx: await IIDXReader().bemaniWikiSongCount()
+        case .bemaniWiki: await completeBemaniWikiCount()
         case .bm2dx: await IIDXReader().chartRadarDataCount()
-        case .wikiDdr: await DDRMetadataImporter().songMetaCount()
         }
     }
 
@@ -115,18 +109,17 @@ struct ExternalDataReloader {
         switch id {
         case .textage:
             await TextageImporter().deleteAllCharts()
-            _ = await refreshingInfinitasCharts(0)
-        case .textageChartViewer:
             await TextageChartViewerImporter().deleteAllCharts()
+            await TextageScoreStore.shared.deleteAll()
+            _ = await refreshingInfinitasCharts(0)
         case .sdvxIn:
             await SDVXInImporter().deleteAllCharts()
-        case .wikiIidx:
+        case .bemaniWiki:
             await IIDXImporter().deleteAllSongs()
+            await DDRMetadataImporter().deleteAllSongMeta()
             _ = await refreshingInfinitasCharts(0)
         case .bm2dx:
             await IIDXImporter().deleteAllNotesRadarEntries()
-        case .wikiDdr:
-            await DDRMetadataImporter().deleteAllSongMeta()
         }
         NotificationCenter.default.post(name: .externalDataChanged, object: nil)
     }
@@ -141,8 +134,20 @@ struct ExternalDataReloader {
 
     // MARK: - Textage
 
-    private static func reloadTextage(progress: Progress) async -> Int {
+    private static func reloadTextage(includesNoteCharts: Bool, progress: @escaping Progress) async -> Int {
         progress(0, 2)
+        await reloadTextageChartViewer()
+        progress(1, 2)
+        guard !Task.isCancelled else { return await IIDXReader().textageChartCount() }
+        let count = await refreshingInfinitasCharts(await reloadTextageIndex())
+        progress(2, 2)
+        if includesNoteCharts, !Task.isCancelled {
+            await TextageScoreStore.shared.downloadAll(await IIDXReader().textageScoreReferences(), progress: progress)
+        }
+        return count
+    }
+
+    private static func reloadTextageIndex() async -> Int {
         guard let titleURL = URL(string: "https://textage.cc/score/titletbl.js"),
               let accessURL = URL(string: "https://textage.cc/score/actbl.js") else { return 0 }
 
@@ -152,12 +157,10 @@ struct ExternalDataReloader {
         if let (data, _) = try? await URLSession.shared.data(from: titleURL) {
             titleTableText = data.decodedAsTextageTable()
         }
-        progress(1, 2)
 
         if let (data, _) = try? await URLSession.shared.data(from: accessURL) {
             accessTableText = data.decodedAsTextageTable()
         }
-        progress(2, 2)
 
         guard !Task.isCancelled, let titleTableText, let accessTableText else {
             return await IIDXReader().textageChartCount()
@@ -170,12 +173,11 @@ struct ExternalDataReloader {
 
     // MARK: - Textage Chart Viewer
 
-    private static func reloadTextageChartViewer(progress: Progress) async -> Int {
-        progress(0, 1)
+    private static func reloadTextageChartViewer() async {
         guard let url = URL(string: "https://textage-chart-viewer.vercel.app/api/songs"),
               let (data, _) = try? await URLSession.shared.data(from: url),
               let response = try? JSONDecoder().decode(TextageChartViewerSongsResponse.self, from: data) else {
-            return 0
+            return
         }
 
         var charts: [TextageChartViewerChart] = []
@@ -207,10 +209,8 @@ struct ExternalDataReloader {
             }
         }
 
-        guard !Task.isCancelled else { return await IIDXReader().textageChartViewerChartCount() }
+        guard !Task.isCancelled else { return }
         await TextageChartViewerImporter().replaceAllCharts(charts)
-        progress(1, 1)
-        return await IIDXReader().textageChartViewerChartCount()
     }
 
     // MARK: - sdvx.in
@@ -243,6 +243,26 @@ struct ExternalDataReloader {
               let match = script.firstMatch(of: /FILE_COUNT:\s*(\d+)/),
               let count = Int(match.1), count > 0 else { return fallbackCount }
         return count
+    }
+
+    // MARK: - BEMANIWiki
+
+    private static func completeBemaniWikiCount() async -> Int {
+        let iidxCount = await IIDXReader().bemaniWikiSongCount()
+        let ddrCount = await DDRMetadataImporter().songMetaCount()
+        return iidxCount > 0 && ddrCount > 0 ? iidxCount + ddrCount : 0
+    }
+
+    private static func reloadBemaniWiki(version: IIDXVersion, progress: @escaping Progress) async -> Int {
+        _ = await refreshingInfinitasCharts(await reloadWikiIIDX(version: version) { done, total in
+            progress(done, total * 2)
+        })
+        if !Task.isCancelled {
+            _ = await DDRMetadataImporter().reloadBemaniWikiData { done, total in
+                progress(total + done, total * 2)
+            }
+        }
+        return await completeBemaniWikiCount()
     }
 
     // MARK: - BEMANIWiki (beatmania IIDX note counts)
@@ -398,13 +418,6 @@ struct ExternalDataReloader {
         }
         progress(1, 1)
         return await IIDXReader().chartRadarDataCount()
-    }
-
-    // MARK: - BEMANIWiki (DanceDanceRevolution levels)
-
-    private static func reloadWikiDDR(progress: @escaping Progress) async -> Int {
-        await DDRMetadataImporter().reloadBemaniWikiData(progress: progress)
-
     }
 }
 

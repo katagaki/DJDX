@@ -5,6 +5,7 @@ struct IIDXScoreSection: View {
     @EnvironmentObject var navigationManager: NavigationManager
 
     var songTitle: String
+    var songRecord: IIDXSongRecord
     var score: IIDXLevelScore
     var noteCount: Int?
     var playType: IIDXPlayType
@@ -41,11 +42,16 @@ struct IIDXScoreSection: View {
             scoreHistory: score.djLevelEnum() != .none
                 ? IIDXScoreHistoryData(history: scoreHistory, yDomain: historyYDomain,
                                        thresholds: historyThresholds)
-                : nil
-        ) { legacyURL, chartViewerURL in
-            navigationManager.push(ScoresPath.textageViewer(legacyURL: legacyURL,
-                                                            chartViewerURL: chartViewerURL))
-        }
+                : nil,
+            songRecord: songRecord,
+            onOpenNoteChart: { request in
+                navigationManager.push(ScoresPath.noteChart(request))
+            },
+            onOpenTextage: { legacyURL, chartViewerURL in
+                navigationManager.push(ScoresPath.textageViewer(legacyURL: legacyURL,
+                                                                chartViewerURL: chartViewerURL))
+            }
+        )
     }
 
     @ViewBuilder

@@ -45,35 +45,35 @@ struct IIDXScoreViewer: View {
             .listRowSeparator(.hidden)
             if selectedLevel == .beginner,
                !isBeginnerLevelHidden, songRecord.beginnerScore.difficulty != 0 {
-                IIDXScoreSection(songTitle: songRecord.title, score: songRecord.beginnerScore,
+                IIDXScoreSection(songTitle: songRecord.title, songRecord: songRecord, score: songRecord.beginnerScore,
                              noteCount: noteCount(songRecord, .beginner),
                              playType: .single,
                              chartRadarData: radarDataByLevel["SP-0"])
             }
             if selectedLevel == .normal,
                songRecord.normalScore.difficulty != 0 {
-                IIDXScoreSection(songTitle: songRecord.title, score: songRecord.normalScore,
+                IIDXScoreSection(songTitle: songRecord.title, songRecord: songRecord, score: songRecord.normalScore,
                              noteCount: noteCount(songRecord, .normal),
                              playType: songRecord.playType,
                              chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 1)])
             }
             if selectedLevel == .hyper,
                songRecord.hyperScore.difficulty != 0 {
-                IIDXScoreSection(songTitle: songRecord.title, score: songRecord.hyperScore,
+                IIDXScoreSection(songTitle: songRecord.title, songRecord: songRecord, score: songRecord.hyperScore,
                              noteCount: noteCount(songRecord, .hyper),
                              playType: songRecord.playType,
                              chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 2)])
             }
             if selectedLevel == .another,
                songRecord.anotherScore.difficulty != 0 {
-                IIDXScoreSection(songTitle: songRecord.title, score: songRecord.anotherScore,
+                IIDXScoreSection(songTitle: songRecord.title, songRecord: songRecord, score: songRecord.anotherScore,
                              noteCount: noteCount(songRecord, .another),
                              playType: songRecord.playType,
                              chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 3)])
             }
             if selectedLevel == .leggendaria,
                songRecord.leggendariaScore.difficulty != 0 {
-                IIDXScoreSection(songTitle: songRecord.title, score: songRecord.leggendariaScore,
+                IIDXScoreSection(songTitle: songRecord.title, songRecord: songRecord, score: songRecord.leggendariaScore,
                              noteCount: noteCount(songRecord, .leggendaria),
                              playType: songRecord.playType,
                              chartRadarData: radarDataByLevel[radarKey(songRecord.playType, 4)])

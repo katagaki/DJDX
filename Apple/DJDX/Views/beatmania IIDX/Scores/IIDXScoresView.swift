@@ -264,6 +264,8 @@ struct IIDXScoresView<Header: View>: View {
                     )
                 case .textageViewer(let legacyURL, let chartViewerURL):
                     TextageViewer(legacyURL: legacyURL, chartViewerURL: chartViewerURL)
+                case .noteChart(let request):
+                    IIDXNoteChartView(request: request)
                 }
             }
     }

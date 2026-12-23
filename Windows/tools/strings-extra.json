@@ -1,4 +1,9 @@
 {
+  "More.ExternalData.TextageChartViewer.Description": {
+    "en": "Chart Index",
+    "ja": "譜面インデックス",
+    "zh-Hant": "譜面索引"
+  },
   "Windows.Settings": {
     "en": "Settings",
     "ja": "設定",

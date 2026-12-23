@@ -140,21 +140,18 @@ struct OnboardingDataPreview: View {
 
     private func siteTitle(for source: ExternalDataSourceID) -> LocalizedStringKey {
         switch source {
-        case .textageChartViewer: "More.ExternalData.TextageChartViewer"
         case .textage: "More.ExternalData.Textage"
         case .sdvxIn: "More.ExternalData.SDVXIn"
-        case .wikiIidx, .wikiDdr: "More.ExternalData.BemaniWiki2nd"
+        case .bemaniWiki: "More.ExternalData.BemaniWiki2nd"
         case .bm2dx: "More.ExternalData.BM2DX"
         }
     }
 
     private func siteDetail(for source: ExternalDataSourceID) -> Text {
         switch source {
-        case .textageChartViewer: Text("More.ExternalData.TextageChartViewer.Description")
         case .textage: Text("More.ExternalData.Textage.Description")
         case .sdvxIn: Text("More.ExternalData.SDVXIn.Description")
-        case .wikiIidx: Text(verbatim: "beatmania IIDX")
-        case .wikiDdr: Text(verbatim: "DanceDanceRevolution")
+        case .bemaniWiki: Text("More.ExternalData.BemaniWiki2nd.Description")
         case .bm2dx: Text("More.ExternalData.BM2DX.Description")
         }
     }

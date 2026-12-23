@@ -11,7 +11,7 @@ struct MoreExternalDataSources: View {
     @State var bm2dxEntryCount: Int = 0
     @State var sdvxInEntryCount: Int = 0
     @State var textageEntryCount: Int = 0
-    @State var textageChartViewerEntryCount: Int = 0
+    @State var textageScoreCount: Int = 0
     @State var ddrSongMetaCount: Int = 0
 
     @State var reloadingSources: Set<ExternalDataSourceID> = []
@@ -53,12 +53,7 @@ struct MoreExternalDataSources: View {
             Text("More.ExternalData.DeleteData.Message.\(siteDisplayName(for: source))")
         }
         .task {
-            bemaniWikiEntryCount = await fetcher.bemaniWikiSongCount()
-            bm2dxEntryCount = await fetcher.chartRadarDataCount()
-            sdvxInEntryCount = await sdvxFetcher.sdvxInChartCount()
-            textageEntryCount = await fetcher.textageChartCount()
-            textageChartViewerEntryCount = await fetcher.textageChartViewerChartCount()
-            ddrSongMetaCount = await ddrMetaImporter.songMetaCount()
+            await refreshCounts()
         }
     }
 
@@ -66,16 +61,12 @@ struct MoreExternalDataSources: View {
 
     @ViewBuilder
     private func sources() -> some View {
-        sourceRow(site: "More.ExternalData.TextageChartViewer",
-                  detail: Text("More.ExternalData.TextageChartViewer.Description"),
-                  footer: "More.ExternalData.TextageChartViewer.Footer",
-                  count: textageChartViewerEntryCount,
-                  source: .textageChartViewer,
-                  url: "https://textage-chart-viewer.vercel.app")
         sourceRow(site: "More.ExternalData.Textage",
-                  detail: Text("More.ExternalData.Textage.Description"),
+                  detail: textageScoreCount > 0
+                      ? Text("More.ExternalData.TextageScores.Description")
+                      : Text("More.ExternalData.Textage.Description"),
                   footer: "More.ExternalData.Textage.Footer",
-                  count: textageEntryCount,
+                  count: textageScoreCount > 0 ? textageScoreCount : textageEntryCount,
                   source: .textage,
                   url: "https://textage.cc")
         sourceRow(site: "More.ExternalData.SDVXIn",
@@ -85,16 +76,10 @@ struct MoreExternalDataSources: View {
                   source: .sdvxIn,
                   url: "https://sdvx.in")
         sourceRow(site: "More.ExternalData.BemaniWiki2nd",
-                  detail: Text(verbatim: "beatmania IIDX"),
+                  detail: Text("More.ExternalData.BemaniWiki2nd.Description"),
                   footer: "More.ExternalData.BemaniWiki2nd.Footer",
-                  count: bemaniWikiEntryCount,
-                  source: .wikiIidx,
-                  url: "https://bemaniwiki.com")
-        sourceRow(site: "More.ExternalData.BemaniWiki2nd",
-                  detail: Text(verbatim: "DanceDanceRevolution"),
-                  footer: "More.ExternalData.BemaniWiki2nd.Footer",
-                  count: ddrSongMetaCount,
-                  source: .wikiDdr,
+                  count: bemaniWikiEntryCount + ddrSongMetaCount,
+                  source: .bemaniWiki,
                   url: "https://bemaniwiki.com")
         sourceRow(site: "More.ExternalData.BM2DX",
                   detail: Text("More.ExternalData.BM2DX.Description"),
@@ -197,7 +182,7 @@ struct MoreExternalDataSources: View {
                 .popover(isPresented: Binding(
                     get: { infoSource == source },
                     set: { if !$0, infoSource == source { infoSource = nil } }
-                )) {
+                ), arrowEdge: .top) {
                     sourceInfoPopover(site: site, footer: footer, url: url)
                         .presentationCompactAdaptation(.popover)
                 }
@@ -225,9 +210,16 @@ struct MoreExternalDataSources: View {
                         .font(.footnote.weight(.semibold))
                 }
             }
+            if infoSource == .textage, let link = URL(string: "https://textage-chart-viewer.vercel.app") {
+                Link(destination: link) {
+                    Label("More.ExternalData.TextageChartViewer", systemImage: "arrow.up.right")
+                        .font(.footnote.weight(.semibold))
+                }
+            }
         }
         .padding(16.0)
-        .frame(maxWidth: 280.0, alignment: .leading)
+        .frame(width: 280.0, alignment: .leading)
+        .fixedSize()
     }
 
     private func progressHandler(for source: ExternalDataSourceID) -> ExternalDataReloader.Progress {
@@ -238,16 +230,12 @@ struct MoreExternalDataSources: View {
 
     private func siteDisplayName(for source: ExternalDataSourceID) -> String {
         switch source {
-        case .textageChartViewer:
-            String(localized: "More.ExternalData.TextageChartViewer")
         case .textage:
             String(localized: "More.ExternalData.Textage")
         case .sdvxIn:
             String(localized: "More.ExternalData.SDVXIn")
-        case .wikiIidx:
-            "\(String(localized: "More.ExternalData.BemaniWiki2nd")) (beatmania IIDX)"
-        case .wikiDdr:
-            "\(String(localized: "More.ExternalData.BemaniWiki2nd")) (DanceDanceRevolution)"
+        case .bemaniWiki:
+            String(localized: "More.ExternalData.BemaniWiki2nd")
         case .bm2dx:
             String(localized: "More.ExternalData.BM2DX")
         }
@@ -260,12 +248,12 @@ struct MoreExternalDataSources: View {
         reloadingSources.insert(source)
         reloadProgress[source] = 0.0
         reloadTasks[source] = Task {
-            let count = await ExternalDataReloader.reload(
+            await ExternalDataReloader.reload(
                 source, iidxVersion: iidxVersion, progress: progressHandler(for: source)
             )
             guard !Task.isCancelled else { return }
+            await refreshCounts()
             withAnimation(.smooth.speed(2.0)) {
-                setCount(count, for: source)
                 reloadingSources.remove(source)
                 reloadProgress[source] = nil
                 reloadTasks[source] = nil
@@ -274,8 +262,13 @@ struct MoreExternalDataSources: View {
     }
 
     private func cancelReload(_ source: ExternalDataSourceID) {
-        reloadTasks[source]?.cancel()
+        let task = reloadTasks[source]
+        task?.cancel()
         reloadTasks[source] = nil
+        Task {
+            await task?.value
+            await refreshCounts()
+        }
         withAnimation(.smooth.speed(2.0)) {
             reloadingSources.remove(source)
             reloadProgress[source] = nil
@@ -284,19 +277,23 @@ struct MoreExternalDataSources: View {
 
     private func deleteData(for source: ExternalDataSourceID) async {
         await ExternalDataReloader.delete(source)
-        withAnimation(.smooth.speed(2.0)) {
-            setCount(0, for: source)
-        }
+        await refreshCounts()
     }
 
-    private func setCount(_ count: Int, for source: ExternalDataSourceID) {
-        switch source {
-        case .textage: textageEntryCount = count
-        case .textageChartViewer: textageChartViewerEntryCount = count
-        case .sdvxIn: sdvxInEntryCount = count
-        case .wikiIidx: bemaniWikiEntryCount = count
-        case .bm2dx: bm2dxEntryCount = count
-        case .wikiDdr: ddrSongMetaCount = count
+    private func refreshCounts() async {
+        let textageEntries = await fetcher.textageChartCount()
+        let textageScores = await TextageScoreStore.shared.count()
+        let sdvxInEntries = await sdvxFetcher.sdvxInChartCount()
+        let bemaniWikiEntries = await fetcher.bemaniWikiSongCount()
+        let ddrSongMetas = await ddrMetaImporter.songMetaCount()
+        let bm2dxEntries = await fetcher.chartRadarDataCount()
+        withAnimation(.smooth.speed(2.0)) {
+            textageEntryCount = textageEntries
+            textageScoreCount = textageScores
+            sdvxInEntryCount = sdvxInEntries
+            bemaniWikiEntryCount = bemaniWikiEntries
+            ddrSongMetaCount = ddrSongMetas
+            bm2dxEntryCount = bm2dxEntries
         }
     }
 }

@@ -12,6 +12,7 @@ struct CapturedPlayScoreView: View {
     @State private var chartRadarData: ChartRadarData?
     @State private var hasLoadedSongInfo: Bool = false
     @State private var textageDestination: TextageDestination?
+    @State private var noteChartRequest: IIDXNoteChartRequest?
     @State private var communitySnapshot: LampChartSnapshot?
     @State private var communitySource: String = LampServer.currentSource
 
@@ -71,10 +72,13 @@ struct CapturedPlayScoreView: View {
                     songTitle: chartTitle,
                     level: play.level,
                     playType: play.playType,
-                    chartRadarData: chartRadarData
-                ) { legacyURL, chartViewerURL in
-                    textageDestination = TextageDestination(legacyURL: legacyURL, chartViewerURL: chartViewerURL)
-                }
+                    chartRadarData: chartRadarData,
+                    songRecord: matchedRecord,
+                    onOpenNoteChart: { noteChartRequest = $0 },
+                    onOpenTextage: { legacyURL, chartViewerURL in
+                        textageDestination = TextageDestination(legacyURL: legacyURL, chartViewerURL: chartViewerURL)
+                    }
+                )
             }
         }
         .listStyle(.plain)
@@ -98,6 +102,9 @@ struct CapturedPlayScoreView: View {
         .toolbar(.hidden, for: .bottomBar)
         .navigationDestination(item: $textageDestination) { destination in
             TextageViewer(legacyURL: destination.legacyURL, chartViewerURL: destination.chartViewerURL)
+        }
+        .navigationDestination(item: $noteChartRequest) { request in
+            IIDXNoteChartView(request: request)
         }
         .task(id: play.id) { await loadSongInfo() }
         .loadLampSnapshot(

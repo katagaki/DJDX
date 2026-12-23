@@ -9,6 +9,8 @@ struct IIDXChartInfoSections: View {
     var playType: IIDXPlayType
     var chartRadarData: ChartRadarData?
     var scoreHistory: IIDXScoreHistoryData?
+    var songRecord: IIDXSongRecord?
+    var onOpenNoteChart: (IIDXNoteChartRequest) -> Void
     var onOpenTextage: (URL?, URL?) -> Void
 
     @State private var textageChart: TextageChart?
@@ -60,10 +62,19 @@ struct IIDXChartInfoSections: View {
     }
 
     private func loadChartInfo() async {
-        guard level != .beginner else { return }
         textageChart = await fetcher.textageChart(title: songTitle)
         textageChartViewerChart = await fetcher.textageChartViewerChart(title: songTitle)
         await reloadChartTraits()
+    }
+
+    private var noteChartRequest: IIDXNoteChartRequest? {
+        var request = IIDXNoteChartRequest(textageChart: textageChart, chartViewerChart: textageChartViewerChart,
+                                           level: level, playType: playType)
+        request?.songTitle = songTitle
+        request?.songVersion = songRecord?.version ?? ""
+        request?.genre = songRecord?.genre ?? ""
+        request?.artist = songRecord?.artist ?? ""
+        return request
     }
 
     private var isChartTraitsAvailable: Bool {
@@ -89,6 +100,15 @@ struct IIDXChartInfoSections: View {
                 chartActionLabel(image: Image(.listIconYouTube), label: "YouTube")
             }
             .buttonStyle(.plain)
+            if let request = noteChartRequest {
+                Divider()
+                Button {
+                    onOpenNoteChart(request)
+                } label: {
+                    chartActionLabel(image: Image(systemName: "play.square.stack"), label: "Scores.Viewer.OpenNoteChart")
+                }
+                .buttonStyle(.plain)
+            }
             if level != .beginner, textageChart != nil || textageChartViewerChart != nil {
                 switch playType {
                 case .single:
