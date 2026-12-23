@@ -79,9 +79,12 @@ struct IIDXNoteChartPlayerView: View {
         }
 
         if laneCover > 0.0 {
-            context.fill(Path(CGRect(x: x, y: 0.0, width: width, height: judgeLine * laneCover)),
-                         with: .linearGradient(Gradient(colors: [Color(white: 0.12), Color(white: 0.2)]),
-                                               startPoint: .zero, endPoint: CGPoint(x: 0.0, y: judgeLine * laneCover)))
+            let coverHeight = judgeLine * laneCover
+            context.fill(Path(CGRect(x: x, y: 0.0, width: width, height: coverHeight)),
+                         with: .linearGradient(Gradient(colors: [Color.accent.mix(with: .black, by: 0.85),
+                                                                 Color.accent.mix(with: .black, by: 0.5)]),
+                                               startPoint: .zero, endPoint: CGPoint(x: 0.0, y: coverHeight)))
+            context.fill(Path(CGRect(x: x, y: coverHeight - 2.0, width: width, height: 2.0)), with: .color(.accent))
         }
         context.fill(Path(CGRect(x: x, y: judgeLine - 1.0, width: width, height: 3.0)), with: .color(.red))
         drawKeys(renderer, in: context, top: judgeLine + 4.0, time: time)
