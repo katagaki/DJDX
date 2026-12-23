@@ -14,11 +14,6 @@ final class IIDXNoteChartClicker {
     private var feedTask: Task<Void, Never>?
     private var isSessionActive = false
 
-    init() {
-        engine.attach(player)
-        engine.connect(player, to: engine.mainMixerNode, format: format)
-    }
-
     func start(chart: IIDXNoteChart, playback: IIDXNoteChartPlayback, separatesScratches: Bool) {
         halt()
         guard playback.isPlaying, activate() else { return }
@@ -53,13 +48,13 @@ final class IIDXNoteChartClicker {
     func halt() {
         feedTask?.cancel()
         feedTask = nil
-        player.stop()
+        if isSessionActive { player.stop() }
     }
 
     func shutDown() {
         halt()
-        engine.stop()
         guard isSessionActive else { return }
+        engine.stop()
         isSessionActive = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
@@ -72,6 +67,10 @@ final class IIDXNoteChartClicker {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, options: .mixWithOthers)
             try session.setActive(true)
+            if player.engine == nil {
+                engine.attach(player)
+                engine.connect(player, to: engine.mainMixerNode, format: format)
+            }
             isSessionActive = true
             try engine.start()
             return true
