@@ -12,7 +12,6 @@ struct IIDXNoteChartRenderer {
     private static let whiteWeight: CGFloat = 36.0
     private static let blueWeight: CGFloat = 28.0
     private static let sideGapWeight: CGFloat = 20.0
-    private static let noteHeightWeight: CGFloat = 10.0
 
     let columns: [Column]
     let laneMap: [Int]
@@ -22,7 +21,8 @@ struct IIDXNoteChartRenderer {
     let bounds: ClosedRange<CGFloat>
     let noteHeight: CGFloat
 
-    init(chart: IIDXNoteChart, laneMap: [Int], playSide: IIDXPlaySide, x: CGFloat, width: CGFloat) {
+    init(chart: IIDXNoteChart, laneMap: [Int], playSide: IIDXPlaySide,
+         noteThickness: IIDXNoteChartNoteThickness, x: CGFloat, width: CGFloat) {
         self.chart = chart
         self.laneMap = laneMap
         taps = chart.notes.filter { $0.endTick == nil }
@@ -40,7 +40,7 @@ struct IIDXNoteChartRenderer {
             return Self.isWhiteKey(lane) ? Self.whiteWeight : Self.blueWeight
         }
         let unit = width / lanes.reduce(0.0) { $0 + weight($1) }
-        noteHeight = Self.noteHeightWeight * unit
+        noteHeight = noteThickness.weight * unit
         var position = x
         var columns: [Column] = []
         for lane in lanes {

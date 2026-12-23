@@ -22,6 +22,7 @@ struct IIDXNoteChartView: View {
     @AppStorage("NoteChart.Mode") private var mode: Mode = .player
     @AppStorage("NoteChart.HiSpeed") private var hiSpeed: Double = 3.0
     @AppStorage("NoteChart.SheetSpacing") private var sheetSpacing: Double = 1.0
+    @AppStorage("NoteChart.NoteThickness") private var noteThickness: IIDXNoteChartNoteThickness = .regular
     @AppStorage("NoteChart.LaneCover") private var laneCover: Double = 0.0
     @AppStorage("NoteChart.Click") private var isClickEnabled: Bool = false
     @AppStorage("NoteChart.ClickScratch") private var isScratchClickSeparate: Bool = true
@@ -43,10 +44,10 @@ struct IIDXNoteChartView: View {
                     switch mode {
                     case .player:
                         IIDXNoteChartPlayerView(chart: chart, playback: playback, laneMap: laneMap, playSide: playSide,
-                                                hiSpeed: hiSpeed, laneCover: laneCover)
+                                                noteThickness: noteThickness, hiSpeed: hiSpeed, laneCover: laneCover)
                     case .sheet:
                         IIDXNoteChartSheetView(chart: chart, playback: playback, laneMap: laneMap, playSide: playSide,
-                                               spacing: sheetSpacing) {
+                                               noteThickness: noteThickness, spacing: sheetSpacing) {
                             mode = .player
                         }
                     }
@@ -210,7 +211,8 @@ struct IIDXNoteChartView: View {
             }
             .popover(isPresented: $isPresentingSettings) {
                 IIDXNoteChartSettings(mode: mode, playType: request.playType, playback: playback,
-                                      playSide: $playSide, arrangement: $arrangement, laneCover: $laneCover,
+                                      playSide: $playSide, arrangement: $arrangement,
+                                      noteThickness: $noteThickness, laneCover: $laneCover,
                                       isClickEnabled: $isClickEnabled,
                                       isScratchClickSeparate: $isScratchClickSeparate) {
                     laneMap = arrangement.laneMap()

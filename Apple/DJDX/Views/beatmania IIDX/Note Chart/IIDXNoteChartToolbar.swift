@@ -59,6 +59,7 @@ struct IIDXNoteChartSettings: View {
     let playback: IIDXNoteChartPlayback
     @Binding var playSide: IIDXPlaySide
     @Binding var arrangement: IIDXNoteChartArrangement
+    @Binding var noteThickness: IIDXNoteChartNoteThickness
     @Binding var laneCover: Double
     @Binding var isClickEnabled: Bool
     @Binding var isScratchClickSeparate: Bool
@@ -87,6 +88,14 @@ struct IIDXNoteChartSettings: View {
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                 }
+            }
+            section("NoteChart.NoteThickness") {
+                Picker("NoteChart.NoteThickness", selection: $noteThickness) {
+                    ForEach(IIDXNoteChartNoteThickness.allCases) { option in
+                        Text(option.label).tag(option)
+                    }
+                }
+                .pickerStyle(.segmented)
             }
             if mode == .player { playerSettings }
         }

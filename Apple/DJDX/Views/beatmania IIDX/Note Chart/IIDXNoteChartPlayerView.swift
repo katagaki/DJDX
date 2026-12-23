@@ -6,6 +6,7 @@ struct IIDXNoteChartPlayerView: View {
     let playback: IIDXNoteChartPlayback
     let laneMap: [Int]
     let playSide: IIDXPlaySide
+    let noteThickness: IIDXNoteChartNoteThickness
     let hiSpeed: Double
     let laneCover: Double
 
@@ -31,7 +32,8 @@ struct IIDXNoteChartPlayerView: View {
         GeometryReader { geometry in
             let width = min(geometry.size.width, chart.playType == .double ? 720.0 : 420.0)
             let renderer = IIDXNoteChartRenderer(chart: chart, laneMap: laneMap, playSide: playSide,
-                                                 x: (geometry.size.width - width) / 2.0, width: width)
+                                             noteThickness: noteThickness,
+                                             x: (geometry.size.width - width) / 2.0, width: width)
             TimelineView(.animation(paused: !playback.isPlaying)) { timeline in
                 let time = playback.time(at: timeline.date)
                 Canvas { context, size in
