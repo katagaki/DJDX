@@ -78,8 +78,8 @@ struct IIDXNoteChartPlayerView: View {
                          at: CGPoint(x: x + 4.0, y: y(tempo.tick) - 2.0), anchor: .bottomLeading)
         }
 
+        let coverHeight = judgeLine * laneCover
         if laneCover > 0.0 {
-            let coverHeight = judgeLine * laneCover
             context.fill(Path(CGRect(x: x, y: 0.0, width: width, height: coverHeight)),
                          with: .linearGradient(Gradient(colors: [Color.accent.mix(with: .black, by: 0.85),
                                                                  Color.accent.mix(with: .black, by: 0.5)]),
@@ -89,11 +89,23 @@ struct IIDXNoteChartPlayerView: View {
         context.fill(Path(CGRect(x: x, y: judgeLine - 1.0, width: width, height: 3.0)), with: .color(.red))
         drawKeys(renderer, in: context, top: judgeLine + 4.0, time: time)
 
-        let greenNumber = Int(Self.greenNumberAtUnitSpeed / (chart.tempo(atTick: now).bpm * playback.rate * hiSpeed)
-                              * (1.0 - laneCover))
-        context.draw(Text(verbatim: String(greenNumber)).font(.title3.weight(.bold).monospacedDigit())
-            .foregroundStyle(.green),
-                     at: CGPoint(x: x + width / 2.0, y: judgeLine * laneCover + 6.0), anchor: .top)
+        drawGreenNumber(in: context, bpm: chart.tempo(atTick: now).bpm, centerX: x + width / 2.0, coverHeight: coverHeight)
+    }
+
+    private func drawGreenNumber(in context: GraphicsContext, bpm: Double, centerX: CGFloat, coverHeight: CGFloat) {
+        let greenNumber = Int(Self.greenNumberAtUnitSpeed / (bpm * playback.rate * hiSpeed) * (1.0 - laneCover))
+        let text = context.resolve(Text(verbatim: String(greenNumber)).font(.title3.weight(.bold).monospacedDigit())
+            .foregroundStyle(.green))
+        let size = text.measure(in: CGSize(width: CGFloat.infinity, height: CGFloat.infinity))
+        let padding: CGFloat = 6.0
+        if coverHeight >= size.height + padding * 2.0 {
+            context.draw(text, at: CGPoint(x: centerX, y: coverHeight - padding), anchor: .bottom)
+        } else {
+            let backing = CGRect(x: centerX - size.width / 2.0 - padding, y: coverHeight + padding,
+                                 width: size.width + padding * 2.0, height: size.height)
+            context.fill(Path(roundedRect: backing, cornerRadius: padding), with: .color(.black.opacity(0.75)))
+            context.draw(text, at: CGPoint(x: backing.midX, y: backing.midY))
+        }
     }
 
     private func drawKeys(_ renderer: IIDXNoteChartRenderer, in context: GraphicsContext, top: CGFloat, time: Double) {
