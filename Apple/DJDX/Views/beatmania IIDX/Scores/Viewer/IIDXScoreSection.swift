@@ -46,10 +46,6 @@ struct IIDXScoreSection: View {
             songRecord: songRecord,
             onOpenNoteChart: { request in
                 navigationManager.push(ScoresPath.noteChart(request))
-            },
-            onOpenTextage: { legacyURL, chartViewerURL in
-                navigationManager.push(ScoresPath.textageViewer(legacyURL: legacyURL,
-                                                                chartViewerURL: chartViewerURL))
             }
         )
     }
