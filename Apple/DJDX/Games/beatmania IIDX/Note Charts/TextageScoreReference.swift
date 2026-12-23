@@ -26,13 +26,14 @@ extension IIDXNoteChartRequest {
 
     init?(textageChart: TextageChart?, chartViewerChart: TextageChartViewerChart?,
           level: IIDXLevel, playType: IIDXPlayType) {
-        if let textageChart, textageChart.hasChart(for: level, playType: playType) {
-            self.init(reference: TextageScoreReference(version: textageChart.version, tag: textageChart.tag),
-                      level: level, difficulty: textageChart.level(for: level, playType: playType),
-                      playType: playType)
-        } else if let chartViewerChart, chartViewerChart.hasChart(for: level, playType: playType) {
+        if let chartViewerChart, chartViewerChart.hasChart(for: level, playType: playType) {
             self.init(reference: TextageScoreReference(version: chartViewerChart.version, tag: chartViewerChart.songId),
                       level: level, difficulty: chartViewerChart.level(for: level, playType: playType),
+                      playType: playType)
+        } else if let textageChart, textageChart.hasChart(for: level, playType: playType),
+                  chartViewerChart == nil || chartViewerChart?.songId == textageChart.tag {
+            self.init(reference: TextageScoreReference(version: textageChart.version, tag: textageChart.tag),
+                      level: level, difficulty: textageChart.level(for: level, playType: playType),
                       playType: playType)
         } else {
             return nil
