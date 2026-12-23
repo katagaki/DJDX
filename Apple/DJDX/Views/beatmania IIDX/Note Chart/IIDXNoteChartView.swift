@@ -155,7 +155,7 @@ struct IIDXNoteChartView: View {
         HStack(spacing: 8.0) {
             LevelBadge(name: request.level.chartName, level: String(request.difficulty),
                        tint: request.level.chartColor, layout: .compact)
-            IIDXPlayTypeBadge(playType: request.playType, size: 13.0)
+            IIDXPlayTypeBadge(playType: request.playType, size: 8.0)
             Spacer(minLength: 0.0)
             Text("NoteChart.BPM.\(bpmText(chart))")
             Text("NoteChart.Notes.\(chart.noteCount)")
