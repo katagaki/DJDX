@@ -126,13 +126,8 @@ struct NewEntryDetailView<Entry: IIDXNewEntry>: View {
                     .padding(.bottom, 20.0)
                     if isLoaded {
                         ForEach(displayedEntries) { entry in
-                            NavigationLink {
-                                IIDXScoreViewer(
-                                    songRecord: entry.songRecord,
-                                    noteCount: noteCount,
-                                    initialLevel: entry.level
-                                )
-                            } label: {
+                            NavigationLink(value: ScoresPath.scoreViewer(songRecord: entry.songRecord,
+                                                                         initialLevel: entry.level)) {
                                 IIDXScoreRow(
                                     namespace: namespace,
                                     songRecord: entry.songRecord,
