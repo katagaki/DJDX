@@ -40,7 +40,6 @@ struct IIDXNoteChartView: View {
         Group {
             if let chart {
                 VStack(spacing: 0.0) {
-                    header
                     switch mode {
                     case .player:
                         IIDXNoteChartPlayerView(chart: chart, playback: playback, laneMap: laneMap, playSide: playSide,
@@ -59,6 +58,7 @@ struct IIDXNoteChartView: View {
                             .padding(.bottom, 8.0)
                     }
                 }
+                .padding(.top, 8.0)
             } else if let loadError {
                 ContentUnavailableView {
                     Label("NoteChart.Error.Title", systemImage: "music.note.list")
@@ -80,6 +80,8 @@ struct IIDXNoteChartView: View {
         .navigationTitle("NoteChart.Title")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) { badges }
+                .sharedBackgroundVisibility(.hidden)
             ToolbarItem(placement: .principal) { title }
             ToolbarItem(placement: .topBarTrailing) { modeButton }
             if chart != nil { bottomToolbar }
@@ -156,14 +158,14 @@ struct IIDXNoteChartView: View {
         .disabled(chart == nil)
     }
 
-    private var header: some View {
-        HStack(spacing: 8.0) {
-            LevelBadge(name: request.level.chartName, level: String(request.difficulty),
+    private var badges: some View {
+        VStack(alignment: .leading, spacing: 3.0) {
+            LevelBadge(name: String(request.level.chartName.prefix(1)), level: String(request.difficulty),
                        tint: request.level.chartColor, layout: .compact)
+                .accessibilityLabel(Text(verbatim: "\(request.level.chartName) \(request.difficulty)"))
             IIDXPlayTypeBadge(playType: request.playType, size: 8.0)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8.0)
+        .fixedSize()
     }
 
     // MARK: Toolbar
