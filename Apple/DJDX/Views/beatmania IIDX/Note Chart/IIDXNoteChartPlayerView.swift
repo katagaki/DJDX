@@ -39,6 +39,7 @@ struct IIDXNoteChartPlayerView: View {
                     draw(renderer, in: context, size: size, time: time)
                 }
             }
+            .environment(\.colorScheme, .dark)
             .contentShape(.rect)
             .onTapGesture { playback.togglePlayback() }
             .gesture(scrubGesture(height: geometry.size.height - Self.keyHeight))
@@ -57,6 +58,9 @@ struct IIDXNoteChartPlayerView: View {
         func y(_ tick: Double) -> CGFloat {
             judgeLine - (tick - now) / visibleTicks * judgeLine
         }
+        context.fill(Path(CGRect(x: renderer.bounds.lowerBound, y: 0.0,
+                                 width: renderer.bounds.upperBound - renderer.bounds.lowerBound, height: size.height)),
+                     with: .color(.black))
         renderer.drawLanes(in: context, top: 0.0, bottom: judgeLine)
         renderer.drawGrid(in: context, ticks: ticks, y: y)
         renderer.drawNotes(in: context, ticks: ticks, y: y)

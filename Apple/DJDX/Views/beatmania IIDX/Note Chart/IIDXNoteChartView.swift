@@ -14,6 +14,7 @@ struct IIDXNoteChartView: View {
         let separatesScratches: Bool
     }
 
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
 
     let request: IIDXNoteChartRequest
@@ -75,8 +76,6 @@ struct IIDXNoteChartView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.black)
-        .environment(\.colorScheme, .dark)
         .navigationTitle("NoteChart.Title")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -87,7 +86,6 @@ struct IIDXNoteChartView: View {
             if chart != nil { bottomToolbar }
         }
         .toolbar(.hidden, for: .tabBar)
-        .preferredColorScheme(.dark)
         .task { await load(isRefreshing: false) }
         .onChange(of: mode) { _, newValue in
             if newValue == .sheet { playback.pause() }
@@ -126,9 +124,10 @@ struct IIDXNoteChartView: View {
                 .fontWeight(.heavy)
                 .fontWidth(.compressed)
                 .foregroundStyle(iidxVersion.rowTitleTextColor(for: request.songVersion, level: request.level,
-                                                               colorScheme: .dark))
+                                                               colorScheme: colorScheme))
                 .strokeText(color: iidxVersion.rowTitleStrokeColor(for: request.songVersion, level: request.level,
-                                                                   colorScheme: .dark), width: 0.35)
+                                                                   colorScheme: colorScheme),
+                            width: colorScheme == .light ? 0.5 : 0.35)
             caption(request.artist)
         }
         .lineLimit(1)

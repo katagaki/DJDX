@@ -42,9 +42,9 @@ struct IIDXNoteChartSeekBar: View {
             let progress = chart.duration > 0.0 ? min(max(time / chart.duration, 0.0), 1.0) : 0.0
             ZStack(alignment: .leading) {
                 Rectangle()
-                    .fill(.white.opacity(0.25))
+                    .fill(.primary.opacity(0.2))
                 Rectangle()
-                    .fill(.white.opacity(isScrubbing ? 1.0 : 0.7))
+                    .fill(.primary.opacity(isScrubbing ? 1.0 : 0.7))
                     .frame(width: geometry.size.width * progress)
             }
             .frame(height: isScrubbing ? 14.0 : 7.0)
@@ -69,7 +69,7 @@ struct IIDXNoteChartSeekBar: View {
             Text(verbatim: "-\(timeText(max(chart.duration.rounded(.down) - time.rounded(.down), 0.0)))")
         }
         .font(.caption2.weight(.semibold).monospacedDigit())
-        .foregroundStyle(.white.opacity(isScrubbing ? 1.0 : 0.5))
+        .foregroundStyle(.primary.opacity(isScrubbing ? 1.0 : 0.5))
         .accessibilityHidden(true)
     }
 
@@ -95,7 +95,7 @@ struct IIDXNoteChartSeekBar: View {
         } label: {
             Image(systemName: systemImage)
                 .font(.subheadline)
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .frame(width: 36.0, height: Self.trackAreaHeight)
                 .contentShape(.rect.inset(by: -8.0))
         }

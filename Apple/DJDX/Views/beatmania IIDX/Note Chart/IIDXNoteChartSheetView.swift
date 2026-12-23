@@ -91,13 +91,15 @@ struct IIDXNoteChartSheetView: View {
         return Canvas { context, size in
             func y(_ tick: Double) -> CGFloat { size.height - (tick - page.start) * scale }
             let ticks = page.start...page.end.nextDown
+            context.fill(Path(CGRect(x: Self.gutter, y: y(page.end), width: columnWidth, height: size.height - y(page.end))),
+                         with: .color(.black))
             renderer.drawLanes(in: context, top: y(page.end), bottom: size.height)
             renderer.drawGrid(in: context, ticks: ticks, y: y)
             renderer.drawNotes(in: clipped(context, top: y(page.end), size: size), ticks: ticks,
                                maximumNoteHeight: max(24.0 * scale * 0.9, 2.5), y: y)
             for measure in page.measures where measure.tick >= page.start {
                 context.draw(Text(verbatim: String(measure.number)).font(.caption2.monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.7)),
+                    .foregroundStyle(Color.secondary),
                              at: CGPoint(x: Self.gutter - 4.0, y: y(measure.tick) - 1.0), anchor: .bottomTrailing)
             }
             for tempo in chart.tempos.dropFirst() where ticks.contains(tempo.tick) {
