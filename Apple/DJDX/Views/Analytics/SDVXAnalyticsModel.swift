@@ -27,6 +27,7 @@ final class SDVXAnalyticsModel {
     nonisolated static let trackedClearTypes: [String] = [
         SDVXClearType.complete.rawValue,
         SDVXClearType.excessive.rawValue,
+        SDVXClearType.maxxive.rawValue,
         SDVXClearType.ultimateChain.rawValue,
         SDVXClearType.perfectUltimateChain.rawValue
     ]

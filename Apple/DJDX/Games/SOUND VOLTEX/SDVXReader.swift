@@ -155,7 +155,7 @@ actor SDVXReader {
         record.title = row[DB.srTitle]
         record.difficulty = row[DB.srDifficulty]
         record.level = row[DB.srLevel]
-        record.clearType = row[DB.srClearType]
+        record.clearType = SDVXClearType.normalized(row[DB.srClearType])
         record.grade = row[DB.srGrade]
         record.highScore = row[DB.srHighScore]
         record.exScore = row[DB.srEXScore]
@@ -197,7 +197,7 @@ actor SDVXReader {
             let record = SDVXSongRecord()
             record.level = row[DB.srLevel]
             record.highScore = row[DB.srHighScore]
-            record.clearType = row[DB.srClearType]
+            record.clearType = SDVXClearType.normalized(row[DB.srClearType])
             record.grade = row[DB.srGrade]
             recordsByGroup[row[DB.srImportGroupID], default: []].append(record)
         }
