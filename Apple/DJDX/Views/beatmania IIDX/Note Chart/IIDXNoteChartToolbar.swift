@@ -10,7 +10,7 @@ struct IIDXNoteChartStepper: View {
     var body: some View {
         HStack(spacing: 0.0) {
             button(systemImage: "minus", delta: -step)
-            VStack(spacing: 0.0) {
+            VStack(spacing: 2.0) {
                 Text(title)
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
@@ -20,6 +20,7 @@ struct IIDXNoteChartStepper: View {
             }
             .fixedSize()
             .frame(minWidth: 56.0)
+            .padding(.horizontal, 8.0)
             button(systemImage: "plus", delta: step)
         }
         .buttonStyle(.plain)
