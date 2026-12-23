@@ -98,12 +98,12 @@ struct IIDXNoteChartRenderer {
             guard let endTick = hold.endTick, hold.tick <= ticks.upperBound, endTick >= ticks.lowerBound,
                   let column = column(for: hold) else { continue }
             let start = y(max(hold.tick, ticks.lowerBound))
-            let end = y(endTick)
+            let end = y(min(endTick, ticks.upperBound))
             let color = Self.color(lane: column.lane)
             context.fill(Path(CGRect(x: column.x + 2.0, y: end, width: column.width - 4.0, height: max(start - end, 0.0))),
                          with: .color(color.opacity(0.45)))
             if hold.tick >= ticks.lowerBound { drawNote(in: context, column: column, y: start, height: noteHeight) }
-            drawNote(in: context, column: column, y: end, height: noteHeight)
+            if endTick <= ticks.upperBound { drawNote(in: context, column: column, y: end, height: noteHeight) }
         }
         for index in firstTap(atOrAfter: ticks.lowerBound)..<taps.count {
             let tap = taps[index]
