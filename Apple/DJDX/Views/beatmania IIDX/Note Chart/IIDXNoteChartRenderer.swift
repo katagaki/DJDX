@@ -12,6 +12,7 @@ struct IIDXNoteChartRenderer {
     private static let whiteWeight: CGFloat = 36.0
     private static let blueWeight: CGFloat = 28.0
     private static let sideGapWeight: CGFloat = 20.0
+    private static let noteHeightWeight: CGFloat = 10.0
 
     let columns: [Column]
     let laneMap: [Int]
@@ -19,6 +20,7 @@ struct IIDXNoteChartRenderer {
     let holds: [IIDXNoteChart.Note]
     let chart: IIDXNoteChart
     let bounds: ClosedRange<CGFloat>
+    let noteHeight: CGFloat
 
     init(chart: IIDXNoteChart, laneMap: [Int], playSide: IIDXPlaySide, x: CGFloat, width: CGFloat) {
         self.chart = chart
@@ -38,6 +40,7 @@ struct IIDXNoteChartRenderer {
             return Self.isWhiteKey(lane) ? Self.whiteWeight : Self.blueWeight
         }
         let unit = width / lanes.reduce(0.0) { $0 + weight($1) }
+        noteHeight = Self.noteHeightWeight * unit
         var position = x
         var columns: [Column] = []
         for lane in lanes {
@@ -88,8 +91,9 @@ struct IIDXNoteChartRenderer {
         }
     }
 
-    func drawNotes(in context: GraphicsContext, ticks: ClosedRange<Double>, noteHeight: CGFloat,
+    func drawNotes(in context: GraphicsContext, ticks: ClosedRange<Double>, maximumNoteHeight: CGFloat = .infinity,
                    y: (Double) -> CGFloat) {
+        let noteHeight = min(noteHeight, maximumNoteHeight)
         for hold in holds {
             guard let endTick = hold.endTick, hold.tick <= ticks.upperBound, endTick >= ticks.lowerBound,
                   let column = column(for: hold) else { continue }

@@ -15,7 +15,6 @@ struct IIDXNoteChartPlayerView: View {
     private static let visibleTicksAtUnitSpeed = 464.0
     private static let greenNumberAtUnitSpeed = 174_000.0
     private static let keyHeight: CGFloat = 34.0
-    private static let noteHeight: CGFloat = 8.0
 
     var body: some View {
         VStack(spacing: 0.0) {
@@ -59,7 +58,7 @@ struct IIDXNoteChartPlayerView: View {
         }
         renderer.drawLanes(in: context, top: 0.0, bottom: judgeLine)
         renderer.drawGrid(in: context, ticks: ticks, y: y)
-        renderer.drawNotes(in: context, ticks: ticks, noteHeight: Self.noteHeight, y: y)
+        renderer.drawNotes(in: context, ticks: ticks, y: y)
 
         let x = renderer.bounds.lowerBound
         let width = renderer.bounds.upperBound - x

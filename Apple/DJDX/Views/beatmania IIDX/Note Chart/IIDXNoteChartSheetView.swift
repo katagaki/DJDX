@@ -90,11 +90,10 @@ struct IIDXNoteChartSheetView: View {
         return Canvas { context, size in
             func y(_ tick: Double) -> CGFloat { size.height - (tick - page.start) * scale }
             let ticks = page.start...page.end.nextDown
-            let noteHeight = min(max(24.0 * scale * 0.9, 2.5), 8.0)
             renderer.drawLanes(in: context, top: y(page.end), bottom: size.height)
             renderer.drawGrid(in: context, ticks: ticks, y: y)
             renderer.drawNotes(in: clipped(context, top: y(page.end), size: size), ticks: ticks,
-                               noteHeight: noteHeight, y: y)
+                               maximumNoteHeight: max(24.0 * scale * 0.9, 2.5), y: y)
             for measure in page.measures where measure.tick >= page.start {
                 context.draw(Text(verbatim: String(measure.number)).font(.caption2.monospacedDigit())
                     .foregroundStyle(.white.opacity(0.7)),
