@@ -20,6 +20,7 @@ struct SDVXSessionTests {
         unmatchedSongNeedsReview()
         levelDigitsOverrideText()
         crashKeepsDisplayedScore()
+        incompleteReadingsNeedReview()
         importsAreNotMutated()
         bestsAreReconciledIndependently()
         capturesNeedingReviewAreIgnored()
@@ -150,6 +151,14 @@ struct SDVXSessionTests {
         expect(crash.confidence >= 0.6, "A clean crash must not need review")
     }
 
+    static func incompleteReadingsNeedReview() {
+        let judgments = SDVXJudgements(sCritical: 1500, critical: 90, near: 8, error: 2)
+        expect(parse(judgments, chart: "").confidence < 0.6, "An unread chart must need review")
+        expect(parse(judgments, gauge: "VARIATIVE RATE").confidence < 0.6, "An unknown gauge must need review")
+        expect(parse(judgments, chain: 154).confidence < 0.6, "An impossible chain must need review")
+        expect(parse(judgments, title: "[-/E>", chart: "EXH 18.6").confidence < 0.6, "A noise title must need review")
+    }
+
     static func regions(_ judgments: SDVXJudgements) -> [DetectedRegion] {
         [
             ("chip_scritical", judgments.sCritical - 300), ("long_scritical", 200), ("tsumami_scritical", 100),
@@ -176,7 +185,8 @@ struct SDVXSessionTests {
         ]
         return SDVXResultParser.parse(regions: regions(judgments) + texts, songs: [
             SDVXSongCandidate(title: "Song Title", levels: ["m": "18"]),
-            SDVXSongCandidate(title: "Another Chart", levels: ["m": "17"])
+            SDVXSongCandidate(title: "Another Chart", levels: ["m": "17"]),
+            SDVXSongCandidate(title: "[E]", levels: ["m": "17"])
         ])
     }
 

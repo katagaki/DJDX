@@ -68,7 +68,17 @@ enum SDVXResultParser {
             parse.songTitle = texts["song_title"]?.components(separatedBy: "\n").first
         }
         parse.confidence = min(solution?.confidence ?? 0.0, title.confidence)
+        let isChartRead = label.difficulty != .unknown && !parse.level.isEmpty
+        if !isChartRead || parse.clearType == .unknown || !isChainPlausible(parse) {
+            parse.confidence = min(parse.confidence, 0.5)
+        }
         return parse
+    }
+
+    private static func isChainPlausible(_ parse: SDVXResultParse) -> Bool {
+        let error = parse.judgements.error
+        let hits = parse.judgements.total - error
+        return parse.maxChain <= hits && parse.maxChain * (error + 1) >= hits
     }
 
     // MARK: - Chart
@@ -166,7 +176,8 @@ enum SDVXResultParser {
         let isAmbiguous = ranked.dropFirst().first.map {
             $0.cost - best.cost < 0.04 && $0.song.key != best.song.key
         } ?? false
-        return (best.song, isAmbiguous ? 0.5 : 1.0 - best.ratio)
+        let isUnsupported = best.song.key.count == 1 && best.cost >= best.ratio
+        return (best.song, isAmbiguous || isUnsupported ? 0.5 : 1.0 - best.ratio)
     }
 
     private static func distance(needle: String, title: String) -> Double {
