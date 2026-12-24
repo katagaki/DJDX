@@ -51,7 +51,7 @@ jobs:
       - name: Build release AAB
         env:
           LAMP_SERVER_URL: ${{ secrets.LAMP_SERVER_URL }}
-        run: VERSION_CODE=$((GITHUB_RUN_NUMBER + 100)) ./gradlew bundleRelease
+        run: VERSION_CODE=$((GITHUB_RUN_NUMBER + 100)) ./gradlew bundleRelease --no-build-cache
 
       - name: Upload to Play Store (internal track)
         uses: r0adkll/upload-google-play@v1
