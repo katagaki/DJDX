@@ -111,7 +111,7 @@ Run build commands from inside the relevant folder.
 # Lamp
 
 - Run from `Lamp/`: `npm run db:migrate:local`, `npm run dev`, `npm test`, `npm run e2e`.
-  The client protocol is documented in `Lamp/README.md`.
+  The client protocol is documented in the Lamp section of `README.md`.
 - Never deploy (`wrangler deploy`, remote D1 migrations) unless explicitly asked.
 - The admin page (`Lamp/public/admin/`) is protected by Cloudflare Access in production.
 - `Lamp/.dev.vars`, `Lamp/.wrangler/` and `Lamp/node_modules/` are gitignored and must never be staged.
