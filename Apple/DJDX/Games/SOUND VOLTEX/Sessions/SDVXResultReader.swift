@@ -81,13 +81,16 @@ enum SDVXResultReader {
         async let numbersTask: [String: SDVXNumberRecognizer.Reading] = Task.detached(priority: .userInitiated) {
             SDVXNumberRecognizer.read(alignment.layout.numberFields, in: rectifier)
         }.value
+        async let levelTask = Task.detached(priority: .userInitiated) {
+            SDVXNumberRecognizer.readLevel(in: rectifier, minimumConfidence: minimumDigitConfidence)
+        }.value
         async let titleTask: String = recognizeTitle(in: rectifier)
         async let asciiTask: [String: [OCRLine]] = recognizeStackedASCII(in: rectifier)
 
-        let (numbers, titleJA, stacked) = await (numbersTask, titleTask, asciiTask)
+        let (numbers, level, titleJA, stacked) = await (numbersTask, levelTask, titleTask, asciiTask)
 
         var regions: [DetectedRegion] = []
-        regions.reserveCapacity(alignment.layout.numberFields.count + 5)
+        regions.reserveCapacity(alignment.layout.numberFields.count + 6)
 
         var fallbackNumbers: [String: CGRect] = [:]
         for (label, field) in alignment.layout.numberFields {
@@ -154,6 +157,10 @@ enum SDVXResultReader {
                                                    initialLines: stacked[difficultyLabel] ?? []) {
                 regions.append(region(difficultyLabel, chart.text, chart.field, 0.9))
             }
+        }
+
+        if let level {
+            regions.append(region("level", level.text, level.box, level.confidence))
         }
 
         if !fallbackNumbers.isEmpty {

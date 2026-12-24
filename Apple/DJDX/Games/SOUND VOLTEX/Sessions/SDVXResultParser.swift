@@ -77,8 +77,10 @@ enum SDVXResultParser {
         let match = difficulty(in: text ?? "")
         let rest = String(match.rest.map { digitConfusions[$0] ?? $0 })
         let bare = match.difficulty == .unknown ? bareLevel(in: text ?? "") : nil
-        let candidates = [digits, rest].compactMap { $0.flatMap(level) } + [bare].compactMap { $0 }
-        return (match.difficulty, candidates.filter { $0.contains(".") } + candidates.filter { !$0.contains(".") })
+        let candidates = [level(in: rest), bare].compactMap { $0 }
+        let measured = digits.flatMap(level).map { [$0] } ?? []
+        return (match.difficulty, measured + candidates.filter { $0.contains(".") }
+                + candidates.filter { !$0.contains(".") })
     }
 
     static func difficulty(in text: String) -> (difficulty: SDVXDifficulty, ratio: Double, rest: String) {
@@ -252,7 +254,7 @@ enum SDVXResultParser {
     private static func latinized(_ text: String) -> String {
         let lookalikes: [Character: Character] = [
             "А": "A", "В": "B", "Е": "E", "Н": "H", "І": "I", "К": "K", "М": "M", "О": "O",
-            "Р": "P", "С": "C", "Т": "T", "Х": "X", "×": "X"
+            "Р": "P", "С": "C", "Т": "T", "Х": "X", "×": "X", "Б": "6"
         ]
         return String(text.replacingOccurrences(of: "ı", with: "1").uppercased().map { lookalikes[$0] ?? $0 })
     }

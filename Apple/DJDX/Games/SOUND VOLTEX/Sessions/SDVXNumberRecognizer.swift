@@ -65,6 +65,27 @@ enum SDVXNumberRecognizer {
         return readings
     }
 
+    static func readLevel(in rectifier: SDVXResultRectifier,
+                          minimumConfidence: Float) -> (text: String, box: CGRect, confidence: Float)? {
+        let whole = Slots(first: CGPoint(x: 146.5, y: -278.3), pitch: 14.0, count: 2)
+        let tenth = Slots(first: CGPoint(x: 164.7, y: -277.2), pitch: 12.0, count: 1)
+        let integer = Slots(first: CGPoint(x: 155.0, y: -278.8), pitch: 14.0, count: 2)
+        let slots = [whole, tenth, integer]
+        guard let model, let results = try? predict(slots, in: rectifier, model: model),
+              results.count == slots.count else { return nil }
+        let readings = zip(results, slots).map { result, slots in
+            decode(result, slots: slots).flatMap { $0.confidence >= minimumConfidence ? $0 : nil }
+        }
+        // The game has no decimals below 17, and only 17.5 at 17.
+        if let whole = readings[0], let tenth = readings[1],
+           (18...20).contains(whole.value) || (whole.value == 17 && tenth.value == 5) {
+            return ("\(whole.value).\(tenth.value)", whole.box.union(tenth.box),
+                    min(whole.confidence, tenth.confidence))
+        }
+        guard let integer = readings[2], integer.digits == 2, (1...17).contains(integer.value) else { return nil }
+        return (String(integer.value), integer.box, integer.confidence)
+    }
+
     private static func slots(for label: String, field: CGRect) -> [(String, Slots)] {
         func slots(_ offsetX: CGFloat, _ offsetY: CGFloat, pitch: CGFloat, count: Int) -> Slots {
             Slots(first: CGPoint(x: field.minX + offsetX, y: field.minY + offsetY), pitch: pitch, count: count)

@@ -18,6 +18,7 @@ struct SDVXSessionTests {
         clearTypesFollowGauge()
         importedClearTypesAreRecognized()
         unmatchedSongNeedsReview()
+        levelDigitsOverrideText()
         importsAreNotMutated()
         bestsAreReconciledIndependently()
         capturesNeedingReviewAreIgnored()
@@ -132,6 +133,13 @@ struct SDVXSessionTests {
     static func unplayedCatalogEntryIsReplaced() {
         let merged = SDVXUnifiedScores.merge(imports: [imported(0, .noPlay)], plays: [play(9_800_000, .complete)])
         expect(merged.records.count == 1 && merged.records[0].highScore == 9_800_000, "Catalog entry is reused")
+    }
+
+    static func levelDigitsOverrideText() {
+        let judgments = SDVXJudgements(sCritical: 1500, critical: 90, near: 8, error: 2)
+        expect(parse(judgments, chart: "MXM 18.5", level: "18.6").level == "18.6", "Level digits must win over text")
+        expect(parse(judgments, chart: "MXM 18.б").level == "18.6", "A Cyrillic lookalike must be read as a digit")
+        expect(parse(judgments, chart: "MXM", level: "18.6").level == "18.6", "Level digits must fill a missing level")
     }
 
     static func regions(_ judgments: SDVXJudgements) -> [DetectedRegion] {
