@@ -24,6 +24,11 @@ object Routes {
     const val CHART_ANALYTICS = "analytics/chart/{game}/{detail}?param={param}"
     const val GOAL_DETAIL = "analytics/goals/{id}"
 
+    const val ACTIVE_SESSION = "sessions/active?capture={capture}"
+    const val SESSION_DETAIL = "sessions/detail/{id}"
+    const val CAPTURED_PLAY = "sessions/play/{id}"
+    const val CAPTURED_PLAY_EDITOR = "sessions/edit/{id}"
+
     const val IIDX_DETAIL_CLEAR_TYPE_OVERVIEW = "clearTypeOverview"
     const val IIDX_DETAIL_GRADE_BREAKDOWN = "gradeBreakdown"
     const val IIDX_DETAIL_CLEAR_TYPE_LEVEL = "clearTypeLevel"
@@ -70,6 +75,14 @@ object Routes {
         "analytics/iidx/$detail?param=${Uri.encode(param)}"
 
     fun goalDetail(id: String): String = "analytics/goals/${Uri.encode(id)}"
+
+    fun activeSession(isCapturing: Boolean = false): String = "sessions/active?capture=$isCapturing"
+
+    fun sessionDetail(id: String): String = "sessions/detail/$id"
+
+    fun capturedPlay(id: String): String = "sessions/play/$id"
+
+    fun capturedPlayEditor(id: String): String = "sessions/edit/$id"
 
     fun chartAnalytics(game: Game, detail: String, param: String = ""): String =
         "analytics/chart/${game.id}/$detail?param=${Uri.encode(param)}"

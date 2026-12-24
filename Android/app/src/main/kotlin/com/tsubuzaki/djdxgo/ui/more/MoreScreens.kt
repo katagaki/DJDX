@@ -41,6 +41,8 @@ private val attributions = listOf(
     Attribution("Kotlin Coroutines", "Apache License 2.0", "https://github.com/Kotlin/kotlinx.coroutines"),
     Attribution("kotlinx.serialization", "Apache License 2.0", "https://github.com/Kotlin/kotlinx.serialization"),
     Attribution("jsoup", "MIT License", "https://jsoup.org"),
+    Attribution("Google ML Kit", "ML Kit Terms of Service", "https://developers.google.com/ml-kit/terms"),
+    Attribution("ONNX Runtime", "MIT License", "https://github.com/microsoft/onnxruntime"),
     Attribution("Roboto Flex", "SIL Open Font License 1.1", "https://github.com/googlefonts/roboto-flex")
 )
 

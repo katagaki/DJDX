@@ -16,6 +16,7 @@ import com.tsubuzaki.djdxgo.data.notes.ChartNotesRepository
 import com.tsubuzaki.djdxgo.data.polarischord.PolarisChordRepository
 import com.tsubuzaki.djdxgo.data.profile.ProfileRepository
 import com.tsubuzaki.djdxgo.data.sdvx.SDVXRepository
+import com.tsubuzaki.djdxgo.data.sessions.PlaySessionStore
 import com.tsubuzaki.djdxgo.data.lamp.LampSnapshotStore
 import com.tsubuzaki.djdxgo.data.tierlist.TierListStore
 import com.tsubuzaki.djdxgo.widget.WidgetDataPublisher
@@ -50,6 +51,8 @@ class AppContainer(context: Context) {
 
     private val dataVersionState = MutableStateFlow(0)
     val dataVersion: StateFlow<Int> = dataVersionState.asStateFlow()
+
+    val playSessionStore = PlaySessionStore(context.applicationContext, externalDataDao, iidxRepository, dataVersion)
 
     private val importCompletedEvents = MutableSharedFlow<Unit>(
         extraBufferCapacity = 1,

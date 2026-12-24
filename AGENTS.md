@@ -56,7 +56,7 @@ Run build commands from inside the relevant folder.
   or any keystore.
 - Strings are localized in EN (default) and JA, split across per-module files
   (`strings.xml`, `strings_iidx.xml`, `strings_games.xml`, `strings_import.xml`,
-  `strings_analytics.xml`, `strings_external.xml`) in `values/` and `values-ja/`.
+  `strings_analytics.xml`, `strings_external.xml`, `strings_sessions.xml`) in `values/` and `values-ja/`.
 - All four web importers share one WebView structure (`ui/importer` + `importer/ImporterJavaScript.kt`).
   Changes to import behavior usually need applying to all four, and usually mirror the
   iOS importers in `Apple/`.
@@ -71,6 +71,8 @@ Run build commands from inside the relevant folder.
 - The Lamp server URL comes from the `LAMP_SERVER_URL` environment variable (or
   `lamp.serverUrl` in `local.properties`) as `BuildConfig.LAMP_SERVER_URL`. Android only
   reads community snapshots; uploads and reports need App Attest and are iOS-only.
+- Sessions (IIDX only) is in `data/sessions` and `ui/sessions`, a port of `Apple/DJDX/Games/beatmania IIDX/Sessions`.
+  It runs ONNX exports of the same models from `assets/sessions` and reads text with ML Kit.
 - `.github/workflows/android-deploy.yml` deploys to the Play Store internal track on
   pushes to `main` that touch `Android/**`.
 

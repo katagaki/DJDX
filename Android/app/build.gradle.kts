@@ -108,6 +108,11 @@ dependencies {
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.view)
 
+    // Result reading
+    implementation(libs.mlkit.text.recognition)
+    implementation(libs.mlkit.text.recognition.japanese)
+    implementation(libs.onnxruntime.android)
+
     // QR codes
     implementation(libs.zxing.core)
 

@@ -398,7 +398,8 @@ fun ChipGroup(title: String, modifier: Modifier = Modifier, content: @Composable
         CardLabel(title)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically
         ) {
             content()
         }
