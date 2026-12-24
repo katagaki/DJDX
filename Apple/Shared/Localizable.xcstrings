@@ -8130,7 +8130,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mirror"
+            "value" : "MIRROR"
           }
         },
         "ja" : {
@@ -8176,7 +8176,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Regular"
+            "value" : "REGULAR"
           }
         },
         "ja" : {

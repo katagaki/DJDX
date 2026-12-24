@@ -78,12 +78,7 @@ struct IIDXNoteChartSettings: View {
                 }
             }
             section("NoteChart.Arrangement") {
-                Picker("NoteChart.Arrangement", selection: $arrangement) {
-                    ForEach(IIDXNoteChartArrangement.allCases) { option in
-                        Text(option.label).tag(option)
-                    }
-                }
-                .pickerStyle(.segmented)
+                IIDXNoteChartArrangementPicker(arrangement: $arrangement)
             } accessory: {
                 if arrangement.isRandomized {
                     Button(action: onShuffle) {

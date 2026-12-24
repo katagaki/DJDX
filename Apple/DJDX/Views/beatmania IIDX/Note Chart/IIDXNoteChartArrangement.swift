@@ -9,7 +9,7 @@ enum IIDXNoteChartArrangement: String, CaseIterable, Identifiable {
 
     var id: Self { self }
 
-    var label: LocalizedStringKey {
+    var label: LocalizedStringResource {
         switch self {
         case .regular: "NoteChart.Arrangement.Regular"
         case .mirror: "NoteChart.Arrangement.Mirror"
