@@ -103,7 +103,7 @@ object ChartAnalytics {
     val sdvxClearKeys = SDVXClearType.sorted.filter { it != SDVXClearType.NO_PLAY }.map { it.value }
     val sdvxGradeKeys = SDVXGrade.sorted.map { it.value }
     val sdvxTrackedClearTypes = listOf(
-        SDVXClearType.COMPLETE, SDVXClearType.EXCESSIVE_COMPLETE,
+        SDVXClearType.COMPLETE, SDVXClearType.EXCESSIVE_COMPLETE, SDVXClearType.MAXXIVE_COMPLETE,
         SDVXClearType.ULTIMATE_CHAIN, SDVXClearType.PERFECT_ULTIMATE_CHAIN
     ).map { it.value }
     val sdvxTrackedGrades = listOf(

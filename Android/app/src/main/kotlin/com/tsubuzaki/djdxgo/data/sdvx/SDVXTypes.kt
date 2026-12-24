@@ -87,6 +87,7 @@ enum class SDVXDifficulty(val value: String) {
 enum class SDVXClearType(val value: String) {
     PERFECT_ULTIMATE_CHAIN("PERFECT ULTIMATE CHAIN"),
     ULTIMATE_CHAIN("ULTIMATE CHAIN"),
+    MAXXIVE_COMPLETE("MAXXIVE COMPLETE"),
     EXCESSIVE_COMPLETE("EXCESSIVE COMPLETE"),
     COMPLETE("COMPLETE"),
     PLAYED("PLAYED"),
@@ -96,6 +97,7 @@ enum class SDVXClearType(val value: String) {
         get() = when (this) {
             PERFECT_ULTIMATE_CHAIN -> "PUC"
             ULTIMATE_CHAIN -> "UC"
+            MAXXIVE_COMPLETE -> "MAXX"
             EXCESSIVE_COMPLETE -> "EXC"
             COMPLETE -> "COMP"
             PLAYED -> "PLAY"
@@ -108,6 +110,9 @@ enum class SDVXClearType(val value: String) {
 
         fun fromValue(value: String): SDVXClearType? =
             entries.firstOrNull { it.value == value }
+
+        fun normalized(csvValue: String): String =
+            if (csvValue == "PERFECT") PERFECT_ULTIMATE_CHAIN.value else csvValue
 
         fun sortIndex(value: String): Int {
             val type = fromValue(value) ?: return sorted.size

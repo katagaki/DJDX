@@ -28,6 +28,7 @@ object SDVXVolforce {
     private val lampCoefficients = mapOf(
         SDVXClearType.PERFECT_ULTIMATE_CHAIN.value to 110,
         SDVXClearType.ULTIMATE_CHAIN.value to 105,
+        SDVXClearType.MAXXIVE_COMPLETE.value to 104,
         SDVXClearType.EXCESSIVE_COMPLETE.value to 102,
         SDVXClearType.COMPLETE.value to 100,
         SDVXClearType.PLAYED.value to 50
