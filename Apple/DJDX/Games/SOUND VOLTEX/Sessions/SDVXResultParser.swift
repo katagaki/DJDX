@@ -76,7 +76,8 @@ enum SDVXResultParser {
     -> (difficulty: SDVXDifficulty, levels: [String]) {
         let match = difficulty(in: text ?? "")
         let rest = String(match.rest.map { digitConfusions[$0] ?? $0 })
-        let candidates = [digits, rest].compactMap { $0.flatMap(level) }
+        let bare = match.difficulty == .unknown ? bareLevel(in: text ?? "") : nil
+        let candidates = [digits, rest].compactMap { $0.flatMap(level) } + [bare].compactMap { $0 }
         return (match.difficulty, candidates.filter { $0.contains(".") } + candidates.filter { !$0.contains(".") })
     }
 
@@ -93,6 +94,10 @@ enum SDVXResultParser {
             }
         }
         return best
+    }
+
+    static func bareLevel(in text: String) -> String? {
+        text.components(separatedBy: " ").last { $0.contains(".") }.flatMap(level)
     }
 
     private static func level(in text: String) -> String? {
@@ -194,7 +199,7 @@ enum SDVXResultParser {
     private static func clearType(banner: String?, gauge: String?, rate: String?, judgements: SDVXJudgements,
                                   isReliable: Bool) -> SDVXClearType {
         let banner: Banner? = closest(to: banner)
-        let gauge: Gauge? = closest(to: gauge?.components(separatedBy: " ").first)
+        let gauge = gaugeType(gauge)
         if banner == .crash || banner == .trackCrash { return .played }
         if isReliable, judgements.total > 0, judgements.error == 0 {
             return judgements.near == 0 ? .perfectUltimateChain : .ultimateChain
@@ -214,6 +219,12 @@ enum SDVXResultParser {
         case .effective, .permissive, .blastive: return .complete
         case nil: return .unknown
         }
+    }
+
+    static func isGauge(_ text: String) -> Bool { gaugeType(text) != nil }
+
+    private static func gaugeType(_ text: String?) -> Gauge? {
+        closest(to: text?.components(separatedBy: " ").first)
     }
 
     private static func closest<Word: RawRepresentable & CaseIterable>(

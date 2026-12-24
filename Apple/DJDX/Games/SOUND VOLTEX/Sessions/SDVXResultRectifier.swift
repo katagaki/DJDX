@@ -38,9 +38,25 @@ struct SDVXResultRectifier {
     }
 
     func crop(_ field: CGRect) -> CGImage? {
+        panel.cropping(to: rect(of: field).integral)
+    }
+
+    func crop(_ field: CGRect, scale: CGFloat) -> CGImage? {
+        guard let crop = crop(field), scale != Self.scale else { return crop(field) }
+        let size = CGSize(width: (CGFloat(crop.width) * scale / Self.scale).rounded(),
+                          height: (CGFloat(crop.height) * scale / Self.scale).rounded())
+        guard let context = CGContext(
+            data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return crop }
+        context.interpolationQuality = .high
+        context.draw(crop, in: CGRect(origin: .zero, size: size))
+        return context.makeImage()
+    }
+
+    func rect(of field: CGRect) -> CGRect {
         let bounds = SDVXResultLayout.panel
-        let rect = CGRect(x: (field.minX - bounds.minX) * Self.scale, y: (field.minY - bounds.minY) * Self.scale,
-                          width: field.width * Self.scale, height: field.height * Self.scale)
-        return panel.cropping(to: rect.integral)
+        return CGRect(x: (field.minX - bounds.minX) * Self.scale, y: (field.minY - bounds.minY) * Self.scale,
+                      width: field.width * Self.scale, height: field.height * Self.scale)
     }
 }
