@@ -35,7 +35,7 @@ Run build commands from inside the relevant folder.
 - **Web importers:** All four share one WebView structure (`ui/importer` + `importer/ImporterJavaScript.kt`). Changes usually apply to all four and mirror `Apple/`.
 - **Design & styling:** Play data, analytics, and score screens follow the iOS Playline design (square rail cards, hairline section headers, slash level badges, Playline/Scoreline/Radarline fonts in `ui/common/Design.kt`, `ui/common/LevelBadge.kt`, `ui/theme/DesignFonts.kt`). App chrome, sheets, and settings stay Material You with dynamic color; game-semantic colors are fixed in `ui/theme/GameColors.kt`. Style game data through `IIDXScoreRow`, `ui/games/GameScoreRows.kt`, and `LevelBadge`.
 - **Lamp:** `BuildConfig.LAMP_SERVER_URL` comes from `LAMP_SERVER_URL` or `lamp.serverUrl` in `local.properties`. Android only reads community snapshots (uploads and reports require App Attest and are iOS-only).
-- **Sessions:** IIDX-only, in `data/sessions` and `ui/sessions` (ported from `Apple/DJDX/Games/beatmania IIDX/Sessions`). Runs ONNX exports from `assets/sessions` and reads text with ML Kit.
+- **Sessions:** IIDX and SDVX, in `data/sessions` and `ui/sessions` (ported from `Apple/DJDX/Games/<game>/Sessions`). Runs ONNX exports from `assets/sessions` and reads text with ML Kit.
 - **Signing & CI:** Signing config is read from gitignored `Android/local.properties` — never commit it or any keystore. `.github/workflows/android-deploy.yml` uploads a draft build to the Play Store internal track on pushes to `main` touching `Android/**`.
 
 # Windows

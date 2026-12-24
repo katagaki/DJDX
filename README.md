@@ -54,7 +54,7 @@ Built for iOS, iPadOS, and watchOS.
 
 Based on [DJDX for iOS](#apple). Compared to the iOS app, the following features are not available:
 
-- **SOUND VOLTEX Sessions** (Sessions currently supports beatmania IIDX only, without merging plays into Play Data/analytics, per-chart session history, photo sharing/text overlays, or live notifications)
+- **Sessions extras**: merging plays into Play Data/analytics, per-chart session history, photo sharing/text overlays, and live notifications
 - **Watch companion & heart rate**
 - **Lamp uploads and reports** (reads community snapshots only; uploads and reports require App Attest and are iOS-only)
 - **Rewind**

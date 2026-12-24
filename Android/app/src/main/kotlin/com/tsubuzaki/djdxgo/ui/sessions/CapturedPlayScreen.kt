@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.data.lamp.LampSnapshotStore
 import com.tsubuzaki.djdxgo.data.sessions.PlaySessionStore
 import com.tsubuzaki.djdxgo.ui.Routes
@@ -45,13 +46,13 @@ fun CapturedPlayScreen(
     onNavigate: (String) -> Unit
 ) {
     val play by remember(playID) { store.play(playID) }.collectAsState(initial = null)
-    val info by store.songInfo.collectAsState(initial = null)
+    val info by remember { store.songInfo(Game.IIDX_ARCADE) }.collectAsState(initial = null)
 
     DetailScaffold(
         title = stringResource(R.string.sessions_play_title),
         onBack = onBack,
         actions = {
-            TextButton(onClick = { onNavigate(Routes.capturedPlayEditor(playID)) }) {
+            TextButton(onClick = { play?.let { onNavigate(Routes.capturedPlayEditor(it)) } }) {
                 Text(stringResource(R.string.shared_edit))
             }
         }

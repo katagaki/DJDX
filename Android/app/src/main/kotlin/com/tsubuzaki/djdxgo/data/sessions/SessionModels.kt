@@ -7,7 +7,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.nio.FloatBuffer
 
 internal class ModelBox(val classIndex: Int, val confidence: Float, val box: RegionBox)
 
@@ -19,19 +18,24 @@ internal class SessionModel(context: Context, name: String, threads: Int) : Auto
         environment.createSession(context.assets.open("sessions/$name.onnx").use { it.readBytes() }, options)
     }
 
-    fun run(image: Bitmap, isGrayscale: Boolean = false): FloatArray {
-        val shape = longArrayOf(1, if (isGrayscale) 1 else 3, image.height.toLong(), image.width.toLong())
-        return OnnxTensor.createTensor(environment, pixels(image, isGrayscale), shape).use { input ->
+    fun run(image: Bitmap, isGrayscale: Boolean = false): FloatArray = run(
+        pixels(image, isGrayscale), 1, if (isGrayscale) 1 else 3, image.height.toLong(), image.width.toLong()
+    )
+
+    fun run(values: FloatArray, vararg shape: Long): FloatArray {
+        val buffer = ByteBuffer.allocateDirect(values.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        buffer.put(values).rewind()
+        return OnnxTensor.createTensor(environment, buffer, shape).use { input ->
             session.run(mapOf("images" to input)).use { result ->
-                val buffer = (result[0] as OnnxTensor).floatBuffer
-                FloatArray(buffer.remaining()).also(buffer::get)
+                val output = (result[0] as OnnxTensor).floatBuffer
+                FloatArray(output.remaining()).also(output::get)
             }
         }
     }
 
     override fun close() = session.close()
 
-    private fun pixels(image: Bitmap, isGrayscale: Boolean): FloatBuffer {
+    private fun pixels(image: Bitmap, isGrayscale: Boolean): FloatArray {
         val count = image.width * image.height
         val source = IntArray(count)
         image.getPixels(source, 0, image.width, 0, 0, image.width, image.height)
@@ -49,9 +53,7 @@ internal class SessionModel(context: Context, name: String, threads: Int) : Auto
                 values[index + count * 2] = blue
             }
         }
-        val buffer = ByteBuffer.allocateDirect(values.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-        buffer.put(values).rewind()
-        return buffer
+        return values
     }
 }
 

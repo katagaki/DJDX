@@ -1,5 +1,6 @@
 package com.tsubuzaki.djdxgo.ui.sessions
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -35,11 +36,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.data.iidx.IIDXClearType
 import com.tsubuzaki.djdxgo.data.iidx.IIDXDJLevel
+import com.tsubuzaki.djdxgo.data.sdvx.SDVXClearType
+import com.tsubuzaki.djdxgo.data.sdvx.SDVXGrade
 import com.tsubuzaki.djdxgo.data.sessions.CapturedPlay
 import com.tsubuzaki.djdxgo.data.sessions.PlaySession
 import com.tsubuzaki.djdxgo.data.sessions.PlaySessionStore
+import com.tsubuzaki.djdxgo.data.sessions.SDVXCapturedPlay
+import com.tsubuzaki.djdxgo.data.sessions.SessionPlay
 import com.tsubuzaki.djdxgo.ui.Routes
 import com.tsubuzaki.djdxgo.ui.common.CardLabel
 import com.tsubuzaki.djdxgo.ui.common.ChartCard
@@ -50,11 +56,15 @@ import com.tsubuzaki.djdxgo.ui.common.IIDXDJLevelText
 import com.tsubuzaki.djdxgo.ui.common.SectionHeader
 import com.tsubuzaki.djdxgo.ui.common.StackedBreakdownBar
 import com.tsubuzaki.djdxgo.ui.common.StackedBreakdownItem
+import com.tsubuzaki.djdxgo.ui.games.ClearTypeLabel
+import com.tsubuzaki.djdxgo.ui.games.SDVXGradeText
 import com.tsubuzaki.djdxgo.ui.theme.IIDXColors
+import com.tsubuzaki.djdxgo.ui.theme.SDVXColors
 import com.tsubuzaki.djdxgo.ui.theme.playline
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.abs
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 @Composable
@@ -67,8 +77,9 @@ fun SessionDetailScreen(
     val scope = rememberCoroutineScope()
     val sessions by store.sessions.collectAsState()
     val session = sessions?.firstOrNull { it.id == sessionID }
-    val info by store.songInfo.collectAsState(initial = null)
-    val plays by remember(sessionID) { store.plays(sessionID) }.collectAsState(initial = null)
+    val info by remember(session?.id) { session?.let { store.songInfo(it.game) } ?: emptyFlow() }
+        .collectAsState(initial = null)
+    val plays by remember(session?.id) { session?.let(store::plays) ?: emptyFlow() }.collectAsState(initial = null)
     var isSummaryExpanded by rememberSaveable { mutableStateOf(true) }
     var isPlaysExpanded by rememberSaveable { mutableStateOf(true) }
     var isDeleting by remember { mutableStateOf(false) }
@@ -125,9 +136,10 @@ fun SessionDetailScreen(
                 }
                 return@LazyColumn
             }
-            if (songInfo.songs.isEmpty()) {
+            if (!songInfo.hasSongNames) {
                 item {
                     SongDataWarning(
+                        game = session.game,
                         onClick = { onNavigate(Routes.EXTERNAL_DATA) },
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
                     )
@@ -141,9 +153,9 @@ fun SessionDetailScreen(
                     onClick = {
                         onNavigate(
                             if (play.hasConfidentResult) {
-                                Routes.capturedPlay(play.id)
+                                Routes.capturedPlay(play)
                             } else {
-                                Routes.capturedPlayEditor(play.id)
+                                Routes.capturedPlayEditor(play)
                             }
                         )
                     },
@@ -171,7 +183,7 @@ fun SessionDetailScreen(
 private fun zoned(date: Long) = Instant.ofEpochMilli(date).atZone(ZoneId.systemDefault())
 
 @Composable
-private fun SummaryCards(session: PlaySession, plays: List<CapturedPlay>, sessions: List<PlaySession>) {
+private fun SummaryCards(session: PlaySession, plays: List<SessionPlay>, sessions: List<PlaySession>) {
     Column(
         modifier = Modifier.padding(horizontal = DesignMetrics.horizontalInset),
         verticalArrangement = Arrangement.spacedBy(DesignMetrics.gap)
@@ -204,38 +216,80 @@ private fun SummaryCards(session: PlaySession, plays: List<CapturedPlay>, sessio
             }
         }
         if (plays.isNotEmpty()) {
-            val djLevels = IIDXDJLevel.sorted.reversed().mapNotNull { level ->
-                val count = plays.count { it.djLevel == level.value }
-                if (count == 0) return@mapNotNull null
-                StackedBreakdownItem(level.value, count, IIDXColors.djLevelColor(level.value)) {
-                    IIDXDJLevelText(djLevel = level.value, style = playline(10.sp))
-                }
-            }
-            val clearTypes = IIDXClearType.sortedWithoutNoPlay.mapNotNull { type ->
-                val count = plays.count { it.clearType == type.value }
-                if (count == 0) return@mapNotNull null
-                val label: @Composable () -> Unit = {
-                    IIDXClearTypeText(clearType = type.value, label = type.abbreviation, style = playline(7.5.sp))
-                }
-                if (type == IIDXClearType.FULL_COMBO_CLEAR) {
-                    StackedBreakdownItem(type.value, count, IIDXColors.fullComboLampBrush, label)
-                } else {
-                    StackedBreakdownItem(type.value, count, IIDXColors.clearTypeColor(type.value), label)
-                }
-            }
+            val isSDVX = session.game == Game.SOUND_VOLTEX
             CardRow {
                 val card = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                ChartCard(stringResource(R.string.sessions_dj_level_breakdown), card) {
-                    StackedBreakdownBar(djLevels, emptyText = "--")
+                ChartCard(
+                    stringResource(
+                        if (isSDVX) R.string.analytics_grade_breakdown else R.string.sessions_dj_level_breakdown
+                    ),
+                    card
+                ) {
+                    StackedBreakdownBar(
+                        if (isSDVX) {
+                            sdvxGradeItems(plays.filterIsInstance<SDVXCapturedPlay>(), isSystemInDarkTheme())
+                        } else {
+                            djLevelItems(plays.filterIsInstance<CapturedPlay>())
+                        },
+                        emptyText = "--"
+                    )
                 }
-                ChartCard(stringResource(R.string.sessions_clear_type_breakdown), card) {
-                    StackedBreakdownBar(clearTypes, emptyText = "--")
+                ChartCard(
+                    stringResource(
+                        if (isSDVX) R.string.analytics_clear_breakdown else R.string.sessions_clear_type_breakdown
+                    ),
+                    card
+                ) {
+                    StackedBreakdownBar(
+                        if (isSDVX) {
+                            sdvxClearTypeItems(plays.filterIsInstance<SDVXCapturedPlay>())
+                        } else {
+                            clearTypeItems(plays.filterIsInstance<CapturedPlay>())
+                        },
+                        emptyText = "--"
+                    )
                 }
             }
         }
     }
+}
+
+private fun djLevelItems(plays: List<CapturedPlay>) = IIDXDJLevel.sorted.reversed().mapNotNull { level ->
+    val count = plays.count { it.djLevel == level.value }
+    if (count == 0) return@mapNotNull null
+    StackedBreakdownItem(level.value, count, IIDXColors.djLevelColor(level.value)) {
+        IIDXDJLevelText(djLevel = level.value, style = playline(10.sp))
+    }
+}
+
+private fun clearTypeItems(plays: List<CapturedPlay>) = IIDXClearType.sortedWithoutNoPlay.mapNotNull { type ->
+    val count = plays.count { it.clearType == type.value }
+    if (count == 0) return@mapNotNull null
+    val label: @Composable () -> Unit = {
+        IIDXClearTypeText(clearType = type.value, label = type.abbreviation, style = playline(7.5.sp))
+    }
+    if (type == IIDXClearType.FULL_COMBO_CLEAR) {
+        StackedBreakdownItem(type.value, count, IIDXColors.fullComboLampBrush, label)
+    } else {
+        StackedBreakdownItem(type.value, count, IIDXColors.clearTypeColor(type.value), label)
+    }
+}
+
+private fun sdvxGradeItems(plays: List<SDVXCapturedPlay>, darkTheme: Boolean) = SDVXGrade.sorted.mapNotNull { grade ->
+    val count = plays.count { it.grade == grade }
+    if (count == 0) return@mapNotNull null
+    StackedBreakdownItem(grade.value, count, SDVXColors.gradeColor(grade.value, darkTheme)) {
+        SDVXGradeText(grade.value, 10.sp)
+    }
+}
+
+private fun sdvxClearTypeItems(plays: List<SDVXCapturedPlay>) = SDVXClearType.sorted.mapNotNull { type ->
+    val count = plays.count { it.clearType == type.value }
+    if (count == 0 || type == SDVXClearType.NO_PLAY) return@mapNotNull null
+    val color = SDVXColors.clearTypeColor(type.value)
+    StackedBreakdownItem(type.value, count, color) { ClearTypeLabel(type.abbreviation, color, 10.sp) }
 }
 
 @Composable
@@ -249,7 +303,7 @@ private fun CardRow(content: @Composable RowScope.() -> Unit) {
 
 @Composable
 private fun comparisonText(session: PlaySession, playCount: Int, sessions: List<PlaySession>): String {
-    val others = sessions.filter { !it.isActive && it.id != session.id }
+    val others = sessions.filter { !it.isActive && it.id != session.id && it.game == session.game }
     if (session.isActive || others.isEmpty()) return "$playCount " + stringResource(R.string.sessions_plays)
     val average = others.map { it.duration }.average().toLong()
     val difference = session.duration / 60_000L - (average + 30_000L) / 60_000L

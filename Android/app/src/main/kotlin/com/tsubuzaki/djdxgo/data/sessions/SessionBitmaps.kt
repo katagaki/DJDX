@@ -112,6 +112,23 @@ internal object SessionBitmaps {
         return output to (bottom.height + 1.5 * pad) / height
     }
 
+    fun stacked(images: List<Bitmap>): Pair<Bitmap, List<RegionBox>> {
+        val pad = STACK_PADDING
+        val width = images.maxOf { it.width } + pad * 2
+        val height = images.sumOf { it.height + pad } + pad
+        val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(output).apply { drawColor(Color.BLACK) }
+        var top = pad
+        val bands = images.map { image ->
+            canvas.drawBitmap(image, pad.toFloat(), top.toFloat(), null)
+            RegionBox(
+                pad.toDouble() / width, 1 - (top + image.height).toDouble() / height,
+                image.width.toDouble() / width, image.height.toDouble() / height
+            ).also { top += image.height + pad }
+        }
+        return output to bands
+    }
+
     fun transformed(image: Bitmap, scale: Float, shear: Float, contrast: Float): Bitmap {
         val width = ceil(image.width + shear * image.height).toInt()
         val output = Bitmap.createBitmap(width, ceil(image.height * scale).toInt(), Bitmap.Config.ARGB_8888)

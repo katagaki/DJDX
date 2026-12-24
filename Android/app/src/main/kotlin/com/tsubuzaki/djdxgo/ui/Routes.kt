@@ -2,6 +2,9 @@ package com.tsubuzaki.djdxgo.ui
 
 import android.net.Uri
 import com.tsubuzaki.djdxgo.data.Game
+import com.tsubuzaki.djdxgo.data.sessions.CapturedPlay
+import com.tsubuzaki.djdxgo.data.sessions.SDVXCapturedPlay
+import com.tsubuzaki.djdxgo.data.sessions.SessionPlay
 import com.tsubuzaki.djdxgo.data.external.SDVXInChart
 
 object Routes {
@@ -28,6 +31,8 @@ object Routes {
     const val SESSION_DETAIL = "sessions/detail/{id}"
     const val CAPTURED_PLAY = "sessions/play/{id}"
     const val CAPTURED_PLAY_EDITOR = "sessions/edit/{id}"
+    const val SDVX_CAPTURED_PLAY = "sessions/sdvx/play/{id}"
+    const val SDVX_CAPTURED_PLAY_EDITOR = "sessions/sdvx/edit/{id}"
 
     const val IIDX_DETAIL_CLEAR_TYPE_OVERVIEW = "clearTypeOverview"
     const val IIDX_DETAIL_GRADE_BREAKDOWN = "gradeBreakdown"
@@ -80,9 +85,15 @@ object Routes {
 
     fun sessionDetail(id: String): String = "sessions/detail/$id"
 
-    fun capturedPlay(id: String): String = "sessions/play/$id"
+    fun capturedPlay(play: SessionPlay): String = when (play) {
+        is CapturedPlay -> "sessions/play/${play.id}"
+        is SDVXCapturedPlay -> "sessions/sdvx/play/${play.id}"
+    }
 
-    fun capturedPlayEditor(id: String): String = "sessions/edit/$id"
+    fun capturedPlayEditor(play: SessionPlay): String = when (play) {
+        is CapturedPlay -> "sessions/edit/${play.id}"
+        is SDVXCapturedPlay -> "sessions/sdvx/edit/${play.id}"
+    }
 
     fun chartAnalytics(game: Game, detail: String, param: String = ""): String =
         "analytics/chart/${game.id}/$detail?param=${Uri.encode(param)}"

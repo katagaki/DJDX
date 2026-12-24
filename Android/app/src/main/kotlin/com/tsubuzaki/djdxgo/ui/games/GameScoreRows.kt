@@ -58,7 +58,8 @@ private fun GameScoreRow(
     verticalPadding: Dp,
     onClick: (() -> Unit)?,
     metadata: (@Composable RowScope.() -> Unit)?,
-    accessory: (@Composable ColumnScope.() -> Unit)?
+    accessory: (@Composable ColumnScope.() -> Unit)?,
+    inlineAccessory: (@Composable RowScope.() -> Unit)? = null
 ) {
     Row(
         modifier = Modifier
@@ -92,13 +93,16 @@ private fun GameScoreRow(
             }
             accessory?.invoke(this)
         }
-        LevelBadge(
-            name = badgeName,
-            level = badgeLevel,
-            tint = badgeTint,
-            layout = LevelBadgeLayout.HORIZONTAL,
-            modifier = Modifier.padding(vertical = verticalPadding)
-        )
+        inlineAccessory?.invoke(this)
+        if (badgeName.isNotEmpty() || badgeLevel.isNotEmpty()) {
+            LevelBadge(
+                name = badgeName,
+                level = badgeLevel,
+                tint = badgeTint,
+                layout = LevelBadgeLayout.HORIZONTAL,
+                modifier = Modifier.padding(vertical = verticalPadding)
+            )
+        }
     }
 }
 
@@ -143,6 +147,7 @@ internal fun SDVXScoreRow(
     record: SDVXSongRecord,
     verticalPadding: Dp = 8.dp,
     accessory: (@Composable RowScope.() -> Unit)? = null,
+    inlineAccessory: (@Composable RowScope.() -> Unit)? = null,
     onClick: (() -> Unit)?
 ) {
     val clearType = SDVXClearType.fromValue(record.clearType)
@@ -176,7 +181,8 @@ internal fun SDVXScoreRow(
         } else {
             null
         },
-        accessory = accessory?.let { content -> { AccessoryRow(content) } }
+        accessory = accessory?.let { content -> { AccessoryRow(content) } },
+        inlineAccessory = inlineAccessory
     )
 }
 

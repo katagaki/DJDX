@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Log
+import com.tsubuzaki.djdxgo.data.Game
+import com.tsubuzaki.djdxgo.data.SongTitleMatcher
 import com.tsubuzaki.djdxgo.data.compact
 import com.tsubuzaki.djdxgo.data.external.ExternalDataDao
 import com.tsubuzaki.djdxgo.data.external.IIDXSong
@@ -11,6 +13,8 @@ import com.tsubuzaki.djdxgo.data.iidx.IIDXLevel
 import com.tsubuzaki.djdxgo.data.iidx.IIDXPlayType
 import com.tsubuzaki.djdxgo.data.iidx.IIDXRepository
 import com.tsubuzaki.djdxgo.data.iidx.IIDXSongRecord
+import com.tsubuzaki.djdxgo.data.sdvx.SDVXDao
+import com.tsubuzaki.djdxgo.data.sdvx.SDVXDifficulty
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -33,8 +37,11 @@ import kotlinx.coroutines.withContext
 class SessionSongInfo(
     val songs: Map<String, IIDXSong> = emptyMap(),
     val records: Map<String, IIDXSongRecord> = emptyMap(),
-    val candidates: List<IIDXSongCandidate> = emptyList()
+    val candidates: List<IIDXSongCandidate> = emptyList(),
+    val sdvxCandidates: List<SDVXSongCandidate> = emptyList()
 ) {
+    val hasSongNames: Boolean get() = songs.isNotEmpty() || sdvxCandidates.isNotEmpty()
+
     fun song(title: String?): IIDXSong? = title?.let { songs[it.compact] }
 }
 
@@ -43,6 +50,7 @@ class PlaySessionStore(
     private val context: Context,
     private val externalDao: ExternalDataDao,
     private val iidxRepository: IIDXRepository,
+    private val sdvxDao: SDVXDao,
     dataVersion: StateFlow<Int>
 ) {
     private val dao = PlaySessionsDatabase.open(context).dao()
@@ -51,23 +59,31 @@ class PlaySessionStore(
     private val readerLock = Mutex()
     private val saveLock = Mutex()
     private val saveDispatcher = Dispatchers.Default.limitedParallelism(1)
-    private var reader: IIDXResultReader? = null
+    private var iidxReader: IIDXResultReader? = null
+    private var sdvxReader: SDVXResultReader? = null
     private val imageDirectory = File(context.noBackupFilesDir, "sessions")
 
     val sessions: StateFlow<List<PlaySession>?> = dao.sessions().stateIn(scope, SharingStarted.Eagerly, null)
     val summaries: Flow<Map<String, PlaySessionSummary>> = dao.counts().map { counts ->
         counts.groupBy { it.sessionID }.mapValues { PlaySessionSummary(it.value) }
     }
-    val songInfo: Flow<SessionSongInfo> = dataVersion.mapLatest { loadSongInfo() }
+    private val iidxSongInfo: Flow<SessionSongInfo> = dataVersion.mapLatest { loadIIDXSongInfo() }
+        .shareIn(scope, SharingStarted.WhileSubscribed(60_000, 0), 1)
+    private val sdvxSongInfo: Flow<SessionSongInfo> = dataVersion.mapLatest { loadSDVXSongInfo() }
         .shareIn(scope, SharingStarted.WhileSubscribed(60_000, 0), 1)
 
     init {
         scope.launch { dao.incompletePlayIDs().forEach { process(it) } }
     }
 
-    fun plays(sessionID: String): Flow<List<CapturedPlay>> = dao.plays(sessionID)
+    fun songInfo(game: Game): Flow<SessionSongInfo> = if (game == Game.SOUND_VOLTEX) sdvxSongInfo else iidxSongInfo
+
+    fun plays(session: PlaySession): Flow<List<SessionPlay>> =
+        if (session.game == Game.SOUND_VOLTEX) dao.sdvxPlays(session.id) else dao.plays(session.id)
 
     fun play(id: String): Flow<CapturedPlay?> = dao.playUpdates(id)
+
+    fun sdvxPlay(id: String): Flow<SDVXCapturedPlay?> = dao.sdvxPlayUpdates(id)
 
     suspend fun image(playID: String): Bitmap? = withContext(Dispatchers.IO) {
         BitmapFactory.decodeFile(imageFile(playID).path)
@@ -75,8 +91,8 @@ class PlaySessionStore(
 
     fun imageFile(playID: String): File = File(imageDirectory, "$playID.jpg")
 
-    suspend fun startSession() = sessionLock.withLock {
-        if (dao.activeSession() == null) dao.insert(PlaySession())
+    suspend fun startSession(game: Game) = sessionLock.withLock {
+        if (dao.activeSession() == null) dao.insert(PlaySession(game = game))
     }
 
     suspend fun endSession() {
@@ -88,27 +104,39 @@ class PlaySessionStore(
                 dao.end(session.id, System.currentTimeMillis())
             }
         }
-        scope.launch { readerLock.withLock { releaseReaderIfIdle() } }
+        scope.launch { readerLock.withLock { releaseReadersIfIdle() } }
     }
 
     fun prewarm() {
         scope.launch {
-            launch { songInfo.first() }
-            readerLock.withLock { if (dao.activeSession() != null) currentReader() }
+            val game = dao.activeSession()?.game ?: return@launch
+            launch { songInfo(game).first() }
+            readerLock.withLock {
+                when {
+                    dao.activeSession()?.game != game -> Unit
+                    game == Game.SOUND_VOLTEX -> currentSDVXReader()
+                    else -> currentIIDXReader()
+                }
+            }
         }
     }
 
     fun capture(source: CapturedPlaySource, data: suspend () -> ByteArray?) {
         val captureDate = System.currentTimeMillis()
         scope.launch {
-            val play = sessionLock.withLock {
+            val playID = sessionLock.withLock {
                 val session = dao.activeSession() ?: return@launch
-                CapturedPlay(sessionID = session.id, captureDate = captureDate, source = source)
-                    .also { dao.insert(it) }
+                if (session.game == Game.SOUND_VOLTEX) {
+                    SDVXCapturedPlay(sessionID = session.id, captureDate = captureDate, source = source)
+                        .also { dao.insert(it) }.id
+                } else {
+                    CapturedPlay(sessionID = session.id, captureDate = captureDate, source = source)
+                        .also { dao.insert(it) }.id
+                }
             }
             val image = try {
                 withContext(Dispatchers.IO) {
-                    data()?.let { SessionBitmaps.decodeUpright(it) }?.also { write(it, play.id) }
+                    data()?.let { SessionBitmaps.decodeUpright(it) }?.also { write(it, playID) }
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -117,9 +145,9 @@ class PlaySessionStore(
                 null
             }
             if (image == null) {
-                dao.updateState(play.id, CapturedPlayState.FAILED)
+                dao.updateState(playID, CapturedPlayState.FAILED)
             } else {
-                process(play.id, image)
+                process(playID, image)
             }
         }
     }
@@ -131,12 +159,19 @@ class PlaySessionStore(
         }
     }
 
-    fun save(play: CapturedPlay) {
+    fun save(play: SessionPlay) {
         scope.launch(saveDispatcher) {
             saveLock.withLock {
-                val matched = songInfo.first().candidates
-                    .firstOrNull { it.playType == play.playType && it.compact == play.songTitle?.compact }
-                dao.update(play.copy(state = CapturedPlayState.DONE, matchedSongID = matched?.id))
+                when (play) {
+                    is CapturedPlay -> {
+                        val matched = iidxSongInfo.first().candidates
+                            .firstOrNull { it.playType == play.playType && it.compact == play.songTitle?.compact }
+                        dao.update(play.copy(state = CapturedPlayState.DONE, matchedSongID = matched?.id))
+                    }
+                    is SDVXCapturedPlay -> dao.update(
+                        play.copy(state = CapturedPlayState.DONE, isSongMatched = !play.songTitle.isNullOrBlank())
+                    )
+                }
             }
         }
     }
@@ -153,34 +188,57 @@ class PlaySessionStore(
     }
 
     private suspend fun process(id: String, captured: Bitmap? = null) = readerLock.withLock {
-        val play = dao.play(id)?.takeIf { it.isInProgress } ?: return@withLock
+        val play = (dao.play(id) ?: dao.sdvxPlay(id))?.takeIf { it.isInProgress } ?: return@withLock
         dao.updateState(id, CapturedPlayState.PROCESSING)
-        val result = try {
-            val image = captured ?: image(id)
-            image?.let {
-                val regions = currentReader().detect(it)
-                val parse = IIDXResultParser.heal(IIDXResultParser.parse(regions, songInfo.first().candidates))
-                val parsed = play.applying(parse)
-                val isAcceptable = parse.confidence >= ACCEPTABLE_CONFIDENCE && parsed.hasConfidentResult &&
-                    regions.none { region -> region.recognitionFailed }
-                parsed.copy(state = if (isAcceptable) CapturedPlayState.DONE else CapturedPlayState.NEEDS_REVIEW)
+        try {
+            when (val result = (captured ?: image(id))?.let { read(play, it) }) {
+                is CapturedPlay -> dao.update(result)
+                is SDVXCapturedPlay -> dao.update(result)
+                null -> dao.updateState(id, CapturedPlayState.FAILED)
             }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             Log.w(TAG, "Could not read the result", error)
-            null
+            dao.updateState(id, CapturedPlayState.FAILED)
         }
-        dao.update(result ?: play.copy(state = CapturedPlayState.FAILED))
-        releaseReaderIfIdle()
+        releaseReadersIfIdle()
     }
 
-    private fun currentReader(): IIDXResultReader = reader ?: IIDXResultReader(context).also { reader = it }
+    private suspend fun read(play: SessionPlay, image: Bitmap): SessionPlay = when (play) {
+        is CapturedPlay -> {
+            val regions = currentIIDXReader().detect(image)
+            val parse = IIDXResultParser.heal(IIDXResultParser.parse(regions, iidxSongInfo.first().candidates))
+            val parsed = play.applying(parse)
+            parsed.copy(state = state(parsed, parse.confidence, regions.none { it.recognitionFailed }))
+        }
+        is SDVXCapturedPlay -> {
+            val regions = currentSDVXReader().detect(image)
+            val parse = SDVXResultParser.parse(regions, sdvxSongInfo.first().sdvxCandidates)
+            val parsed = play.applying(parse)
+            parsed.copy(state = state(parsed, parse.confidence))
+        }
+    }
 
-    private suspend fun releaseReaderIfIdle() {
+    private fun state(play: SessionPlay, confidence: Double, isRead: Boolean = true): CapturedPlayState =
+        if (isRead && confidence >= ACCEPTABLE_CONFIDENCE && play.hasConfidentResult) {
+            CapturedPlayState.DONE
+        } else {
+            CapturedPlayState.NEEDS_REVIEW
+        }
+
+    private fun currentIIDXReader(): IIDXResultReader =
+        iidxReader ?: IIDXResultReader(context).also { iidxReader = it }
+
+    private fun currentSDVXReader(): SDVXResultReader =
+        sdvxReader ?: SDVXResultReader(context).also { sdvxReader = it }
+
+    private suspend fun releaseReadersIfIdle() {
         if (dao.activeSession() != null || dao.incompletePlayIDs().isNotEmpty()) return
-        reader?.close()
-        reader = null
+        iidxReader?.close()
+        iidxReader = null
+        sdvxReader?.close()
+        sdvxReader = null
     }
 
     private fun write(image: Bitmap, id: String) {
@@ -190,7 +248,7 @@ class PlaySessionStore(
         check(temporary.renameTo(imageFile(id)))
     }
 
-    private suspend fun loadSongInfo(): SessionSongInfo {
+    private suspend fun loadIIDXSongInfo(): SessionSongInfo {
         val songs = externalDao.allIIDXSongs()
         val now = System.currentTimeMillis() / 1000L
         val records = IIDXPlayType.entries.flatMap { iidxRepository.songRecords(now, it) }
@@ -198,6 +256,24 @@ class PlaySessionStore(
             songs = songs.associateBy { it.titleCompact },
             records = records.associateBy { it.title.compact },
             candidates = songCandidates(songs, records)
+        )
+    }
+
+    private suspend fun loadSDVXSongInfo(): SessionSongInfo {
+        val candidates = LinkedHashMap<String, Pair<String, MutableMap<String, String>>>()
+        fun add(title: String, slot: String, level: String) {
+            val key = SongTitleMatcher.key(title)
+            if (key.isEmpty() || level.isEmpty()) return
+            candidates.getOrPut(key) { title to mutableMapOf() }.second.putIfAbsent(slot, level)
+        }
+        for (chart in sdvxDao.importedCharts()) {
+            add(chart.title, SDVXDifficulty.fromValue(chart.difficulty)?.sdvxInSlot ?: continue, chart.level)
+        }
+        for (chart in externalDao.allSDVXInCharts()) {
+            if (chart.level > 0) add(chart.title, chart.slot, chart.level.toString())
+        }
+        return SessionSongInfo(
+            sdvxCandidates = candidates.map { (key, song) -> SDVXSongCandidate(song.first, song.second, key) }
         )
     }
 

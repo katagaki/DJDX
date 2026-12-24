@@ -31,7 +31,7 @@ internal class SessionTextRecognizer : AutoCloseable {
         japanese.close()
     }
 
-    suspend fun lines(image: Bitmap, isTitle: Boolean): List<OCRLine>? = try {
+    suspend fun lines(image: Bitmap, isTitle: Boolean, corrects: Boolean = !isTitle): List<OCRLine>? = try {
         val input = padded(image)
         val result = (if (isTitle) japanese else latin).process(InputImage.fromBitmap(input, 0)).await()
         val width = image.width.toDouble()
@@ -39,7 +39,7 @@ internal class SessionTextRecognizer : AutoCloseable {
         result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
             val bounds = line.boundingBox ?: return@mapNotNull null
             OCRLine(
-                if (isTitle) line.text else corrected(line.text),
+                if (corrects) corrected(line.text) else line.text,
                 RegionBox(
                     bounds.left / width, 1 - bounds.bottom / height, bounds.width() / width, bounds.height() / height
                 )

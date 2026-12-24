@@ -52,7 +52,9 @@ class AppContainer(context: Context) {
     private val dataVersionState = MutableStateFlow(0)
     val dataVersion: StateFlow<Int> = dataVersionState.asStateFlow()
 
-    val playSessionStore = PlaySessionStore(context.applicationContext, externalDataDao, iidxRepository, dataVersion)
+    val playSessionStore = PlaySessionStore(
+        context.applicationContext, externalDataDao, iidxRepository, database.sdvxDao(), dataVersion
+    )
 
     private val importCompletedEvents = MutableSharedFlow<Unit>(
         extraBufferCapacity = 1,

@@ -48,4 +48,5 @@
     <string name="sessions_hours_minutes">%1$d hr %2$d min</string>
     <string name="sessions_data_warning_title">Song Names May Be Inaccurate</string>
     <string name="sessions_data_warning_message">Download BEMANIWiki 2nd data to improve them.</string>
+    <string name="sessions_data_warning_message_sdvx">Download sdvx.in data or import your scores to improve them.</string>
 </resources>

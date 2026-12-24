@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,11 +38,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.data.iidx.IIDXLevel
 import com.tsubuzaki.djdxgo.data.sessions.CapturedPlay
 import com.tsubuzaki.djdxgo.data.sessions.CapturedPlayState
+import com.tsubuzaki.djdxgo.data.sessions.SDVXCapturedPlay
+import com.tsubuzaki.djdxgo.data.sessions.SessionPlay
 import com.tsubuzaki.djdxgo.data.sessions.SessionSongInfo
 import com.tsubuzaki.djdxgo.ui.common.RailCard
+import com.tsubuzaki.djdxgo.ui.games.SDVXScoreRow
 import com.tsubuzaki.djdxgo.ui.iidx.IIDXScoreRow
 import com.tsubuzaki.djdxgo.ui.iidx.noteCount
 import com.tsubuzaki.djdxgo.ui.iidx.scoreRate
@@ -61,7 +66,7 @@ internal fun durationText(milliseconds: Long): String {
 }
 
 @Composable
-internal fun CapturedPlayRow(play: CapturedPlay, info: SessionSongInfo, onClick: () -> Unit, onDelete: () -> Unit) {
+internal fun CapturedPlayRow(play: SessionPlay, info: SessionSongInfo, onClick: () -> Unit, onDelete: () -> Unit) {
     var isDeleting by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier.combinedClickable(
@@ -69,36 +74,44 @@ internal fun CapturedPlayRow(play: CapturedPlay, info: SessionSongInfo, onClick:
             onLongClick = { if (!play.isInProgress) isDeleting = true }
         )
     ) {
-        if (play.hasResult) {
-            val level = play.level ?: IIDXLevel.ANOTHER
-            IIDXScoreRow(
-                record = play.songRecord(stringResource(R.string.sessions_unknown_song), info.records),
-                level = level,
-                score = play.levelScore,
-                scoreRate = scoreRate(play.exScore, info.song(play.songTitle)?.noteCount(play.playType, level)),
-                genreVisible = false,
-                artistVisible = true,
-                levelVisible = play.difficulty > 0,
-                djLevelVisible = true,
-                scoreRateVisible = true,
-                scoreVisible = true,
-                lastPlayDateVisible = false,
-                inlineAccessory = if (play.state == CapturedPlayState.NEEDS_REVIEW) {
-                    {
-                        Icon(
-                            Icons.Default.Error,
-                            contentDescription = stringResource(R.string.sessions_state_needs_review),
-                            tint = Palette.orange,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                } else {
-                    null
-                },
+        val reviewMark: (@Composable RowScope.() -> Unit)? = if (play.state == CapturedPlayState.NEEDS_REVIEW) {
+            {
+                Icon(
+                    Icons.Default.Error,
+                    contentDescription = stringResource(R.string.sessions_state_needs_review),
+                    tint = Palette.orange,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        } else {
+            null
+        }
+        val unknownTitle = stringResource(R.string.sessions_unknown_song)
+        when {
+            !play.hasResult -> StatusRow(play)
+            play is SDVXCapturedPlay -> SDVXScoreRow(
+                record = play.songRecord(unknownTitle),
+                inlineAccessory = reviewMark,
                 onClick = null
             )
-        } else {
-            StatusRow(play)
+            play is CapturedPlay -> {
+                val level = play.level ?: IIDXLevel.ANOTHER
+                IIDXScoreRow(
+                    record = play.songRecord(unknownTitle, info.records),
+                    level = level,
+                    score = play.levelScore,
+                    scoreRate = scoreRate(play.exScore, info.song(play.songTitle)?.noteCount(play.playType, level)),
+                    genreVisible = false,
+                    artistVisible = true,
+                    levelVisible = play.difficulty > 0,
+                    djLevelVisible = true,
+                    scoreRateVisible = true,
+                    scoreVisible = true,
+                    lastPlayDateVisible = false,
+                    inlineAccessory = reviewMark,
+                    onClick = null
+                )
+            }
         }
         HorizontalDivider()
     }
@@ -113,7 +126,7 @@ internal fun CapturedPlayRow(play: CapturedPlay, info: SessionSongInfo, onClick:
 }
 
 @Composable
-private fun StatusRow(play: CapturedPlay) {
+private fun StatusRow(play: SessionPlay) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -171,7 +184,7 @@ private fun StatusRow(play: CapturedPlay) {
 }
 
 @Composable
-internal fun SongDataWarning(onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SongDataWarning(game: Game, onClick: () -> Unit, modifier: Modifier = Modifier) {
     RailCard(modifier = modifier.fillMaxWidth(), railColor = Palette.orange, onClick = onClick) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -186,7 +199,13 @@ internal fun SongDataWarning(onClick: () -> Unit, modifier: Modifier = Modifier)
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    stringResource(R.string.sessions_data_warning_message),
+                    stringResource(
+                        if (game == Game.SOUND_VOLTEX) {
+                            R.string.sessions_data_warning_message_sdvx
+                        } else {
+                            R.string.sessions_data_warning_message
+                        }
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

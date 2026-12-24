@@ -39,8 +39,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.data.SettingsKeys
 import com.tsubuzaki.djdxgo.data.iidx.IIDXClearType
+import com.tsubuzaki.djdxgo.data.sdvx.SDVXClearType
 import com.tsubuzaki.djdxgo.data.sessions.PlaySession
 import com.tsubuzaki.djdxgo.data.sessions.PlaySessionStore
 import com.tsubuzaki.djdxgo.data.sessions.PlaySessionSummary
@@ -55,6 +57,7 @@ import com.tsubuzaki.djdxgo.ui.common.railCard
 import com.tsubuzaki.djdxgo.ui.iidx.rememberSetting
 import com.tsubuzaki.djdxgo.ui.theme.IIDXColors
 import com.tsubuzaki.djdxgo.ui.theme.Palette
+import com.tsubuzaki.djdxgo.ui.theme.SDVXColors
 import com.tsubuzaki.djdxgo.ui.theme.playline
 import java.time.Instant
 import java.time.LocalDate
@@ -65,7 +68,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun SessionsSection(store: PlaySessionStore, onNavigate: (String) -> Unit) {
+fun SessionsSection(store: PlaySessionStore, game: Game, onNavigate: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isExpanded by rememberSetting(SettingsKeys.sessionsExpanded, true)
@@ -73,6 +76,7 @@ fun SessionsSection(store: PlaySessionStore, onNavigate: (String) -> Unit) {
     val summaries by store.summaries.collectAsState(initial = emptyMap())
     val loaded = sessions ?: return
     val active = loaded.firstOrNull { it.isActive }
+    val shown = listOfNotNull(active) + loaded.filter { !it.isActive && it.game == game }
 
     Column(
         modifier = Modifier.padding(top = DesignMetrics.sectionGap),
@@ -87,7 +91,7 @@ fun SessionsSection(store: PlaySessionStore, onNavigate: (String) -> Unit) {
                 IconButton(
                     onClick = {
                         scope.launch {
-                            store.startSession()
+                            store.startSession(game)
                             onNavigate(Routes.activeSession(isCapturing = active != null))
                         }
                     },
@@ -103,7 +107,7 @@ fun SessionsSection(store: PlaySessionStore, onNavigate: (String) -> Unit) {
             }
         )
         if (isExpanded) {
-            if (loaded.isEmpty()) {
+            if (shown.isEmpty()) {
                 Text(
                     stringResource(R.string.sessions_history_empty),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -115,7 +119,7 @@ fun SessionsSection(store: PlaySessionStore, onNavigate: (String) -> Unit) {
                     contentPadding = PaddingValues(horizontal = DesignMetrics.horizontalInset),
                     horizontalArrangement = Arrangement.spacedBy(DesignMetrics.gap)
                 ) {
-                    items(loaded.sortedByDescending { it.isActive }, key = { it.id }) { session ->
+                    items(shown, key = { it.id }) { session ->
                         SessionCard(
                             session = session,
                             summary = summaries[session.id] ?: PlaySessionSummary(),
@@ -187,7 +191,7 @@ private fun SessionCard(
                 modifier = Modifier.alignByBaseline()
             )
         }
-        ClearBar(summary)
+        ClearBar(session.game, summary)
     }
     if (isDeleting) {
         ConfirmDeleteDialog(
@@ -200,22 +204,33 @@ private fun SessionCard(
 }
 
 @Composable
-private fun ClearBar(summary: PlaySessionSummary) {
+private fun ClearBar(game: Game, summary: PlaySessionSummary) {
+    val order = if (game == Game.SOUND_VOLTEX) {
+        SDVXClearType.sorted.filter { it != SDVXClearType.NO_PLAY }.map { it.value }
+    } else {
+        IIDXClearType.sortedWithoutNoPlay.map { it.value }
+    }
+    val clearTypes = order.mapNotNull { type -> summary.clearCounts[type]?.let { type to it } }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(DesignMetrics.barHeight)
-            .background(if (summary.clearTypes.isEmpty()) hairlineColor() else Color.Transparent),
+            .background(if (clearTypes.isEmpty()) hairlineColor() else Color.Transparent),
         horizontalArrangement = Arrangement.spacedBy(DesignMetrics.barSegmentGap)
     ) {
-        summary.clearTypes.forEach { (clearType, count) ->
+        clearTypes.forEach { (clearType, count) ->
             val segment = Modifier
                 .weight(count.toFloat())
                 .height(DesignMetrics.barHeight)
-            if (clearType == IIDXClearType.FULL_COMBO_CLEAR) {
+            if (clearType == IIDXClearType.FULL_COMBO_CLEAR.value) {
                 FullComboRainbowFill(segment)
             } else {
-                Box(segment.background(IIDXColors.clearTypeColor(clearType.value)))
+                val color = if (game == Game.SOUND_VOLTEX) {
+                    SDVXColors.clearTypeColor(clearType)
+                } else {
+                    IIDXColors.clearTypeColor(clearType)
+                }
+                Box(segment.background(color))
             }
         }
     }

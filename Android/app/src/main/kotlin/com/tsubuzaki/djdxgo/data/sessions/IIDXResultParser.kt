@@ -12,13 +12,13 @@ import kotlin.math.floor
 
 class IIDXSongCandidate(
     val id: Long,
-    val title: String,
+    override val title: String,
     val playType: IIDXPlayType,
     val difficulties: Map<IIDXLevel, Int>,
     val noteCounts: Map<IIDXLevel, Int> = emptyMap(),
     val artist: String = ""
-) {
-    val compact: String = title.compact
+) : SuggestibleSong {
+    override val compact: String = title.compact
     val visualTitle: String =
         if (title.any { it in "ΛΠΙΣ0" }) {
             title.replace('Λ', 'A').replace('Π', 'N').replace('Ι', 'I').replace('Σ', 'Z').replace('0', 'O').compact

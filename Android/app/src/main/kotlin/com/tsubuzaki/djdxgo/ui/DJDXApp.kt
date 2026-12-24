@@ -110,6 +110,8 @@ import com.tsubuzaki.djdxgo.ui.more.RadarMakerScreen
 import com.tsubuzaki.djdxgo.ui.sessions.ActiveSessionScreen
 import com.tsubuzaki.djdxgo.ui.sessions.CapturedPlayEditorScreen
 import com.tsubuzaki.djdxgo.ui.sessions.CapturedPlayScreen
+import com.tsubuzaki.djdxgo.ui.sessions.SDVXCapturedPlayEditorScreen
+import com.tsubuzaki.djdxgo.ui.sessions.SDVXCapturedPlayScreen
 import com.tsubuzaki.djdxgo.ui.sessions.SessionDetailScreen
 import com.tsubuzaki.djdxgo.ui.sessions.SessionsSection
 import com.tsubuzaki.djdxgo.ui.tierlist.TierListScreen
@@ -380,6 +382,27 @@ fun DJDXApp() {
             arguments = listOf(navArgument("id") { type = NavType.StringType })
         ) { entry ->
             CapturedPlayEditorScreen(
+                store = container.playSessionStore,
+                playID = entry.arguments?.getString("id").orEmpty(),
+                onBack = back
+            )
+        }
+        composable(
+            route = Routes.SDVX_CAPTURED_PLAY,
+            arguments = listOf(navArgument("id") { type = NavType.StringType })
+        ) { entry ->
+            SDVXCapturedPlayScreen(
+                store = container.playSessionStore,
+                playID = entry.arguments?.getString("id").orEmpty(),
+                onBack = back,
+                onNavigate = navigate
+            )
+        }
+        composable(
+            route = Routes.SDVX_CAPTURED_PLAY_EDITOR,
+            arguments = listOf(navArgument("id") { type = NavType.StringType })
+        ) { entry ->
+            SDVXCapturedPlayEditorScreen(
                 store = container.playSessionStore,
                 playID = entry.arguments?.getString("id").orEmpty(),
                 onBack = back
@@ -693,8 +716,8 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                                 },
                                 onNavigate = onNavigate
                             )
-                            if (selectedGame == Game.IIDX_ARCADE) {
-                                SessionsSection(container.playSessionStore, onNavigate)
+                            if (selectedGame == Game.IIDX_ARCADE || selectedGame == Game.SOUND_VOLTEX) {
+                                SessionsSection(container.playSessionStore, selectedGame, onNavigate)
                             }
                             when (selectedGame) {
                                 Game.IIDX_ARCADE -> IIDXSuggestionsSection(container, iidxPlayType, onNavigate)

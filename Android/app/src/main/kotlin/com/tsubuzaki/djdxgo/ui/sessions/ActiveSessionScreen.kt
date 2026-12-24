@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.tsubuzaki.djdxgo.R
+import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.data.sessions.CapturedPlaySource
 import com.tsubuzaki.djdxgo.data.sessions.PlaySessionStore
 import com.tsubuzaki.djdxgo.ui.Routes
@@ -59,6 +60,7 @@ import com.tsubuzaki.djdxgo.ui.common.CardLabel
 import com.tsubuzaki.djdxgo.ui.common.DesignMetrics
 import com.tsubuzaki.djdxgo.ui.common.RailCard
 import com.tsubuzaki.djdxgo.ui.theme.scoreline
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 private enum class SessionDialog { END, CAMERA_DENIED, CAMERA_UNAVAILABLE }
@@ -75,8 +77,10 @@ fun ActiveSessionScreen(
     val scope = rememberCoroutineScope()
     val sessions by store.sessions.collectAsState()
     val session = sessions?.firstOrNull { it.isActive }
-    val info by store.songInfo.collectAsState(initial = null)
-    val plays by remember(session?.id) { store.plays(session?.id.orEmpty()) }.collectAsState(initial = null)
+    val game = session?.game ?: Game.IIDX_ARCADE
+    val info by remember(session?.id) { session?.let { store.songInfo(it.game) } ?: emptyFlow() }
+        .collectAsState(initial = null)
+    val plays by remember(session?.id) { session?.let(store::plays) ?: emptyFlow() }.collectAsState(initial = null)
     var isCameraOpen by rememberSaveable { mutableStateOf(false) }
     var hasRequestedCapture by rememberSaveable { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<SessionDialog?>(null) }
@@ -166,8 +170,9 @@ fun ActiveSessionScreen(
                 HorizontalDivider()
                 val songInfo = info
                 val loadedPlays = plays
-                if (songInfo != null && songInfo.songs.isEmpty()) {
+                if (songInfo != null && !songInfo.hasSongNames) {
                     SongDataWarning(
+                        game = game,
                         onClick = { onNavigate(Routes.EXTERNAL_DATA) },
                         modifier = Modifier.padding(16.dp)
                     )
@@ -180,7 +185,7 @@ fun ActiveSessionScreen(
                             CapturedPlayRow(
                                 play = play,
                                 info = songInfo,
-                                onClick = { onNavigate(Routes.capturedPlayEditor(play.id)) },
+                                onClick = { onNavigate(Routes.capturedPlayEditor(play)) },
                                 onDelete = { scope.launch { store.deletePlay(play.id) } }
                             )
                         }

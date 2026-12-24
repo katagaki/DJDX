@@ -48,4 +48,5 @@
     <string name="sessions_hours_minutes">%1$d時間 %2$d分</string>
     <string name="sessions_data_warning_title">曲名が正しく表示されない場合があります</string>
     <string name="sessions_data_warning_message">BEMANIWiki 2ndデータを取得すると改善できます。</string>
+    <string name="sessions_data_warning_message_sdvx">sdvx.inデータの取得またはスコアのインポートで改善できます。</string>
 </resources>
