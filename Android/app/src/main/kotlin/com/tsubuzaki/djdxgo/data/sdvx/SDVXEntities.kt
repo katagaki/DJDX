@@ -30,3 +30,5 @@ data class SDVXSongRecord(
     val ultimateChainCount: Int = 0,
     val perfectCount: Int = 0
 )
+
+data class SDVXImportedChart(val title: String, val difficulty: String, val level: String)

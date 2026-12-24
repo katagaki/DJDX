@@ -20,7 +20,7 @@ class SDVXRepository(private val dao: SDVXDao) {
                 title = title,
                 difficulty = row["難易度"] ?: "",
                 level = row["楽曲レベル"] ?: "",
-                clearType = row["クリアランク"] ?: "NO PLAY",
+                clearType = SDVXClearType.normalized(row["クリアランク"] ?: "NO PLAY"),
                 grade = row["スコアグレード"] ?: "---",
                 highScore = row["ハイスコア"]?.toIntOrNull() ?: 0,
                 exScore = row["EXスコア"]?.toIntOrNull() ?: 0,

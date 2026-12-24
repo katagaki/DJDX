@@ -45,7 +45,7 @@ import com.tsubuzaki.djdxgo.data.sdvx.SDVXSongRecord
         DDRSongMeta::class,
         TextageChart::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class DJDXDatabase : RoomDatabase() {
@@ -71,6 +71,14 @@ abstract class DJDXDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE `SDVXSongRecord` SET `clearType` = 'PERFECT ULTIMATE CHAIN' WHERE `clearType` = 'PERFECT'"
+                )
+            }
+        }
+
         @Volatile
         private var instance: DJDXDatabase? = null
 
@@ -80,7 +88,7 @@ abstract class DJDXDatabase : RoomDatabase() {
                     context.applicationContext,
                     DJDXDatabase::class.java,
                     "PlayData.db"
-                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
             }
     }
 }

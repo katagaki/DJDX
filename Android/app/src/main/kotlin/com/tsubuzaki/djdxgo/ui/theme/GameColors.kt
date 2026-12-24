@@ -257,6 +257,7 @@ object SDVXColors {
     fun clearTypeColor(clearType: String): Color = when (SDVXClearType.fromValue(clearType)) {
         SDVXClearType.PERFECT_ULTIMATE_CHAIN -> Palette.pink
         SDVXClearType.ULTIMATE_CHAIN -> Palette.pink
+        SDVXClearType.MAXXIVE_COMPLETE -> Palette.indigo
         SDVXClearType.EXCESSIVE_COMPLETE -> Palette.red
         SDVXClearType.COMPLETE -> Palette.green
         SDVXClearType.PLAYED -> Palette.gray

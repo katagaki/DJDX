@@ -101,6 +101,8 @@ object SettingsKeys {
     val analyticsGoals = stringPreferencesKey("Analytics.Goals")
     val analyticsGoalsCollapsed = booleanPreferencesKey("Analytics.Goals.Collapsed")
 
+    val sessionsExpanded = booleanPreferencesKey("Sessions.Expanded")
+
     val onboardingLastSeenVersion = stringPreferencesKey("Onboarding.LastSeenVersion")
 
     val shareCardCustomColor = intPreferencesKey("ShareCard.CustomColor")

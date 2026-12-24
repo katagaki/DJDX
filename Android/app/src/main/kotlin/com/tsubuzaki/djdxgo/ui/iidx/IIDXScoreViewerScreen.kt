@@ -285,7 +285,7 @@ private fun StrokedText(
 }
 
 @Composable
-private fun ViewerHeader(record: IIDXSongRecord) {
+internal fun ViewerHeader(record: IIDXSongRecord) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -340,6 +340,28 @@ private fun ViewerHeader(record: IIDXSongRecord) {
 }
 
 @Composable
+internal fun IIDXResultSummary(score: IIDXLevelScore, noteCount: Int?) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        IIDXDJLevelText(djLevel = score.djLevel, style = playline(LineSize.largeTitle), outlineWidth = 0.6.dp)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            IIDXClearTypeText(clearType = score.clearType, style = playline(LineSize.caption))
+            scoreRate(score.score, noteCount)?.let { rate ->
+                Text(
+                    text = String.format(Locale.ROOT, "%.1f%%", rate * 100f),
+                    style = scoreline(LineSize.caption),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        IIDXScoreText(score.score, size = LineSize.title)
+    }
+}
+
+@Composable
 private fun ScoreSection(
     title: String,
     level: IIDXLevel,
@@ -360,24 +382,7 @@ private fun ScoreSection(
         ?.let { it != IIDXDJLevel.NONE } == true
 
     if (hasDJLevel) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            IIDXDJLevelText(djLevel = score.djLevel, style = playline(LineSize.largeTitle), outlineWidth = 0.6.dp)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                IIDXClearTypeText(clearType = score.clearType, style = playline(LineSize.caption))
-                scoreRate(score.score, noteCount)?.let { rate ->
-                    Text(
-                        text = String.format(Locale.ROOT, "%.1f%%", rate * 100f),
-                        style = scoreline(LineSize.caption),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            IIDXScoreText(score.score, size = LineSize.title)
-        }
+        IIDXResultSummary(score, noteCount)
         IIDXJudgmentBreakdown(
             entries = if (score.perfectGreatCount + score.greatCount > 0) {
                 listOf(

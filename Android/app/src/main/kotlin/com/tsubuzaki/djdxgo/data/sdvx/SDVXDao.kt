@@ -55,6 +55,12 @@ interface SDVXDao {
     )
     suspend fun volforceRows(): List<SDVXVolforceRow>
 
+    @Query(
+        "SELECT title, difficulty, level FROM SDVXSongRecord WHERE id IN " +
+            "(SELECT MAX(id) FROM SDVXSongRecord GROUP BY title, difficulty) ORDER BY id DESC"
+    )
+    suspend fun importedCharts(): List<SDVXImportedChart>
+
     @Query("DELETE FROM SDVXSongRecord")
     suspend fun deleteAllScoreData()
 

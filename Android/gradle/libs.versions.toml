@@ -13,7 +13,9 @@ kotlin = "2.3.21"
 ksp = "2.3.10"
 lifecycle = "2.10.0"
 material3 = "1.5.0-alpha19"
+mlkit-text = "16.0.1"
 navigation = "2.9.8"
+onnxruntime = "1.32.0"
 room = "2.8.4"
 serialization = "1.11.0"
 webkit = "1.16.0"
@@ -53,6 +55,11 @@ room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
 camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
 camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
+
+# Result reading
+mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkit-text" }
+mlkit-text-recognition-japanese = { module = "com.google.mlkit:text-recognition-japanese", version.ref = "mlkit-text" }
+onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime" }
 
 # QR codes
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }

@@ -84,7 +84,7 @@
     <string name="lamp_deletion_code">Deletion Code</string>
     <string name="lamp_no_identity">This device doesn\'t have a contributor ID yet.</string>
     <string name="lamp_create_identity">Create Contributor ID</string>
-    <string name="lamp_identity_footer">Your contributor ID anonymously identifies the scores you share for community stats. Keep the deletion code somewhere safe: it deletes your shared data even if you lose your devices.</string>
+    <string name="lamp_identity_footer">Your contributor ID anonymously identifies the scores you share for community stats. Scores can currently only be shared from an iPhone or iPad. Keep the deletion code somewhere safe: it deletes your shared data even if you lose your devices.</string>
     <string name="lamp_transfer_header">Transfer</string>
     <string name="lamp_send">Send to Another Device</string>
     <string name="lamp_receive">Receive from Another Device</string>

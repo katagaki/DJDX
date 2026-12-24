@@ -107,6 +107,13 @@ import com.tsubuzaki.djdxgo.ui.more.FreeUpSpaceDialog
 import com.tsubuzaki.djdxgo.ui.more.LampTransferScreen
 import com.tsubuzaki.djdxgo.ui.more.ExternalDataSourcesScreen
 import com.tsubuzaki.djdxgo.ui.more.RadarMakerScreen
+import com.tsubuzaki.djdxgo.ui.sessions.ActiveSessionScreen
+import com.tsubuzaki.djdxgo.ui.sessions.CapturedPlayEditorScreen
+import com.tsubuzaki.djdxgo.ui.sessions.CapturedPlayScreen
+import com.tsubuzaki.djdxgo.ui.sessions.SDVXCapturedPlayEditorScreen
+import com.tsubuzaki.djdxgo.ui.sessions.SDVXCapturedPlayScreen
+import com.tsubuzaki.djdxgo.ui.sessions.SessionDetailScreen
+import com.tsubuzaki.djdxgo.ui.sessions.SessionsSection
 import com.tsubuzaki.djdxgo.ui.tierlist.TierListScreen
 import com.tsubuzaki.djdxgo.ui.onboarding.OnboardingScreen
 import com.tsubuzaki.djdxgo.ui.profile.DDRDataSourceWarning
@@ -333,6 +340,71 @@ fun DJDXApp() {
             AnalyticsGoalDetailScreen(
                 container = container,
                 goalID = entry.arguments?.getString("id").orEmpty(),
+                onBack = back
+            )
+        }
+        composable(
+            route = Routes.ACTIVE_SESSION,
+            arguments = listOf(navArgument("capture") { type = NavType.BoolType; defaultValue = false })
+        ) { entry ->
+            ActiveSessionScreen(
+                store = container.playSessionStore,
+                isCapturing = entry.arguments?.getBoolean("capture") == true,
+                onBack = back,
+                onNavigate = navigate
+            )
+        }
+        composable(
+            route = Routes.SESSION_DETAIL,
+            arguments = listOf(navArgument("id") { type = NavType.StringType })
+        ) { entry ->
+            SessionDetailScreen(
+                store = container.playSessionStore,
+                sessionID = entry.arguments?.getString("id").orEmpty(),
+                onBack = back,
+                onNavigate = navigate
+            )
+        }
+        composable(
+            route = Routes.CAPTURED_PLAY,
+            arguments = listOf(navArgument("id") { type = NavType.StringType })
+        ) { entry ->
+            CapturedPlayScreen(
+                store = container.playSessionStore,
+                snapshotStore = container.lampSnapshotStore,
+                playID = entry.arguments?.getString("id").orEmpty(),
+                onBack = back,
+                onNavigate = navigate
+            )
+        }
+        composable(
+            route = Routes.CAPTURED_PLAY_EDITOR,
+            arguments = listOf(navArgument("id") { type = NavType.StringType })
+        ) { entry ->
+            CapturedPlayEditorScreen(
+                store = container.playSessionStore,
+                playID = entry.arguments?.getString("id").orEmpty(),
+                onBack = back
+            )
+        }
+        composable(
+            route = Routes.SDVX_CAPTURED_PLAY,
+            arguments = listOf(navArgument("id") { type = NavType.StringType })
+        ) { entry ->
+            SDVXCapturedPlayScreen(
+                store = container.playSessionStore,
+                playID = entry.arguments?.getString("id").orEmpty(),
+                onBack = back,
+                onNavigate = navigate
+            )
+        }
+        composable(
+            route = Routes.SDVX_CAPTURED_PLAY_EDITOR,
+            arguments = listOf(navArgument("id") { type = NavType.StringType })
+        ) { entry ->
+            SDVXCapturedPlayEditorScreen(
+                store = container.playSessionStore,
+                playID = entry.arguments?.getString("id").orEmpty(),
                 onBack = back
             )
         }
@@ -644,6 +716,9 @@ private fun ScoresShell(container: AppContainer, onNavigate: (String) -> Unit) {
                                 },
                                 onNavigate = onNavigate
                             )
+                            if (selectedGame == Game.IIDX_ARCADE || selectedGame == Game.SOUND_VOLTEX) {
+                                SessionsSection(container.playSessionStore, selectedGame, onNavigate)
+                            }
                             when (selectedGame) {
                                 Game.IIDX_ARCADE -> IIDXSuggestionsSection(container, iidxPlayType, onNavigate)
                                 Game.SOUND_VOLTEX -> SDVXSuggestionsSection(container, onNavigate)
