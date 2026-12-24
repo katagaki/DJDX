@@ -26,7 +26,7 @@ enum SDVXJudgementSolver {
         var support: Int
     }
 
-    static func solve(values: [String: Int], score: Int?) -> SDVXJudgementSolution? {
+    static func solve(values: [String: Int], score: Int?, isCrash: Bool = false) -> SDVXJudgementSolution? {
         let score = score.flatMap { (1...10_000_000).contains($0) ? $0 : nil }
         var candidates = candidates(from: values)
         if score == 10_000_000 {
@@ -46,10 +46,16 @@ enum SDVXJudgementSolver {
             }
         }
         if let agreed = combinations.first(where: { $0.weakest >= 2 }), agreed.judgements.total > 0 {
+            if isCrash {
+                // A crash can end the chart early, so the displayed score also counts notes that were never judged.
+                let displayed = score.flatMap { $0 < agreed.judgements.score ? $0 : nil }
+                return SDVXJudgementSolution(judgements: agreed.judgements, score: displayed ?? agreed.judgements.score,
+                                             confidence: displayed == nil ? 0.5 : 0.9)
+            }
             return SDVXJudgementSolution(judgements: agreed.judgements, score: agreed.judgements.score,
                                          confidence: score == nil ? 0.9 : 0.8)
         }
-        if let score, let completed = complete(candidates, score: score) {
+        if !isCrash, let score, let completed = complete(candidates, score: score) {
             return completed
         }
         if let best = combinations.max(by: { $0.support < $1.support }), best.judgements.total > 0 {

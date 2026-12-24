@@ -33,7 +33,8 @@ enum SDVXResultParser {
         let texts = Dictionary(regions.map { ($0.label, $0.text) }) { first, _ in first }
         let values = texts.compactMapValues { Int($0) }
 
-        let solution = SDVXJudgementSolver.solve(values: values, score: headlineNumber(texts["score_now"], digits: 8))
+        let solution = SDVXJudgementSolver.solve(values: values, score: headlineNumber(texts["score_now"], digits: 8),
+                                                 isCrash: isCrash(banner: texts["clear_type"]))
         if let solution {
             parse.judgements = solution.judgements
             parse.score = solution.score
@@ -202,7 +203,7 @@ enum SDVXResultParser {
                                   isReliable: Bool) -> SDVXClearType {
         let banner: Banner? = closest(to: banner)
         let gauge = gaugeType(gauge)
-        if banner == .crash || banner == .trackCrash { return .played }
+        if isCrash(banner) { return .played }
         if isReliable, judgements.total > 0, judgements.error == 0 {
             return judgements.near == 0 ? .perfectUltimateChain : .ultimateChain
         }
@@ -222,6 +223,10 @@ enum SDVXResultParser {
         case nil: return .unknown
         }
     }
+
+    private static func isCrash(banner text: String?) -> Bool { isCrash(closest(to: text)) }
+
+    private static func isCrash(_ banner: Banner?) -> Bool { banner == .crash || banner == .trackCrash }
 
     static func isGauge(_ text: String) -> Bool { gaugeType(text) != nil }
 

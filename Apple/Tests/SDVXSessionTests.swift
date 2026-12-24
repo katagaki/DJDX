@@ -19,6 +19,7 @@ struct SDVXSessionTests {
         importedClearTypesAreRecognized()
         unmatchedSongNeedsReview()
         levelDigitsOverrideText()
+        crashKeepsDisplayedScore()
         importsAreNotMutated()
         bestsAreReconciledIndependently()
         capturesNeedingReviewAreIgnored()
@@ -142,6 +143,13 @@ struct SDVXSessionTests {
         expect(parse(judgments, chart: "MXM", level: "18.6").level == "18.6", "Level digits must fill a missing level")
     }
 
+    static func crashKeepsDisplayedScore() {
+        let judgments = SDVXJudgements(sCritical: 1540, critical: 15, near: 0, error: 1)
+        let crash = parse(judgments, banner: "CRASH", chain: 1555, score: 9_917_091)
+        expect(crash.score == 9_917_091 && crash.judgements == judgments, "A crash must keep its displayed score")
+        expect(crash.confidence >= 0.6, "A clean crash must not need review")
+    }
+
     static func regions(_ judgments: SDVXJudgements) -> [DetectedRegion] {
         [
             ("chip_scritical", judgments.sCritical - 300), ("long_scritical", 200), ("tsumami_scritical", 100),
@@ -156,12 +164,13 @@ struct SDVXSessionTests {
 
     static func parse(_ judgments: SDVXJudgements, gauge: String = "EFFECTIVE RATE", banner: String = "COMPLETE",
                       title: String = "Song Title", chart: String = "MXM 18.3",
-                      level: String = "") -> SDVXResultParse {
+                      level: String = "", chain: Int = 700, score: Int? = nil) -> SDVXResultParse {
         let texts = [
-            DetectedRegion(label: "score_now", text: String(format: "%08d", judgments.score)),
+            DetectedRegion(label: "score_now", text: String(format: "%08d", score ?? judgments.score)),
             DetectedRegion(label: "difficulty_label", text: chart), DetectedRegion(label: "level", text: level),
             DetectedRegion(label: "clear_type", text: banner),
             DetectedRegion(label: "rate_type", text: gauge),
+            DetectedRegion(label: "max_chain", text: String(chain)),
             DetectedRegion(label: "rate_value", text: "85.0%"),
             DetectedRegion(label: "song_title", text: title)
         ]
