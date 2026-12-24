@@ -10,10 +10,10 @@ actor IIDXImporter {
     func importSampleCSV(
         to importToDate: Date,
         for playType: IIDXPlayType
-    ) -> AsyncStream<ImportProgress> {
+    ) async -> AsyncStream<ImportProgress> {
         let (stream, continuation) = AsyncStream.makeStream(of: ImportProgress.self)
         continuation.yield(.init(0, 1, 1, 1))
-        importCSV(
+        await importCSV(
             url: Bundle.main.url(forResource: IIDXPlayDataDatabase.current.sampleDataResourceName, withExtension: "csv"),
             to: importToDate,
             for: playType,
@@ -29,7 +29,7 @@ actor IIDXImporter {
         to importToDate: Date,
         for playType: IIDXPlayType,
         from version: IIDXVersion
-    ) -> AsyncStream<ImportProgress> {
+    ) async -> AsyncStream<ImportProgress> {
         let (stream, continuation) = AsyncStream.makeStream(of: ImportProgress.self)
         var processedCount = 0
         let totalCount = urls.count
@@ -41,7 +41,7 @@ actor IIDXImporter {
 
             let isAccessSuccessful = url.startAccessingSecurityScopedResource()
             if isAccessSuccessful {
-                importCSV(
+                await importCSV(
                     url: url,
                     to: importToDate,
                     for: playType,
@@ -61,7 +61,7 @@ actor IIDXImporter {
         for playType: IIDXPlayType,
         from version: IIDXVersion,
         continuation: AsyncStream<ImportProgress>.Continuation
-    ) {
+    ) async {
         if let urlOfData: URL = url,
             let stringFromData: String = try? String(contentsOf: urlOfData, encoding: .utf8) {
             let parsedCSV = CSwiftV(with: stringFromData)
@@ -72,7 +72,7 @@ actor IIDXImporter {
                 dateFormatter.dateFormat = dateFormat
 
                 if let date = dateFormatter.date(from: fileNameWithoutExtension) {
-                    importCSV(
+                    await importCSV(
                         keyedRows,
                         to: date,
                         for: playType,
@@ -81,7 +81,7 @@ actor IIDXImporter {
                     )
                 } else {
                     saveCSVStringToFile(stringFromData)
-                    importCSV(
+                    await importCSV(
                         keyedRows,
                         to: importToDate,
                         for: playType,
@@ -99,14 +99,14 @@ actor IIDXImporter {
         for importMode: IIDXImportMode,
         from version: IIDXVersion,
         isLampEligible: Bool = false
-    ) -> AsyncStream<ImportProgress> {
+    ) async -> AsyncStream<ImportProgress> {
         let (stream, continuation) = AsyncStream.makeStream(of: ImportProgress.self)
 
         if let playType = importMode.playType {
             saveCSVStringToFile(csvString)
             let parsedCSV = CSwiftV(with: csvString)
             if let keyedRows = parsedCSV.keyedRows {
-                importCSV(
+                await importCSV(
                     keyedRows,
                     to: importToDate,
                     for: playType,
@@ -134,7 +134,7 @@ actor IIDXImporter {
         from version: IIDXVersion,
         isLampEligible: Bool = false,
         continuation: AsyncStream<ImportProgress>.Continuation
-    ) {
+    ) async {
         guard let database = try? IIDXPlayDataDatabase.current.getWriteConnection() else { return }
         let chartLookup = IIDXChartLookup.forCurrentDatabase()
         let importGroupID = prepareImportGroupForPartialImport(
@@ -168,6 +168,7 @@ actor IIDXImporter {
                     .delete())
             }
         }
+        await IIDXSessionCaptureProcessor.shared.invalidateSongCandidates()
     }
 
     // MARK: Other Import Stuff
@@ -354,9 +355,10 @@ actor IIDXImporter {
 
     // MARK: Delete Helpers
 
-    func deleteAllSongs() {
+    func deleteAllSongs() async {
         guard let database = try? BEMANIWikiDatabase.shared.getWriteConnection() else { return }
         _ = try? database.run(BEMANIWikiDatabase.songTable.delete())
+        await IIDXSessionCaptureProcessor.shared.invalidateSongCandidates()
     }
 
     func insertSongs(_ songs: [IIDXSong]) {

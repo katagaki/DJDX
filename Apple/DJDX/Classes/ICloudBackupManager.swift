@@ -234,6 +234,7 @@ enum ICloudBackupManager {
             applyDefaultsSnapshot(from: containerURL)
             // A pre-334 backup has the old flat layout (e.g. Qpro.png at the root, no Images/).
             DataMigration.moveImages(from: containerURL, to: SharedContainer.imagesURL)
+            await IIDXSessionCaptureProcessor.shared.invalidateSongCandidates()
             await SDVXSessionCaptureProcessor.shared.invalidateSongCandidates()
             onProgress(100)
         }.value

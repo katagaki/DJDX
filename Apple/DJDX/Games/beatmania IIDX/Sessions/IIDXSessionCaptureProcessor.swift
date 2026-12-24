@@ -9,18 +9,20 @@ actor IIDXSessionCaptureProcessor {
 
     private let database = IIDXPlaySessionsDatabase.shared
     private var songCandidates: [IIDXSongCandidate]?
+    private var songCandidatesGeneration = 0
     private var pendingImages: [String: CGImage] = [:]
     private var queue: [String] = []
     private var isDraining = false
 
     func prewarm() async {
         async let readerWarm: Void = IIDXResultReader.prewarm()
-        _ = loadSongCandidates()
+        _ = await currentSongCandidates()
         await readerWarm
     }
 
     func invalidateSongCandidates() {
         songCandidates = nil
+        songCandidatesGeneration += 1
     }
 
     func submit(_ playID: String, image: CGImage? = nil) {
@@ -61,38 +63,19 @@ actor IIDXSessionCaptureProcessor {
         notify(playID)
 
         do {
+            async let songs = currentSongCandidates()
             let regions: [DetectedRegion]
-            let songs: [IIDXSongCandidate]
-            if let cachedSongs = songCandidates {
-                if let inMemoryImage {
-                    regions = try await IIDXResultReader.detect(cgImage: inMemoryImage)
-                } else {
-                    guard let imageData = IIDXSessionImageStore.shared.data(for: play.rawImageFilename) else {
-                        fail(play, message: "Image unavailable")
-                        return
-                    }
-                    regions = try await IIDXResultReader.detect(imageData: imageData)
-                }
-                songs = cachedSongs
+            if let inMemoryImage {
+                regions = try await IIDXResultReader.detect(cgImage: inMemoryImage)
             } else {
-                async let fetchedSongs = Task.detached(priority: .userInitiated) {
-                    Self.fetchSongCandidates()
-                }.value
-                if let inMemoryImage {
-                    regions = try await IIDXResultReader.detect(cgImage: inMemoryImage)
-                } else {
-                    guard let imageData = IIDXSessionImageStore.shared.data(for: play.rawImageFilename) else {
-                        fail(play, message: "Image unavailable")
-                        return
-                    }
-                    regions = try await IIDXResultReader.detect(imageData: imageData)
+                guard let imageData = IIDXSessionImageStore.shared.data(for: play.rawImageFilename) else {
+                    fail(play, message: "Image unavailable")
+                    return
                 }
-                let loaded = await fetchedSongs
-                songCandidates = loaded
-                songs = loaded
+                regions = try await IIDXResultReader.detect(imageData: imageData)
             }
             IIDXSessionImageStore.shared.writeRecognizedText(recognizedText(from: regions), id: playID)
-            let parse = IIDXResultParser.heal(IIDXResultParser.parse(regions: regions, songs: songs))
+            let parse = IIDXResultParser.heal(IIDXResultParser.parse(regions: regions, songs: await songs))
             play.apply(parse)
             play.processedAt = .now
             play.parseError = nil
@@ -134,10 +117,11 @@ actor IIDXSessionCaptureProcessor {
         )
     }
 
-    private func loadSongCandidates() -> [IIDXSongCandidate] {
+    private func currentSongCandidates() async -> [IIDXSongCandidate] {
         if let songCandidates { return songCandidates }
-        let loaded = Self.fetchSongCandidates()
-        songCandidates = loaded
+        let generation = songCandidatesGeneration
+        let loaded = await Task.detached(priority: .userInitiated) { Self.fetchSongCandidates() }.value
+        if generation == songCandidatesGeneration, !loaded.isEmpty { songCandidates = loaded }
         return loaded
     }
 
