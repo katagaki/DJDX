@@ -15,7 +15,8 @@ enum IIDXSessionOCRBackgroundTask {
     }
 
     static func scheduleIfNeeded() {
-        guard !IIDXPlaySessionsDatabase.shared.incompletePlays().isEmpty else { return }
+        guard !IIDXPlaySessionsDatabase.shared.incompletePlays().isEmpty
+                || !SDVXPlaySessionsDatabase.shared.incompletePlays().isEmpty else { return }
         let request = BGProcessingTaskRequest(identifier: identifier)
         request.requiresNetworkConnectivity = false
         request.requiresExternalPower = false
@@ -26,6 +27,7 @@ enum IIDXSessionOCRBackgroundTask {
         nonisolated(unsafe) let unsafeTask = task
         let work = Task {
             await IIDXSessionCaptureProcessor.shared.recover()
+            await SDVXSessionCaptureProcessor.shared.recover()
             scheduleIfNeeded()
             unsafeTask.setTaskCompleted(success: true)
         }

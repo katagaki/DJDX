@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import SQLite
 
@@ -8,10 +9,24 @@ actor IIDXSessionCaptureProcessor {
 
     private let database = IIDXPlaySessionsDatabase.shared
     private var songCandidates: [IIDXSongCandidate]?
+    private var songCandidatesGeneration = 0
+    private var pendingImages: [String: CGImage] = [:]
     private var queue: [String] = []
     private var isDraining = false
 
-    func submit(_ playID: String) {
+    func prewarm() async {
+        async let readerWarm: Void = IIDXResultReader.prewarm()
+        _ = await currentSongCandidates()
+        await readerWarm
+    }
+
+    func invalidateSongCandidates() {
+        songCandidates = nil
+        songCandidatesGeneration += 1
+    }
+
+    func submit(_ playID: String, image: CGImage? = nil) {
+        if let image { pendingImages[playID] = image }
         if !queue.contains(playID) { queue.append(playID) }
         Task { await drain() }
     }
@@ -37,30 +52,30 @@ actor IIDXSessionCaptureProcessor {
             let playID = queue.removeFirst()
             await process(playID)
         }
-        songCandidates = nil
         isDraining = false
         await IIDXSessionBackgroundActivity.shared.end()
     }
 
     private func process(_ playID: String) async {
+        let inMemoryImage = pendingImages.removeValue(forKey: playID)
         guard let play = database.play(id: playID) else { return }
         database.updatePlayState(id: playID, state: .processing)
         notify(playID)
 
-        guard let imageData = IIDXSessionImageStore.shared.data(for: play.rawImageFilename) else {
-            fail(play, message: "Image unavailable")
-            return
-        }
-
-        let staged = IIDXLiveResultAccumulator.shared.takeStaged(for: playID)
         do {
-            let photoRegions = try await IIDXResultReader.detect(imageData: imageData)
-            let songs = loadSongCandidates()
-            let (regions, existingParse) = merge(photoRegions, staged: staged, songs: songs)
+            async let songs = currentSongCandidates()
+            let regions: [DetectedRegion]
+            if let inMemoryImage {
+                regions = try await IIDXResultReader.detect(cgImage: inMemoryImage)
+            } else {
+                guard let imageData = IIDXSessionImageStore.shared.data(for: play.rawImageFilename) else {
+                    fail(play, message: "Image unavailable")
+                    return
+                }
+                regions = try await IIDXResultReader.detect(imageData: imageData)
+            }
             IIDXSessionImageStore.shared.writeRecognizedText(recognizedText(from: regions), id: playID)
-            let parse = IIDXResultParser.heal(
-                existingParse ?? IIDXResultParser.parse(regions: regions, songs: songs)
-            )
+            let parse = IIDXResultParser.heal(IIDXResultParser.parse(regions: regions, songs: await songs))
             play.apply(parse)
             play.processedAt = .now
             play.parseError = nil
@@ -86,37 +101,6 @@ actor IIDXSessionCaptureProcessor {
         notify(play.id)
     }
 
-    private func merge(
-        _ photo: [DetectedRegion],
-        staged: [DetectedRegion],
-        songs: [IIDXSongCandidate]
-    ) -> (regions: [DetectedRegion], parse: IIDXResultParse?) {
-        guard !staged.isEmpty else { return (photo, nil) }
-        let photoParse = IIDXResultParser.parse(regions: photo, songs: songs)
-        let photoIdentity = IIDXLiveResultAccumulator.identityKey(photoParse)
-        let stagedIdentity = IIDXLiveResultAccumulator.identityKey(
-            IIDXResultParser.parse(regions: staged, songs: songs)
-        )
-        if let photoIdentity, let stagedIdentity, photoIdentity != stagedIdentity {
-            return (photo, photoParse)
-        }
-        var byLabel: [String: DetectedRegion] = [:]
-        for region in photo { byLabel[region.label] = region }
-        var changed = false
-        for region in staged {
-            guard let existing = byLabel[region.label] else {
-                byLabel[region.label] = region
-                changed = true
-                continue
-            }
-            if IIDXLiveResultAccumulator.score(region) > IIDXLiveResultAccumulator.score(existing) {
-                byLabel[region.label] = region
-                changed = true
-            }
-        }
-        return changed ? (Array(byLabel.values), nil) : (photo, photoParse)
-    }
-
     private static let titleRegionLabels: Set<String> = ["song_title", "song_artist"]
 
     private func recognizedText(from regions: [DetectedRegion]) -> RecognizedTextResult {
@@ -133,10 +117,11 @@ actor IIDXSessionCaptureProcessor {
         )
     }
 
-    private func loadSongCandidates() -> [IIDXSongCandidate] {
+    private func currentSongCandidates() async -> [IIDXSongCandidate] {
         if let songCandidates { return songCandidates }
-        let loaded = Self.fetchSongCandidates()
-        songCandidates = loaded
+        let generation = songCandidatesGeneration
+        let loaded = await Task.detached(priority: .userInitiated) { Self.fetchSongCandidates() }.value
+        if generation == songCandidatesGeneration, !loaded.isEmpty { songCandidates = loaded }
         return loaded
     }
 
@@ -226,6 +211,7 @@ extension IIDXSessionCaptureProcessor {
         for row in rows {
             let title = row[col.songTitle]
             guard !title.isEmpty else { continue }
+            let compact = title.compact
             let identifier = row[col.songID]
             let singleLevels: [(IIDXLevel, SQLite.Expression<Int?>)] = [
                 (.beginner, col.songSPBeginnerLevel), (.normal, col.songSPNormalLevel),
@@ -236,15 +222,15 @@ extension IIDXSessionCaptureProcessor {
                 (.normal, col.songDPNormalLevel), (.hyper, col.songDPHyperLevel),
                 (.another, col.songDPAnotherLevel), (.leggendaria, col.songDPLeggendariaLevel)
             ]
-            let single = makeCandidate(id: identifier, title: title, playType: .single,
+            let single = makeCandidate(id: identifier, title: title, compact: compact, playType: .single,
                                        difficulties: levelInts(row, singleLevels),
                                        noteCounts: bemaniWikiNoteCounts(row, double: false))
-            let double = makeCandidate(id: identifier, title: title, playType: .double,
+            let double = makeCandidate(id: identifier, title: title, compact: compact, playType: .double,
                                        difficulties: levelInts(row, doubleLevels),
                                        noteCounts: bemaniWikiNoteCounts(row, double: true))
             if single == nil, double == nil {
                 candidates.append(IIDXSongCandidate(
-                    id: identifier, title: title, compact: title.compact, playType: .single,
+                    id: identifier, title: title, compact: compact, playType: .single,
                     difficulties: [:], noteCounts: bemaniWikiNoteCounts(row, double: false)
                 ))
                 continue
@@ -256,12 +242,12 @@ extension IIDXSessionCaptureProcessor {
     }
 
     private static func makeCandidate(
-        id: Int64, title: String, playType: IIDXPlayType,
+        id: Int64, title: String, compact: String, playType: IIDXPlayType,
         difficulties: [IIDXLevel: Int], noteCounts: [IIDXLevel: Int]
     ) -> IIDXSongCandidate? {
         guard !difficulties.isEmpty else { return nil }
         return IIDXSongCandidate(
-            id: id, title: title, compact: title.compact, playType: playType,
+            id: id, title: title, compact: compact, playType: playType,
             difficulties: difficulties, noteCounts: noteCounts
         )
     }

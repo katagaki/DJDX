@@ -44,10 +44,11 @@ enum CoreMLPipeline {
     // OFF for other detectors (e.g. the score reader) whose digit boxes those
     // class-name-keyed filters would wrongly drop.
     static func detect(_ cgImage: CGImage, modelURL: URL, schema: Schema,
-                       confidence: Double = 0.15, postProcess: Bool = true) throws -> [Box] {
+                       confidence: Double = 0.15, postProcess: Bool = true,
+                       letterbox: Bool = false) throws -> [Box] {
         let model = try loadDetector(at: modelURL)
         let request = VNCoreMLRequest(model: model)
-        request.imageCropAndScaleOption = .scaleFill   // matches training letterbox-free square
+        request.imageCropAndScaleOption = letterbox ? .scaleFit : .scaleFill   // matches training letterbox-free square
                                                         // input (1280² for the v9t result detector);
                                                         // Vision scales to the model's declared size
 

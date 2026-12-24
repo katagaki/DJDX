@@ -2,6 +2,6 @@ import Foundation
 
 extension IIDXVersion {
     var includesSessions: Bool {
-        self == .zinrai && Game.stored.supportsSessions
+        self == .zinrai && Game.stored == .iidxArcade
     }
 }

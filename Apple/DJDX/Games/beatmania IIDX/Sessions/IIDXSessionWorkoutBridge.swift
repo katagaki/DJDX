@@ -393,6 +393,7 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
 
     func pushSessionInfo(
         sessionID: String,
+        game: Game,
         playCount: Int,
         lastSongTitle: String?,
         lastDJLevel: String?,
@@ -401,7 +402,9 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
         lastResultSummary: String?
     ) {
         guard isWorkoutActive, sessionID == activeSessionID else { return }
-        var payload: [String: Any] = ["sessionInfo": true, "sessionID": sessionID, "playCount": playCount]
+        var payload: [String: Any] = [
+            "sessionInfo": true, "sessionID": sessionID, "game": game.rawValue, "playCount": playCount
+        ]
         if let lastSongTitle { payload["lastSongTitle"] = lastSongTitle }
         if let lastDJLevel { payload["lastDJLevel"] = lastDJLevel }
         if let lastClearType { payload["lastClearType"] = lastClearType }
@@ -500,7 +503,7 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
         } else {
             database.createSession(IIDXPlaySession(
                 id: sessionID,
-                game: .iidxArcade,
+                game: .storedForSessions,
                 startDate: start.map { Date(timeIntervalSince1970: $0) } ?? .now
             ))
         }

@@ -82,7 +82,14 @@ enum Game: Int, Codable, CaseIterable, Identifiable {
     }
 
     var supportsSessions: Bool {
-        self == .iidxArcade
+        switch self {
+        case .iidxArcade, .soundVoltex: true
+        case .iidxInfinitas, .polarisChord, .danceDanceRevolution: false
+        }
+    }
+
+    static var storedForSessions: Game {
+        stored.supportsSessions ? stored : .iidxArcade
     }
 
     var supportsTower: Bool {

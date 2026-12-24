@@ -7,7 +7,7 @@ struct SessionDetailView: View {
     var store: IIDXSessionStore
     var session: IIDXPlaySession
 
-    @State private var plays: [IIDXCapturedPlay] = []
+    @State private var plays: [CapturedPlay] = []
     @State private var isSummaryExpanded: Bool = true
     @State private var isPlaysExpanded: Bool = true
     @State private var isConfirmingExport: Bool = false
@@ -62,10 +62,10 @@ struct SessionDetailView: View {
             let loaded = await session.heartRateSamples()
             withAnimation(.smooth) { heartRateSamples = loaded }
         }
-        .task { hasSongNames = await IIDXReader().hasSessionSongNames() }
+        .task { await loadSongNameStatus() }
         .onReceive(NotificationCenter.default.publisher(for: .externalDataChanged)
             .merge(with: NotificationCenter.default.publisher(for: .dataImported))) { _ in
-            Task { hasSongNames = await IIDXReader().hasSessionSongNames() }
+            Task { await loadSongNameStatus() }
         }
         .sheet(isPresented: $isPresentingExternalDataSources) {
             NavigationStack { MoreExternalDataSources() }
@@ -89,6 +89,13 @@ struct SessionDetailView: View {
                     dismissButton: .default(Text("Shared.OK"))
                 )
             }
+        }
+    }
+
+    private func loadSongNameStatus() async {
+        hasSongNames = switch session.game {
+        case .soundVoltex: await SDVXReader().hasSessionSongNames()
+        default: await IIDXReader().hasSessionSongNames()
         }
     }
 
@@ -152,8 +159,8 @@ struct SessionDetailView: View {
 
     private var heartRatePoints: [SessionHeartRatePoint] {
         plays.compactMap { play in
-            guard let min = play.minHeartRate, let max = play.maxHeartRate else { return nil }
-            return SessionHeartRatePoint(id: play.id, date: play.captureDate, min: min, max: max)
+            guard let heartRate = play.heartRate else { return nil }
+            return SessionHeartRatePoint(id: play.id, date: play.captureDate, min: heartRate.min, max: heartRate.max)
         }
         .sorted { $0.date < $1.date }
     }
@@ -179,7 +186,9 @@ struct SessionDetailView: View {
                             systemImage: "exclamationmark.triangle.fill",
                             color: .orange,
                             title: "Sessions.DataSource.Warning.Title",
-                            message: "Sessions.DataSource.Warning.Message"
+                            message: session.game == .soundVoltex
+                                ? "Sessions.DataSource.Warning.Message.SDVX"
+                                : "Sessions.DataSource.Warning.Message"
                         ) {
                             isPresentingExternalDataSources = true
                         }
@@ -208,11 +217,25 @@ struct SessionDetailView: View {
         }
     }
 
-    private func playDestination(for play: IIDXCapturedPlay) -> some View {
-        CapturedPlayDestination(store: store, play: play)
+    @ViewBuilder
+    private func playDestination(for play: CapturedPlay) -> some View {
+        switch play {
+        case .iidx(let play):
+            CapturedPlayDestination(isConfident: play.hasConfidentResult) {
+                CapturedPlayScoreView(store: store, play: play)
+            } editor: {
+                CapturedPlayDetailView(store: store, play: play)
+            }
+        case .sdvx(let play):
+            CapturedPlayDestination(isConfident: play.hasConfidentResult) {
+                SDVXCapturedPlayScoreView(store: store, play: play)
+            } editor: {
+                SDVXCapturedPlayDetailView(store: store, play: play)
+            }
+        }
     }
 
-    private func deletePlay(_ play: IIDXCapturedPlay) {
+    private func deletePlay(_ play: CapturedPlay) {
         store.deletePlay(play)
         plays = store.plays(for: session)
     }
@@ -220,7 +243,9 @@ struct SessionDetailView: View {
     private var fillsCardHeight: Bool { !dynamicTypeSize.isAccessibilitySize }
 
     private var averageDuration: TimeInterval? {
-        let others = store.sessions.filter { !$0.isActive && $0.id != session.id }
+        let others = store.sessions.filter {
+            !$0.isActive && $0.id != session.id && $0.game == session.game
+        }
         guard !others.isEmpty else { return nil }
         return others.map(\.duration).reduce(0.0, +) / Double(others.count)
     }
@@ -234,8 +259,13 @@ struct SessionDetailView: View {
             }
             if !plays.isEmpty {
                 cardRow {
-                    breakdownCard("Sessions.Detail.DJLevelBreakdown", items: djLevelItems)
-                    breakdownCard("Sessions.Detail.ClearTypeBreakdown", items: clearTypeItems)
+                    if session.game == .soundVoltex {
+                        breakdownCard("Analytics.SDVX.GradeBreakdown", items: sdvxGradeItems)
+                        breakdownCard("Analytics.SDVX.ClearBreakdown", items: sdvxClearTypeItems)
+                    } else {
+                        breakdownCard("Sessions.Detail.DJLevelBreakdown", items: djLevelItems)
+                        breakdownCard("Sessions.Detail.ClearTypeBreakdown", items: clearTypeItems)
+                    }
                 }
             }
             heartRateCard
@@ -263,9 +293,40 @@ struct SessionDetailView: View {
         }
     }
 
+    private var iidxPlays: [IIDXCapturedPlay] {
+        plays.compactMap { if case .iidx(let play) = $0 { play } else { nil } }
+    }
+
+    private var sdvxPlays: [SDVXCapturedPlay] {
+        plays.compactMap { if case .sdvx(let play) = $0 { play } else { nil } }
+    }
+
+    private var sdvxGradeItems: [BreakdownBarItem] {
+        SDVXGrade.sorted.compactMap { grade in
+            let count = sdvxPlays.filter { $0.grade == grade }.count
+            guard count > 0 else { return nil }
+            return BreakdownBarItem(label: grade.rawValue, count: count,
+                                    color: SDVXGrade.color(for: grade.rawValue)) { style in
+                AnyView(Text(verbatim: grade.rawValue).font(.playline(style)).sdvxGradeText())
+            }
+        }
+    }
+
+    private var sdvxClearTypeItems: [BreakdownBarItem] {
+        SDVXClearType.sortedWithoutNoPlay.compactMap { clearType in
+            let count = sdvxPlays.filter { $0.clearType == clearType }.count
+            guard count > 0 else { return nil }
+            return BreakdownBarItem(label: clearType.abbreviation, count: count, color: clearType.color) { style in
+                AnyView(Text(verbatim: clearType.abbreviation)
+                    .font(.playline(style, weight: .regular))
+                    .foregroundStyle(clearType.color))
+            }
+        }
+    }
+
     private var djLevelItems: [BreakdownBarItem] {
         IIDXDJLevel.sorted.reversed().compactMap { level in
-            let count = plays.filter { $0.djLevel == level.rawValue }.count
+            let count = iidxPlays.filter { $0.djLevel == level.rawValue }.count
             guard count > 0 else { return nil }
             return BreakdownBarItem(
                 label: level.rawValue,
@@ -292,22 +353,23 @@ struct SessionDetailView: View {
     }
 }
 
-private struct CapturedPlayDestination: View {
-    var store: IIDXSessionStore
-    var play: IIDXCapturedPlay
+private struct CapturedPlayDestination<Score: View, Editor: View>: View {
+    let isConfident: Bool
+    @ViewBuilder let score: Score
+    @ViewBuilder let editor: Editor
 
     @State private var showsScore: Bool?
 
     var body: some View {
         Group {
-            if showsScore ?? play.hasConfidentResult {
-                CapturedPlayScoreView(store: store, play: play)
+            if showsScore ?? isConfident {
+                score
             } else {
-                CapturedPlayDetailView(store: store, play: play)
+                editor
             }
         }
         .onAppear {
-            if showsScore == nil { showsScore = play.hasConfidentResult }
+            if showsScore == nil { showsScore = isConfident }
         }
     }
 }

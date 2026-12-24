@@ -48,6 +48,7 @@ struct SDVXAnalyticsDestinationView: View {
         switch SDVXClearType(rawValue: clearType) {
         case .complete: return "SDVX.newClearComplete"
         case .excessive: return "SDVX.newClearExcessive"
+        case .maxxive: return "SDVX.newClearMaxxive"
         case .ultimateChain: return "SDVX.newClearUltimateChain"
         case .perfectUltimateChain: return "SDVX.newClearPerfectUC"
         default: return "SDVX.newClears"

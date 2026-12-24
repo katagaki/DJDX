@@ -3,8 +3,8 @@ import SwiftUI
 enum DetectorOverlayMode: CaseIterable {
     case plain, boxes, digits, ranks
 
-    var next: DetectorOverlayMode {
-        let all = Self.allCases
+    func next(for game: Game) -> DetectorOverlayMode {
+        let all = game == .soundVoltex ? [.plain, .boxes, .digits] : Self.allCases
         let index = all.firstIndex(of: self) ?? 0
         return all[(index + 1) % all.count]
     }
@@ -22,6 +22,7 @@ enum DetectorOverlayMode: CaseIterable {
 struct DetectorOverlayImage: View {
     let image: UIImage
     let imageFilename: String
+    let game: Game
 
     @State private var mode: DetectorOverlayMode = .plain
     @State private var regions: [DetectedRegion] = []
@@ -87,9 +88,13 @@ struct DetectorOverlayImage: View {
         switch mode {
         case .plain: []
         case .boxes: regions
-        case .digits: regions.filter { IIDXResultReader.digitLabels.contains($0.label) }
+        case .digits: regions.filter { digitLabels.contains($0.label) }
         case .ranks: regions.filter { $0.label == "dj_level_now" }
         }
+    }
+
+    private var digitLabels: Set<String> {
+        game == .soundVoltex ? SDVXResultReader.digitLabels : IIDXResultReader.digitLabels
     }
 
     private func flagText(for region: DetectedRegion) -> String? {
@@ -104,7 +109,7 @@ struct DetectorOverlayImage: View {
 
     private func color(for label: String) -> Color {
         if label == "dj_level_now" || label == "dj_level_prev" { return .purple }
-        if IIDXResultReader.digitLabels.contains(label) { return .teal }
+        if digitLabels.contains(label) { return .teal }
         if label == "song_title" || label == "song_artist" { return .yellow }
         return .green
     }
@@ -132,7 +137,7 @@ struct DetectorOverlayImage: View {
     }
 
     private func advance() {
-        let next = mode.next
+        let next = mode.next(for: game)
         if next != .plain { detectIfNeeded() }
         withAnimation(.smooth) { mode = next }
     }
@@ -141,10 +146,14 @@ struct DetectorOverlayImage: View {
         guard !didDetect, !isDetecting else { return }
         isDetecting = true
         let filename = imageFilename
+        let game = game
         Task {
             let detected = await Task.detached { () -> [DetectedRegion] in
                 guard let data = IIDXSessionImageStore.shared.data(for: filename) else { return [] }
-                return (try? await IIDXResultReader.detect(imageData: data)) ?? []
+                return switch game {
+                case .soundVoltex: (try? await SDVXResultReader.detect(imageData: data)) ?? []
+                default: (try? await IIDXResultReader.detect(imageData: data)) ?? []
+                }
             }.value
             withAnimation(.smooth) { regions = detected }
             didDetect = true

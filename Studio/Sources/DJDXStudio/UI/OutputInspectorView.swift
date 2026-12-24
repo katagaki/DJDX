@@ -183,11 +183,12 @@ struct OutputInspectorView: View {
         note = "Running CoreML…"
         let schema = model.schema
         let postProcess = model.config.usesPostProcess
+        let letterbox = model.config.letterboxed
         do {
             let boxes = try await Task.detached { () throws -> [Box] in
                 guard let cg = ImageDecoder.load(url) else { return [] }
                 return try CoreMLPipeline.detect(
-                    cg, modelURL: modelURL, schema: schema, postProcess: postProcess)
+                    cg, modelURL: modelURL, schema: schema, postProcess: postProcess, letterbox: letterbox)
             }.value
             predictions = boxes
             note = "CoreML: \(boxes.count) detections"

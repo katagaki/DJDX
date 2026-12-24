@@ -1,40 +1,41 @@
 import SwiftUI
 
 struct CapturedPlayRow: View {
-    var play: IIDXCapturedPlay
+    var play: CapturedPlay
 
     @Namespace private var namespace
 
     private var songInfo: IIDXSessionSongInfo { .shared }
 
     var body: some View {
-        content
-            .task { await songInfo.loadIfNeeded() }
-    }
-
-    @ViewBuilder
-    private var content: some View {
         if play.state == .done || play.state == .needsReview {
-            IIDXScoreRow(
-                namespace: namespace,
-                songRecord: songRecord,
-                level: play.level == .unknown ? .another : play.level,
-                score: play.levelScore(),
-                scoreRate: play.scoreRate(songCompactTitles: songInfo.songs)
-            )
-            .overlay(alignment: .topTrailing) {
-                if play.state == .needsReview {
-                    reviewBadge
-                        .padding(.trailing, 8.0)
+            scoreRow
+                .overlay(alignment: .topTrailing) {
+                    if play.state == .needsReview {
+                        reviewBadge
+                            .padding(.trailing, 8.0)
+                    }
                 }
-            }
         } else {
             statusRow
         }
     }
 
-    private var songRecord: IIDXSongRecord {
-        play.asSongRecord(metadata: songInfo.metadata)
+    @ViewBuilder
+    private var scoreRow: some View {
+        switch play {
+        case .iidx(let play):
+            IIDXScoreRow(
+                namespace: namespace,
+                songRecord: play.asSongRecord(metadata: songInfo.metadata),
+                level: play.level == .unknown ? .another : play.level,
+                score: play.levelScore(),
+                scoreRate: play.scoreRate(songCompactTitles: songInfo.songs)
+            )
+            .task { await songInfo.loadIfNeeded() }
+        case .sdvx(let play):
+            SDVXScoreRow(namespace: namespace, record: play.asSongRecord())
+        }
     }
 
     private var reviewBadge: some View {

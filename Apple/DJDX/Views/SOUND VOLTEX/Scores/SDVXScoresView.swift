@@ -23,6 +23,7 @@ struct SDVXScoresView<Header: View>: View {
 
     @State var dataState: DataState = .initializing
     @State var records: [SDVXSongRecord] = []
+    @State var provisional: [String: Int] = [:]
     @State var searchTerm: String = ""
     @State var isShowingFilterSheet: Bool = false
     @State var isShowingShareCard: Bool = false
@@ -152,7 +153,7 @@ struct SDVXScoresView<Header: View>: View {
                             Button {
                                 navigationManager.push(SDVXScoresPath.scoreViewer(songRecord: record))
                             } label: {
-                                SDVXScoreRow(namespace: sdvxNamespace, record: record)
+                                scoreRow(record)
                                     .contentShape(.rect)
                             }
                             .buttonStyle(.plain)
@@ -229,6 +230,11 @@ struct SDVXScoresView<Header: View>: View {
         .onChange(of: isShowingOnlyPlayedCharts) { _, _ in
             Task { await reload() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .capturedPlayDidChange)
+            .merge(with: NotificationCenter.default.publisher(for: .playSessionDidChange))
+            .debounce(for: .seconds(0.4), scheduler: RunLoop.main)) { _ in
+            Task { await reload() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .dataImported)) { _ in
             Task { await reload() }
         }
@@ -237,15 +243,33 @@ struct SDVXScoresView<Header: View>: View {
         }
     }
 
+    func scoreRow(_ record: SDVXSongRecord) -> some View {
+        let baseline = provisional[SDVXUnifiedScores.key(for: record)]
+        return SDVXScoreRow(namespace: sdvxNamespace, record: record) {
+            if let baseline {
+                HStack(spacing: 4.0) {
+                    Image(systemName: "camera.fill")
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("Scores.SessionBest")
+                    if baseline > 0, record.highScore > baseline {
+                        Text("Analytics.NewHighScore.\(record.highScore - baseline)")
+                            .foregroundStyle(.orange)
+                    }
+                }
+            }
+        }
+    }
+
     func reload() async {
         dataState = .loading
-        let latest = await fetcher.latestSongRecords(
+        let latest = await fetcher.unifiedSongRecords(
             for: sdvxVersion,
             includeUnplayedCatalog: !isShowingOnlyPlayedCharts
         )
         await MainActor.run {
             withAnimation(.smooth.speed(2.0)) {
-                records = latest
+                records = latest.records
+                provisional = latest.provisional
                 dataState = .presenting
             }
         }

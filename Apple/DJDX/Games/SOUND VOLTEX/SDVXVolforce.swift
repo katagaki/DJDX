@@ -30,6 +30,7 @@ enum SDVXVolforce {
         switch clearType {
         case .perfectUltimateChain: return 110
         case .ultimateChain: return 105
+        case .maxxive: return 104
         case .excessive: return 102
         case .complete: return 100
         case .played: return 50

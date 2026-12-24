@@ -37,6 +37,7 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
 
     @Published var playCount: Int = 0
     @Published var lastSongTitle: String?
+    @Published var isSoundVoltex: Bool = false
     @Published var lastDJLevel: String?
     @Published var lastClearType: String?
     @Published var lastScore: Int?
@@ -471,6 +472,7 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
     private func resetSessionInfo() {
         playCount = 0
         lastSongTitle = nil
+        isSoundVoltex = false
         lastDJLevel = nil
         lastClearType = nil
         lastScore = nil
@@ -481,6 +483,7 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
         guard message["sessionID"] as? String == sessionID else { return }
         if let playCount = message["playCount"] as? Int { self.playCount = playCount }
         lastSongTitle = message["lastSongTitle"] as? String
+        isSoundVoltex = message["game"] as? Int == 1
         lastDJLevel = message["lastDJLevel"] as? String
         lastClearType = message["lastClearType"] as? String
         lastScore = message["lastScore"] as? Int

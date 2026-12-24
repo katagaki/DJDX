@@ -5,6 +5,7 @@ struct WatchSessionResultLabel: View {
     var rank: String?
     var clearType: String?
     var score: Int?
+    var isSoundVoltex: Bool = false
     var fallbackSummary: String?
 
     private var hasResult: Bool {
@@ -20,7 +21,7 @@ struct WatchSessionResultLabel: View {
             if hasResult {
                 HStack(spacing: 8.0) {
                     if let rank {
-                        WatchRankText(rank: rank, size: 28.0)
+                        WatchRankText(rank: rank, size: 28.0, isSoundVoltex: isSoundVoltex)
                     }
                     VStack(alignment: .leading, spacing: 1.0) {
                         if let clearType {
@@ -37,6 +38,7 @@ struct WatchSessionResultLabel: View {
                     .font(.caption2.weight(.heavy))
                     .fontWidth(.expanded)
                     .lineLimit(1)
+                    .layoutPriority(1.0)
                 }
             } else if let fallbackSummary {
                 Text(verbatim: fallbackSummary)
@@ -49,7 +51,7 @@ struct WatchSessionResultLabel: View {
     }
 
     private var scoreStyle: LinearGradient {
-        LinearGradient(colors: [.cyan, .blue], startPoint: .top, endPoint: .bottom)
+        isSoundVoltex ? .sdvxScore : LinearGradient(colors: [.cyan, .blue], startPoint: .top, endPoint: .bottom)
     }
 
     private func clearTypeAbbreviation(_ clearType: String) -> String {
@@ -61,6 +63,12 @@ struct WatchSessionResultLabel: View {
         case "HARD CLEAR": return "H-CLEAR"
         case "EX HARD CLEAR": return "EXH-CLEAR"
         case "FAILED": return "FAILED"
+        case "PLAYED": return "PLAY"
+        case "COMPLETE": return "COMP"
+        case "EXCESSIVE COMPLETE": return "EXC"
+        case "MAXXIVE COMPLETE": return "MAXX"
+        case "ULTIMATE CHAIN": return "UC"
+        case "PERFECT ULTIMATE CHAIN": return "PUC"
         default: return clearType
         }
     }
@@ -88,6 +96,11 @@ struct WatchSessionResultLabel: View {
         case "EX HARD CLEAR":
             return AnyShapeStyle(LinearGradient(colors: [.orange, .yellow, .orange],
                                                 startPoint: .top, endPoint: .bottom))
+        case "PLAYED": return AnyShapeStyle(.gray)
+        case "COMPLETE": return AnyShapeStyle(.green)
+        case "EXCESSIVE COMPLETE": return AnyShapeStyle(.red)
+        case "MAXXIVE COMPLETE": return AnyShapeStyle(.indigo)
+        case "ULTIMATE CHAIN", "PERFECT ULTIMATE CHAIN": return AnyShapeStyle(.pink)
         default:
             return AnyShapeStyle(.primary)
         }
@@ -97,11 +110,16 @@ struct WatchSessionResultLabel: View {
 struct WatchRankText: View {
     let rank: String
     var size: CGFloat = 20.0
+    var isSoundVoltex: Bool = false
 
     var body: some View {
         Text(verbatim: rank)
             .font(.system(size: size, weight: .black))
             .fontWidth(.expanded)
-            .foregroundStyle(LinearGradient(colors: [.white, .cyan], startPoint: .top, endPoint: .bottom))
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .foregroundStyle(isSoundVoltex
+                             ? .sdvxGrade
+                             : LinearGradient(colors: [.white, .cyan], startPoint: .top, endPoint: .bottom))
     }
 }

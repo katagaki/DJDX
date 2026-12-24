@@ -8,6 +8,7 @@ struct Schema: Sendable, Equatable {
     var rankClasses: [String]
     var clearTypeClasses: [String]
     var digitClasses: [String]
+    var sdvxClasses: [String]
     var detectorImageSize: Int
 
     static let unlabeledText = "unlabeled_text"
@@ -18,7 +19,7 @@ struct Schema: Sendable, Equatable {
 
     static let placeholder = Schema(
         detectorClasses: [], rankClasses: [], clearTypeClasses: [],
-        digitClasses: [], detectorImageSize: 960
+        digitClasses: [], sdvxClasses: [], detectorImageSize: 960
     )
 
     func classes(for source: ClassSource) -> [String] {
@@ -26,6 +27,7 @@ struct Schema: Sendable, Equatable {
         case .detector: detectorClasses
         case .rank: rankClasses
         case .digit: digitClasses
+        case .sdvx: sdvxClasses
         }
     }
 }
@@ -72,6 +74,7 @@ enum SchemaLoader {
             rankClasses: try classes("rank_classifier"),
             clearTypeClasses: try classes("clear_type_classifier"),
             digitClasses: try classes("digit_detector"),
+            sdvxClasses: try classes("sdvx"),
             detectorImageSize: imageSize ?? 960
         )
     }

@@ -48,13 +48,15 @@ extension UnifiedView {
             case "start":
                 isPresentingImport = false
                 navigationManager.popToRoot()
-                selectedGame = .iidxArcade
                 isEditingAnalytics = false
-                if sessionStore.activeSession == nil { sessionStore.startSession() }
+                let requested = value(for: "game").flatMap { Self.game(named: $0.lowercased()) }
+                let game = requested.flatMap { $0.supportsSessions ? $0 : nil } ?? .storedForSessions
+                let session = sessionStore.activeSession ?? sessionStore.startSession(game: game)
+                selectedGame = session.game
             case "capture":
-                if sessionStore.activeSession != nil {
+                if let session = sessionStore.activeSession {
                     navigationManager.popToRoot()
-                    selectedGame = .iidxArcade
+                    selectedGame = session.game
                     isEditingAnalytics = false
                     sessionStore.requestCapture()
                 }

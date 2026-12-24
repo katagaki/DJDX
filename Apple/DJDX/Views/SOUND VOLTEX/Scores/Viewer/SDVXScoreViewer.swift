@@ -4,6 +4,8 @@ struct SDVXScoreViewer: View {
 
     @EnvironmentObject var navigationManager: NavigationManager
     @Environment(\.openURL) var openURL
+    @Environment(IIDXSessionStore.self) private var sessionStore: IIDXSessionStore?
+    @AppStorage(wrappedValue: SDVXVersion.nabla, "Global.SDVX.Version") private var sdvxVersion: SDVXVersion
 
     var songRecords: [SDVXSongRecord]
     var initialDifficulty: SDVXDifficulty
@@ -11,6 +13,7 @@ struct SDVXScoreViewer: View {
     @State private var selectedDifficulty: SDVXDifficulty = .unknown
     @State private var sdvxInChart: SDVXInChart?
     @State private var scoreHistory: [Date: Int] = [:]
+    @State private var attempts: [SDVXCapturedPlay] = []
 
     private let fetcher = SDVXReader()
 
@@ -75,6 +78,23 @@ struct SDVXScoreViewer: View {
             if selectedDifficulty != .unknown {
                 ChartNotesSection(game: .soundVoltex, title: title, chart: difficulty.rawValue)
             }
+            if let sessionStore, !attempts.isEmpty {
+                Section {
+                    ForEach(attempts) { play in
+                        NavigationLink {
+                            SDVXCapturedPlayScoreView(store: sessionStore, play: play,
+                                history: attempts.filter { $0.captureDate < play.captureDate })
+                        } label: {
+                            SDVXAttemptRow(play: play)
+                        }
+                        .listRowInsets(EdgeInsets(top: 0.0, leading: 0.0, bottom: 0.0, trailing: 16.0))
+                    }
+                } header: {
+                    Text("ViewTitle.Sessions")
+                        .sectionListHeader()
+                }
+                .clearSection()
+            }
         }
         .listStyle(.plain)
         .listSectionSpacing(0.0)
@@ -107,7 +127,22 @@ struct SDVXScoreViewer: View {
         .task(id: selectedDifficulty) {
             sdvxInChart = await fetcher.sdvxInChart(title: songRecord.title, difficulty: difficulty)
             scoreHistory = await fetcher.scoreHistory(title: songRecord.title, difficulty: difficulty)
+            await loadAttempts()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .capturedPlayDidChange)) { _ in
+            Task { await loadAttempts() }
+        }
+    }
+
+    private func loadAttempts() async {
+        guard sdvxVersion == .nabla, selectedDifficulty != .unknown else {
+            attempts = []
+            return
+        }
+        let requested = selectedDifficulty
+        let results = await fetcher.reviewedPlays(title: songRecord.title, difficulty: requested)
+        guard !Task.isCancelled, selectedDifficulty == requested else { return }
+        attempts = results
     }
 
     static let historyThresholds: [ScoreHistoryThreshold] = [

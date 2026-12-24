@@ -6,14 +6,20 @@ enum SDVXClearType: String, Codable {
     case played = "PLAYED"
     case complete = "COMPLETE"
     case excessive = "EXCESSIVE COMPLETE"
+    case maxxive = "MAXXIVE COMPLETE"
     case ultimateChain = "ULTIMATE CHAIN"
     case perfectUltimateChain = "PERFECT ULTIMATE CHAIN"
     case noPlay = "NO PLAY"
     case unknown = ""
 
+    static func normalized(_ csvValue: String) -> String {
+        csvValue == "PERFECT" ? perfectUltimateChain.rawValue : csvValue
+    }
+
     static let sorted: [SDVXClearType] = [
         .perfectUltimateChain,
         .ultimateChain,
+        .maxxive,
         .excessive,
         .complete,
         .played,
@@ -23,6 +29,7 @@ enum SDVXClearType: String, Codable {
     static let sortedWithoutNoPlay: [SDVXClearType] = [
         .perfectUltimateChain,
         .ultimateChain,
+        .maxxive,
         .excessive,
         .complete,
         .played
@@ -42,6 +49,7 @@ enum SDVXClearType: String, Codable {
         case .played: return "PLAY"
         case .complete: return "COMP"
         case .excessive: return "EXC"
+        case .maxxive: return "MAXX"
         case .ultimateChain: return "UC"
         case .perfectUltimateChain: return "PUC"
         case .noPlay: return "NP"
@@ -53,6 +61,7 @@ enum SDVXClearType: String, Codable {
         switch self {
         case .perfectUltimateChain: return .pink
         case .ultimateChain: return .pink
+        case .maxxive: return .indigo
         case .excessive: return .red
         case .complete: return .green
         case .played: return .gray

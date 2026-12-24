@@ -49,7 +49,7 @@ struct ImageListView: View {
                         .lineLimit(1)
                 }
             }
-        case .resultDetector:
+        case .resultDetector, .sdvxResults:
             countRow(url)
         }
     }

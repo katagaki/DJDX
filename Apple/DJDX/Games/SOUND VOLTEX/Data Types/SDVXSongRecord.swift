@@ -20,7 +20,9 @@ final class SDVXSongRecord: Equatable, Hashable, @unchecked Sendable {
         self.title = csvRowData["楽曲名"] as? String ?? ""
         self.difficulty = csvRowData["難易度"] as? String ?? ""
         self.level = csvRowData["楽曲レベル"] as? String ?? ""
-        self.clearType = csvRowData["クリアランク"] as? String ?? SDVXClearType.noPlay.rawValue
+        self.clearType = SDVXClearType.normalized(
+            csvRowData["クリアランク"] as? String ?? SDVXClearType.noPlay.rawValue
+        )
         self.grade = csvRowData["スコアグレード"] as? String ?? SDVXGrade.none.rawValue
         self.highScore = Int(csvRowData["ハイスコア"] as? String ?? "0") ?? 0
         self.exScore = Int(csvRowData["EXスコア"] as? String ?? "0") ?? 0

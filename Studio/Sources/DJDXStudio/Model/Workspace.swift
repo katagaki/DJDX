@@ -10,7 +10,7 @@ enum LabelKind: Equatable, Sendable {
 // Which schema class list a workspace labels against. (A plain enum rather than
 // a KeyPath<Schema,…> so WorkspaceConfig can be Sendable.)
 enum ClassSource: Sendable {
-    case detector, rank, digit
+    case detector, rank, digit, sdvx
 }
 
 // A top-level workspace = one training target. Each maps to its own Inputs
@@ -19,6 +19,7 @@ enum Workspace: String, CaseIterable, Identifiable, Equatable, Sendable {
     case resultDetector
     case djLevel
     case digitDetector
+    case sdvxResults
 
     var id: String { rawValue }
 
@@ -27,6 +28,7 @@ enum Workspace: String, CaseIterable, Identifiable, Equatable, Sendable {
         case .resultDetector: "Result Detector"
         case .djLevel: "DJ Level"
         case .digitDetector: "DigitDetector"
+        case .sdvxResults: "SOUND VOLTEX"
         }
     }
 }
@@ -49,6 +51,7 @@ struct WorkspaceConfig: Sendable {
     let classSource: ClassSource
     let appendUnlabeled: Bool                      // add the "unlabeled_text" sink class
     let usesPostProcess: Bool                      // Result-Detector-specific NMS / filters
+    let letterboxed: Bool                          // model input keeps the photo's aspect ratio
     let literalHotkeys: Bool                       // single-char class names are their own key
     let productionModelName: String                // .mlpackage in Outputs/
     let evalModelName: String                      // staged-beside-production .mlpackage
@@ -68,6 +71,7 @@ extension WorkspaceConfig {
         classSource: .detector,
         appendUnlabeled: true,
         usesPostProcess: true,
+        letterboxed: false,
         literalHotkeys: false,
         productionModelName: "DJDXResultDetector.mlpackage",
         evalModelName: "DJDXResultDetector-eval.mlpackage",
@@ -102,6 +106,7 @@ extension WorkspaceConfig {
         classSource: .rank,
         appendUnlabeled: false,
         usesPostProcess: false,
+        letterboxed: false,
         literalHotkeys: false,
         productionModelName: "DJDXRankClassifier.mlpackage",
         evalModelName: "DJDXRankClassifier-eval.mlpackage",
@@ -135,6 +140,7 @@ extension WorkspaceConfig {
         classSource: .digit,
         appendUnlabeled: false,
         usesPostProcess: false,
+        letterboxed: false,
         literalHotkeys: true,
         productionModelName: "DJDXDigitsDetector.mlpackage",
         evalModelName: "DJDXDigitsDetector-eval.mlpackage",
@@ -159,7 +165,35 @@ extension WorkspaceConfig {
         ]
     )
 
-    static let all: [WorkspaceConfig] = [.resultDetector, .djLevel, .digitDetector]
+    static let sdvxResults = WorkspaceConfig(
+        workspace: .sdvxResults,
+        labelKind: .bbox,
+        inputSubdir: "SDVX/Results",
+        labelsFileName: "sdvx_labels.json",
+        evalSubsetFileName: "_sdvx_eval_subset.json",
+        classSource: .sdvx,
+        appendUnlabeled: false,
+        usesPostProcess: false,
+        letterboxed: true,
+        literalHotkeys: false,
+        productionModelName: "SDVXResultDetector.mlpackage",
+        evalModelName: "SDVXResultDetector-eval.mlpackage",
+        exportSteps: sdvxSteps(labels: nil),
+        evalSteps: sdvxSteps(labels: "labels/_sdvx_eval_subset.json")
+    )
+
+    private static func sdvxSteps(labels: String?) -> [PipelineStep] {
+        let subset = labels.map { ["--labels", $0] } ?? []
+        return [
+            PipelineStep(label: "Rendering scenes",
+                         args: ["run", "python", "scripts/sdvx_synthesize.py", "--target", "results"] + subset),
+            PipelineStep(label: "Training and exporting detector",
+                         args: ["run", "python", "scripts/sdvx_train.py", "--target", "results",
+                                "--name", "SDVXResultDetector-eval"]),
+        ]
+    }
+
+    static let all: [WorkspaceConfig] = [.resultDetector, .djLevel, .digitDetector, .sdvxResults]
 
     static func config(for workspace: Workspace) -> WorkspaceConfig {
         all.first { $0.workspace == workspace } ?? .resultDetector

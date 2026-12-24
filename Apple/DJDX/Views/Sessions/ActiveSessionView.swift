@@ -72,8 +72,8 @@ struct ActiveSessionView: View {
         }
         .interactiveDismissDisabled()
         .fullScreenCover(isPresented: $isPresentingCamera) {
-            SessionCameraView { data, staged in
-                store.capture(data, source: .camera, staged: staged)
+            SessionCameraView(game: store.activeSession?.game ?? .iidxArcade) { data in
+                store.capture(data, source: .camera)
                 isPresentingCamera = false
             } onCancel: {
                 isPresentingCamera = false
@@ -91,7 +91,14 @@ struct ActiveSessionView: View {
             store.refreshPlays()
         }
         .onAppear {
-            Task.detached(priority: .userInitiated) { await IIDXResultReader.prewarm() }
+            let game = store.activeSession?.game
+            Task.detached(priority: .userInitiated) {
+                switch game {
+                case .soundVoltex: await SDVXSessionCaptureProcessor.shared.prewarm()
+                case .some: await IIDXSessionCaptureProcessor.shared.prewarm()
+                case nil: break
+                }
+            }
             consumePendingCaptureRequest()
         }
         .onChange(of: store.pendingCaptureRequest) { _, _ in
@@ -254,7 +261,10 @@ struct ActiveSessionView: View {
                 LazyVStack(spacing: 0.0) {
                     ForEach(store.plays.reversed()) { play in
                         NavigationLink {
-                            CapturedPlayDetailView(store: store, play: play)
+                            switch play {
+                            case .iidx(let play): CapturedPlayDetailView(store: store, play: play)
+                            case .sdvx(let play): SDVXCapturedPlayDetailView(store: store, play: play)
+                            }
                         } label: {
                             CapturedPlayRow(play: play)
                                 .contentShape(.rect)

@@ -6310,19 +6310,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Starts a beatmania IIDX session."
+            "value" : "Starts a session for the selected game."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "beatmania IIDXのセッションを開始します。"
+            "value" : "選択中のゲームのセッションを開始します。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開始 beatmania IIDX 遊玩記錄。"
+            "value" : "開始所選遊戲的遊玩記錄。"
           }
         }
       }
@@ -11221,29 +11221,6 @@
         }
       }
     },
-    "Sessions.Camera.AutoDetect" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatically Detect Results"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自動的にリザルトを検出"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自動偵測結果"
-          }
-        }
-      }
-    },
     "Sessions.Camera.Denied.Message" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11296,65 +11273,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fit the result screen inside the frame"
+            "value" : "Fill the view with the result screen"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "リザルト画面を枠内に収めてください"
+            "value" : "リザルト画面を大きく写してください"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請將結果畫面對準框內"
-          }
-        }
-      }
-    },
-    "Sessions.Camera.Options" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Options"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "オプション"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選項"
-          }
-        }
-      }
-    },
-    "Sessions.Camera.ShowStagedResults" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show Staged Results"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "検出中のリザルトを表示"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示偵測中的結果"
+            "value" : "請讓結果畫面填滿畫面"
           }
         }
       }
@@ -11447,6 +11378,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下載 BEMANIWiki 2nd 資料即可改善。"
+          }
+        }
+      }
+    },
+    "Sessions.DataSource.Warning.Message.SDVX" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download sdvx.in data or import your scores to improve them."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sdvx.inデータの取得またはスコアのインポートで改善できます。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下載 sdvx.in 資料或匯入分數即可改善。"
           }
         }
       }

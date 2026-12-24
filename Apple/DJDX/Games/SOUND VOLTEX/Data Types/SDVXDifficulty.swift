@@ -19,7 +19,7 @@ enum SDVXDifficulty: String, Codable, CaseIterable {
 
     static let sorted: [SDVXDifficulty] = [
         .novice, .advanced, .exhaust, .maximum,
-        .infinite, .gravity, .heavenly, .vivid, .exceed, .ultimate
+        .infinite, .gravity, .heavenly, .vivid, .exceed, .nabla, .ultimate
     ]
 
     var abbreviation: String {

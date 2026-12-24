@@ -121,6 +121,71 @@ training:
       fliplr: 0.0              # never flip — digits become unreadable
 
 # ---------------------------------------------------------------------------
+# SOUND VOLTEX Sessions: field detector + number classifier, both trained on
+# scenes rendered from the labelled photos by scripts/sdvx_synthesize.py.
+# ---------------------------------------------------------------------------
+sdvx:
+  classes:
+    - difficulty_label
+    - clear_type
+    - song_title
+    - song_artist
+    - score_now
+    - ex_score
+    - max_chain
+    - rate_type
+    - rate_value
+    - chip_scritical
+    - chip_critical
+    - chip_near
+    - chip_error
+    - long_scritical
+    - long_critical
+    - long_error
+    - tsumami_scritical
+    - tsumami_critical
+    - tsumami_error
+    - early_error
+    - early_near
+    - early_critical
+    - total_scritical
+    - total_critical
+    - late_critical
+    - late_near
+    - late_error
+  # Photos kept out of the training scenes; every other labelled photo is trained on.
+  validation: ["1187.jpg", "1192.jpg", "551b.jpg", "556.jpg", "160.jpg"]
+  scenes:
+    results: {train: 6000, val: 300}
+    digits: {train: 4000, val: 300}
+  training:
+    results:
+      base_weights: yolov8n.pt
+      image_size: 640
+      epochs: 14
+      batch: 16
+      workers: 6
+      augmentations:
+        mosaic: 0.3
+        close_mosaic: 5
+        mixup: 0.0
+        hsv_h: 0.01
+        hsv_s: 0.3
+        hsv_v: 0.2
+        degrees: 0
+        translate: 0.05
+        scale: 0.15
+        perspective: 0.0
+        fliplr: 0.0
+        erasing: 0.0
+    digits:
+      epochs: 14
+      batch: 256
+  output_names:
+    results: SDVXResultDetector
+    digits: SDVXDigitsClassifier
+
+# ---------------------------------------------------------------------------
 # Dataset split
 # ---------------------------------------------------------------------------
 split:

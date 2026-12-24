@@ -170,17 +170,7 @@ enum IIDXResultReader {
 
         var regions: [DetectedRegion] = []
         regions.reserveCapacity(detections.count + 1)
-        var hasPlayStyle = false
-        if let notes = detections.first(where: { $0.label == "notes_count" }),
-           let style = IIDXPlayStyleRecognizer.recognize(
-               in: image, notes: notes.box,
-               score: detections.first(where: { $0.label == "score_now" })?.box,
-               difficulty: detections.first(where: { $0.label == "difficulty_label" })?.box
-           ) {
-            regions.append(style)
-            hasPlayStyle = true
-        }
-        let skipStage = hasPlayStyle
+
         let mergedTitlePair: (title: IIDXResultDetection, artist: IIDXResultDetection, union: CGRect)? = {
             guard labels == nil || (labels!.contains("song_title") && labels!.contains("song_artist")),
                   let title = detections.first(where: { $0.label == "song_title" }),
@@ -194,17 +184,98 @@ enum IIDXResultReader {
             return (title, artist, union)
         }()
 
-        var notesUsedDigitRecognizer = false
+        let mergedAsciiPair: (difficulty: IIDXResultDetection, clearType: IIDXResultDetection)? = {
+            guard labels == nil || (labels!.contains("difficulty_label") && labels!.contains("clear_type_now")),
+                  let difficulty = detections.first(where: { $0.label == "difficulty_label" }),
+                  let clearType = detections.first(where: { $0.label == "clear_type_now" }) else { return nil }
+            return (difficulty, clearType)
+        }()
+
+        let notesDet = detections.first { $0.label == "notes_count" }
+        let stageDet = detections.first { $0.label == "stage_label" }
+        let scoreBox = detections.first { $0.label == "score_now" }?.box
+        let difficultyBox = detections.first { $0.label == "difficulty_label" }?.box
+        let shouldReadNotes = notesDet != nil && (labels?.contains("notes_count") ?? true)
+        let shouldReadStage = stageDet != nil && (labels?.contains("stage_label") ?? true)
+
         let readDetections = await withTaskGroup(of: [DetectedRegion].self, returning: [DetectedRegion].self) { group in
+            if let notesDet {
+                group.addTask {
+                    var batch: [DetectedRegion] = []
+                    let style = IIDXPlayStyleRecognizer.recognize(
+                        in: image, notes: notesDet.box, score: scoreBox, difficulty: difficultyBox
+                    )
+                    let hasStyle = style != nil
+                    if let style { batch.append(style) }
+                    if shouldReadNotes {
+                        let (text, failed) = await read(notesDet, in: image, hasPlayStyle: hasStyle)
+                        batch.append(DetectedRegion(
+                            label: notesDet.label,
+                            text: text,
+                            box: notesDet.box,
+                            confidence: notesDet.confidence,
+                            recognitionFailed: failed
+                        ))
+                    } else {
+                        batch.append(DetectedRegion(
+                            label: notesDet.label, text: "", box: notesDet.box, confidence: notesDet.confidence
+                        ))
+                    }
+                    if let stageDet {
+                        if !hasStyle && shouldReadStage {
+                            let (text, failed) = await read(stageDet, in: image, hasPlayStyle: false)
+                            batch.append(DetectedRegion(
+                                label: stageDet.label,
+                                text: text,
+                                box: stageDet.box,
+                                confidence: stageDet.confidence,
+                                recognitionFailed: failed
+                            ))
+                        } else {
+                            batch.append(DetectedRegion(
+                                label: stageDet.label, text: "", box: stageDet.box, confidence: stageDet.confidence
+                            ))
+                        }
+                    }
+                    return batch
+                }
+            } else if let stageDet {
+                if shouldReadStage {
+                    group.addTask {
+                        let (text, failed) = await read(stageDet, in: image, hasPlayStyle: false)
+                        return [DetectedRegion(
+                            label: stageDet.label,
+                            text: text,
+                            box: stageDet.box,
+                            confidence: stageDet.confidence,
+                            recognitionFailed: failed
+                        )]
+                    }
+                } else {
+                    regions.append(DetectedRegion(
+                        label: stageDet.label, text: "", box: stageDet.box, confidence: stageDet.confidence
+                    ))
+                }
+            }
+
             if let pair = mergedTitlePair {
                 group.addTask {
                     await readTitleAndArtist(title: pair.title, artist: pair.artist, union: pair.union, in: image)
                 }
             }
+            if let pair = mergedAsciiPair {
+                group.addTask {
+                    await readDifficultyAndClearType(difficulty: pair.difficulty, clearType: pair.clearType, in: image)
+                }
+            }
             for detection in detections {
+                if detection.label == "notes_count" || detection.label == "stage_label" { continue }
                 if mergedTitlePair != nil && titleLabels.contains(detection.label) { continue }
+                if mergedAsciiPair != nil && (detection.label == "difficulty_label" || detection.label == "clear_type_now") {
+                    continue
+                }
                 let shouldSkip = unusedTextLabels.contains(detection.label)
-                    || (skipStage && detection.label == "stage_label")
+                    || auxiliaryDigitLabels.contains(detection.label)
                     || (labels.map { !$0.contains(detection.label) } ?? false)
                 if shouldSkip {
                     regions.append(DetectedRegion(
@@ -215,11 +286,8 @@ enum IIDXResultReader {
                     ))
                     continue
                 }
-                if detection.label == "notes_count" && skipStage {
-                    notesUsedDigitRecognizer = true
-                }
                 group.addTask {
-                    let (text, failed) = await read(detection, in: image, hasPlayStyle: skipStage)
+                    let (text, failed) = await read(detection, in: image, hasPlayStyle: false)
                     return [DetectedRegion(
                         label: detection.label,
                         text: text,
@@ -230,13 +298,14 @@ enum IIDXResultReader {
                 }
             }
             var collected: [DetectedRegion] = []
-            collected.reserveCapacity(detections.count)
+            collected.reserveCapacity(detections.count + 1)
             for await batch in group {
                 collected.append(contentsOf: batch)
             }
             return collected
         }
         regions.append(contentsOf: readDetections)
+        let notesUsedDigitRecognizer = shouldReadNotes && regions.contains { $0.label == "play_style" }
         if notesUsedDigitRecognizer,
            let index = regions.firstIndex(where: { $0.label == "notes_count" }) {
             let count = Int(regions[index].text)
@@ -319,6 +388,48 @@ enum IIDXResultReader {
             regions[index] = DetectedRegion(label: original.label, text: String(count), box: original.box,
                                             confidence: original.confidence)
         }
+        func intValue(_ label: String) -> Int? {
+            guard let text = regions.first(where: { $0.label == label })?.text,
+                  let value = Int(text), (0...9999).contains(value) else { return nil }
+            return value
+        }
+        func populateAuxiliary(_ targetLabels: [String]) async {
+            let pending = detections.filter { det in
+                targetLabels.contains(det.label)
+                    && (labels?.contains(det.label) ?? true)
+                    && regions.first(where: { $0.label == det.label })?.text.isEmpty == true
+            }
+            guard !pending.isEmpty else { return }
+            let resolved = await withTaskGroup(of: (String, String, Bool).self) { group in
+                for det in pending {
+                    group.addTask {
+                        let (text, failed) = await read(det, in: image)
+                        return (det.label, text, failed)
+                    }
+                }
+                var out: [(String, String, Bool)] = []
+                for await item in group { out.append(item) }
+                return out
+            }
+            for (label, text, failed) in resolved {
+                if let index = regions.firstIndex(where: { $0.label == label }) {
+                    let orig = regions[index]
+                    regions[index] = DetectedRegion(
+                        label: orig.label, text: text, box: orig.box,
+                        confidence: orig.confidence, recognitionFailed: failed
+                    )
+                }
+            }
+        }
+        let scoreMatchesJudges: Bool = {
+            guard let score = intValue("score_now"),
+                  let perfect = intValue("judge_pgreat"),
+                  let great = intValue("judge_great") else { return false }
+            return 2 * perfect + great == score
+        }()
+        if !scoreMatchesJudges {
+            await populateAuxiliary(["score_prev", "score_delta"])
+        }
         if let index = regions.firstIndex(where: { $0.label == "score_now" }),
            let score = crop(regions[index].box, from: image, tight: true),
            let corrected = await IIDXEXScore.correction(for: regions, crop: score) {
@@ -357,6 +468,12 @@ enum IIDXResultReader {
                     }
                 }
             }
+        }
+        if let miss = intValue("miss_count_now"),
+           let bad = intValue("judge_bad"),
+           let poor = intValue("judge_poor"),
+           miss != bad + poor {
+            await populateAuxiliary(["miss_count_prev", "miss_count_delta"])
         }
         return await IIDXJudgementReader.refine(regions, in: image)
     }
@@ -435,6 +552,115 @@ enum IIDXResultReader {
             DetectedRegion(label: artist.label, text: artistText, box: artist.box,
                            confidence: artist.confidence, recognitionFailed: artistFailed)
         ]
+    }
+
+    private static func readDifficultyAndClearType(
+        difficulty: IIDXResultDetection,
+        clearType: IIDXResultDetection,
+        in image: CGImage
+    ) async -> [DetectedRegion] {
+        guard let diffCrop = crop(difficulty.box, from: image, tight: false),
+              let clearCrop = crop(clearType.box, from: image, tight: false),
+              let combined = stackVertically(top: diffCrop, bottom: clearCrop) else {
+            async let diffRead = read(difficulty, in: image)
+            async let clearRead = read(clearType, in: image)
+            let (diff, clear) = await (diffRead, clearRead)
+            return [
+                DetectedRegion(label: difficulty.label, text: diff.text, box: difficulty.box,
+                               confidence: difficulty.confidence, recognitionFailed: diff.failed),
+                DetectedRegion(label: clearType.label, text: clear.text, box: clearType.box,
+                               confidence: clearType.confidence, recognitionFailed: clear.failed)
+            ]
+        }
+
+        var diffLines: [OCRLine] = []
+        var clearLines: [OCRLine] = []
+        var failed = false
+        do {
+            let lines = try await IIDXSessionTextRecognizer.recognize(
+                cgImage: combined.image,
+                languages: IIDXSessionTextRecognizer.numericLanguages
+            )
+            for line in lines {
+                if line.box.midY >= combined.splitY {
+                    diffLines.append(line)
+                } else {
+                    clearLines.append(line)
+                }
+            }
+        } catch {
+            failed = true
+        }
+
+        func format(_ lines: [OCRLine]) -> String {
+            lines
+                .sorted { $0.box.height > $1.box.height }
+                .map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+                .joined(separator: "\n")
+        }
+
+        var diffText = format(diffLines)
+        var diffFailed = failed
+        if diffText.isEmpty || !diffText.contains(where: \.isNumber) {
+            let retry = await ocrText(diffCrop, languages: IIDXSessionTextRecognizer.numericLanguages)
+            if retry.text.contains(where: \.isNumber) || retry.text.count > diffText.count {
+                diffText = retry.text
+                diffFailed = retry.failed
+            }
+        }
+        if diffText.isEmpty, let tightCrop = Self.crop(difficulty.box, from: image, tight: true) {
+            let retry = await ocrText(enlarged(tightCrop), languages: IIDXSessionTextRecognizer.numericLanguages)
+            if retry.text.count > diffText.count {
+                diffText = retry.text
+                diffFailed = retry.failed
+            }
+        }
+
+        var clearText = format(clearLines)
+        var clearFailed = failed
+        let clearUpper = clearText.uppercased()
+        let clearLooksValid = clearUpper.contains("CLEAR") || clearUpper.contains("FAIL")
+            || clearUpper.contains("COMBO") || clearUpper.contains("PLAY")
+        if !clearLooksValid {
+            let retry = await ocrText(clearCrop, languages: IIDXSessionTextRecognizer.numericLanguages)
+            if !retry.text.isEmpty {
+                clearText = retry.text
+                clearFailed = retry.failed
+            }
+        }
+        if clearText.uppercased().contains("M-CLEAR"),
+           let tightCrop = Self.crop(clearType.box, from: image, tight: true) {
+            let retry = await ocrText(tightCrop, languages: IIDXSessionTextRecognizer.numericLanguages)
+            if retry.text.uppercased().contains("H-CLEAR") {
+                clearText = retry.text
+                clearFailed = retry.failed
+            }
+        }
+
+        return [
+            DetectedRegion(label: difficulty.label, text: diffText, box: difficulty.box,
+                           confidence: difficulty.confidence, recognitionFailed: diffFailed),
+            DetectedRegion(label: clearType.label, text: clearText, box: clearType.box,
+                           confidence: clearType.confidence, recognitionFailed: clearFailed)
+        ]
+    }
+
+    private static func stackVertically(top: CGImage, bottom: CGImage) -> (image: CGImage, splitY: CGFloat)? {
+        let pad = 16
+        let width = max(top.width, bottom.width) + pad * 2
+        let height = top.height + bottom.height + pad * 3
+        guard width > 0, height > 0, let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return nil }
+        context.setFillColor(red: 0, green: 0, blue: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.draw(bottom, in: CGRect(x: pad, y: pad, width: bottom.width, height: bottom.height))
+        context.draw(top, in: CGRect(x: pad, y: pad * 2 + bottom.height, width: top.width, height: top.height))
+        guard let image = context.makeImage() else { return nil }
+        let splitY = (CGFloat(bottom.height) + 1.5 * CGFloat(pad)) / CGFloat(height)
+        return (image, splitY)
     }
 
     private static func read(
@@ -550,10 +776,22 @@ enum IIDXResultReader {
 
     private static func uprightCGImage(from data: Data, maxDimension: CGFloat) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: maxDimension
-        ] as CFDictionary)
+        ] as CFDictionary) else { return nil }
+        return decoded(image)
+    }
+
+    // HEIC images decode lazily, and the parallel field readers deadlock decoding the same one.
+    private static func decoded(_ image: CGImage) -> CGImage {
+        guard let context = CGContext(
+            data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: image.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return image }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return context.makeImage() ?? image
     }
 }

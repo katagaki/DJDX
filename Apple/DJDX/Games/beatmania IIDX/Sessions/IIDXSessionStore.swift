@@ -6,35 +6,37 @@ import Observation
 final class IIDXSessionStore {
 
     var activeSession: IIDXPlaySession?
-    var plays: [IIDXCapturedPlay] = []
+    var plays: [CapturedPlay] = []
     var sessions: [IIDXPlaySession] = []
     var summaries: [String: IIDXSessionSummary] = [:]
     var pendingCaptureRequest: Bool = false
     var isActiveSessionMinimized: Bool = false
 
     private let database = IIDXPlaySessionsDatabase.shared
+    private let sdvxDatabase = SDVXPlaySessionsDatabase.shared
 
     func bootstrap() {
         activeSession = database.activeSession()
         loadSessions()
         if let activeSession {
-            plays = database.plays(forSession: activeSession.id)
+            plays = plays(for: activeSession)
         }
     }
 
     func loadSessions() {
         sessions = database.allSessions()
         summaries = database.sessionSummaries()
+            .merging(SDVXPlaySessionsDatabase.shared.sessionSummaries()) { first, _ in first }
     }
 
     func refreshPlays() {
         guard let activeSession else { plays = []; return }
-        plays = database.plays(forSession: activeSession.id)
+        plays = plays(for: activeSession)
     }
 
     @discardableResult
-    func startSession(id: String? = nil) -> IIDXPlaySession {
-        let session = IIDXPlaySession(id: id ?? UUID().uuidString, game: .iidxArcade)
+    func startSession(id: String? = nil, game: Game = .storedForSessions) -> IIDXPlaySession {
+        let session = IIDXPlaySession(id: id ?? UUID().uuidString, game: game)
         database.createSession(session)
         activeSession = session
         isActiveSessionMinimized = false
@@ -53,7 +55,7 @@ final class IIDXSessionStore {
             return startSession(id: id)
         }
         activeSession = existing
-        plays = database.plays(forSession: existing.id)
+        plays = plays(for: existing)
         loadSessions()
         IIDXSessionLiveActivityController.shared.reconcile()
         IIDXSessionWorkoutBridge.shared.reconcileActiveSession()
@@ -67,7 +69,7 @@ final class IIDXSessionStore {
         guard database.endSession(id: activeSession.id) else { return }
         let endedID = activeSession.id
         let duration = Date.now.timeIntervalSince(activeSession.startDate)
-        if duration < 60.0, database.plays(forSession: endedID).isEmpty {
+        if duration < 60.0, plays(for: activeSession).isEmpty {
             database.deleteSession(id: endedID)
         }
         IIDXSessionWorkoutBridge.shared.endWorkout(session: activeSession)
@@ -79,32 +81,48 @@ final class IIDXSessionStore {
         NotificationCenter.default.post(name: .playSessionDidChange, object: endedID)
     }
 
-    func capture(_ imageData: Data, source: IIDXCapturedPlaySource, staged: [DetectedRegion] = []) {
+    func capture(_ imageData: Data, source: IIDXCapturedPlaySource) {
         guard let activeSession else { return }
         let id = UUID().uuidString
         let captureDate = Date()
-        guard let filename = IIDXSessionImageStore.shared.write(imageData, id: id) else {
-            return
+        let filename = IIDXSessionImageStore.filename(for: id)
+        let game = activeSession.game
+        let isInserted = switch game {
+        case .soundVoltex:
+            sdvxDatabase.insertPlay(SDVXCapturedPlay(
+                id: id, sessionID: activeSession.id, captureDate: captureDate,
+                source: source, rawImageFilename: filename
+            ))
+        default:
+            database.insertPlay(IIDXCapturedPlay(
+                id: id, sessionID: activeSession.id, captureDate: captureDate,
+                source: source, rawImageFilename: filename
+            ))
         }
-        IIDXLiveResultAccumulator.shared.stage(staged, for: id)
-        let play = IIDXCapturedPlay(
-            id: id,
-            sessionID: activeSession.id,
-            captureDate: captureDate,
-            source: source,
-            rawImageFilename: filename,
-            state: .pending
-        )
-        guard database.insertPlay(play) else {
-            IIDXSessionImageStore.shared.delete(filename: filename)
-            return
-        }
+        guard isInserted else { return }
         IIDXSessionWorkoutBridge.shared.setWorkoutPaused(false)
         refreshPlays()
         IIDXSessionLiveActivityController.shared.refresh(sessionID: activeSession.id)
         IIDXSessionLiveActivityController.shared.pushSessionInfoToWatch(sessionID: activeSession.id)
-        Task { await IIDXSessionCaptureProcessor.shared.submit(id) }
-        snapshotHeartRate(playID: id, at: captureDate)
+        Task.detached(priority: .userInitiated) {
+            if let cgImage = IIDXSessionImageStore.decodeUpright(imageData) {
+                IIDXSessionImageStore.shared.stageInFlight(cgImage, filename: filename)
+                Task.detached(priority: .utility) {
+                    IIDXSessionImageStore.shared.write(cgImage, id: id, fallbackData: imageData)
+                }
+                switch game {
+                case .soundVoltex: await SDVXSessionCaptureProcessor.shared.submit(id, image: cgImage)
+                default: await IIDXSessionCaptureProcessor.shared.submit(id, image: cgImage)
+                }
+            } else {
+                IIDXSessionImageStore.shared.write(imageData, id: id)
+                switch game {
+                case .soundVoltex: await SDVXSessionCaptureProcessor.shared.submit(id)
+                default: await IIDXSessionCaptureProcessor.shared.submit(id)
+                }
+            }
+        }
+        snapshotHeartRate(playID: id, game: game, at: captureDate)
     }
 
     func requestCapture() {
@@ -112,10 +130,13 @@ final class IIDXSessionStore {
         pendingCaptureRequest = true
     }
 
-    private func snapshotHeartRate(playID: String, at date: Date) {
+    private func snapshotHeartRate(playID: String, game: Game, at date: Date) {
         Task {
             guard let range = await IIDXSessionWorkoutBridge.shared.heartRateRange(ending: date) else { return }
-            database.updatePlayHeartRate(id: playID, min: range.min, max: range.max)
+            switch game {
+            case .soundVoltex: sdvxDatabase.updatePlayHeartRate(id: playID, min: range.min, max: range.max)
+            default: database.updatePlayHeartRate(id: playID, min: range.min, max: range.max)
+            }
             refreshPlays()
             NotificationCenter.default.post(name: .capturedPlayDidChange, object: playID)
         }
@@ -132,8 +153,23 @@ final class IIDXSessionStore {
         NotificationCenter.default.post(name: .capturedPlayDidChange, object: play.id)
     }
 
-    func deletePlay(_ play: IIDXCapturedPlay) {
-        guard database.deletePlay(id: play.id) else { return }
+    func reprocess(_ play: SDVXCapturedPlay) {
+        Task { await SDVXSessionCaptureProcessor.shared.reprocess(play.id) }
+    }
+
+    func saveCorrected(_ play: SDVXCapturedPlay) {
+        play.state = .done
+        sdvxDatabase.updatePlay(play)
+        refreshPlays()
+        NotificationCenter.default.post(name: .capturedPlayDidChange, object: play.id)
+    }
+
+    func deletePlay(_ play: CapturedPlay) {
+        let isDeleted = switch play {
+        case .iidx: database.deletePlay(id: play.id)
+        case .sdvx: sdvxDatabase.deletePlay(id: play.id)
+        }
+        guard isDeleted else { return }
         refreshPlays()
         NotificationCenter.default.post(name: .capturedPlayDidChange, object: play.id)
     }
@@ -145,8 +181,8 @@ final class IIDXSessionStore {
         NotificationCenter.default.post(name: .playSessionDidChange, object: session.id)
     }
 
-    func plays(for session: IIDXPlaySession) -> [IIDXCapturedPlay] {
-        database.plays(forSession: session.id)
+    func plays(for session: IIDXPlaySession) -> [CapturedPlay] {
+        CapturedPlay.plays(forSession: session.id, game: session.game)
     }
 
     func play(id: String) -> IIDXCapturedPlay? {

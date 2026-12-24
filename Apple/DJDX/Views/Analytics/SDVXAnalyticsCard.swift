@@ -7,6 +7,7 @@ enum SDVXAnalyticsCard: String, Codable, Hashable, CaseIterable {
     case newHighScores
     case newClearComplete
     case newClearExcessive
+    case newClearMaxxive
     case newClearUltimateChain
     case newClearPerfectUC
     case newGradeS
@@ -23,7 +24,7 @@ enum SDVXAnalyticsCard: String, Codable, Hashable, CaseIterable {
         [
             .clearBreakdown, .gradeBreakdown, .volforceTrend,
             .newHighScores,
-            .newClearComplete, .newClearExcessive,
+            .newClearComplete, .newClearExcessive, .newClearMaxxive,
             .newClearUltimateChain, .newClearPerfectUC,
             .newGradeS, .newGradeAAAPlus, .newGradeAAA
         ]
@@ -41,6 +42,7 @@ enum SDVXAnalyticsCard: String, Codable, Hashable, CaseIterable {
         switch self {
         case .newClearComplete: return SDVXClearType.complete.rawValue
         case .newClearExcessive: return SDVXClearType.excessive.rawValue
+        case .newClearMaxxive: return SDVXClearType.maxxive.rawValue
         case .newClearUltimateChain: return SDVXClearType.ultimateChain.rawValue
         case .newClearPerfectUC: return SDVXClearType.perfectUltimateChain.rawValue
         default: return nil
@@ -82,7 +84,7 @@ enum SDVXAnalyticsCard: String, Codable, Hashable, CaseIterable {
         case .gradeBreakdown: return "chart.bar"
         case .volforceTrend: return "chart.line.uptrend.xyaxis"
         case .newHighScores: return "trophy"
-        case .newClearComplete, .newClearExcessive,
+        case .newClearComplete, .newClearExcessive, .newClearMaxxive,
              .newClearUltimateChain, .newClearPerfectUC: return "checkmark.circle"
         case .newGradeS, .newGradeAAAPlus, .newGradeAAA,
              .newGradeAAPlus, .newGradeAA, .newGradeAPlus, .newGradeA: return "crown"

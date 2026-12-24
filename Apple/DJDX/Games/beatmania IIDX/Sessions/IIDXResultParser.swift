@@ -23,11 +23,15 @@ struct IIDXSongCandidate: Sendable {
         self.id = id
         self.title = title
         self.compact = compact
-        self.visualTitle = title.replacingOccurrences(of: "Λ", with: "A")
-            .replacingOccurrences(of: "Π", with: "N")
-            .replacingOccurrences(of: "Ι", with: "I")
-            .replacingOccurrences(of: "Σ", with: "Z")
-            .replacingOccurrences(of: "0", with: "O").compact
+        if title.contains(where: { $0 == "Λ" || $0 == "Π" || $0 == "Ι" || $0 == "Σ" || $0 == "0" }) {
+            self.visualTitle = title.replacingOccurrences(of: "Λ", with: "A")
+                .replacingOccurrences(of: "Π", with: "N")
+                .replacingOccurrences(of: "Ι", with: "I")
+                .replacingOccurrences(of: "Σ", with: "Z")
+                .replacingOccurrences(of: "0", with: "O").compact
+        } else {
+            self.visualTitle = compact
+        }
         self.playType = playType
         self.difficulties = difficulties
         self.noteCounts = noteCounts

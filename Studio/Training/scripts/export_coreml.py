@@ -20,7 +20,7 @@ from ultralytics import YOLO
 
 
 def _export(weights: Path, target_name: str, classes: list[str], imgsz: int,
-            schema_coreml: dict, is_detector: bool) -> Path:
+            schema_coreml: dict, is_detector: bool, game: str = "IIDX") -> Path:
     if not weights.exists():
         raise SystemExit(f"missing weights: {weights}")
 
@@ -46,7 +46,7 @@ def _export(weights: Path, target_name: str, classes: list[str], imgsz: int,
     # CoreML model inherits that license and must declare it.
     mlmodel.license = "AGPL-3.0 License (https://ultralytics.com/license)"
     mlmodel.short_description = (
-        f"{target_name}: IIDX result-screen extraction. "
+        f"{target_name}: {game} result-screen extraction. "
         f"Trained from training/schema.yaml."
     )
     mlmodel.user_defined_metadata["classes_json"] = json.dumps(classes)

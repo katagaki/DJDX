@@ -17,6 +17,7 @@ struct SDVXScoreFilterSheet: View {
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.lastPlayKey) var isLastPlayVisible: Bool
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.goalsKey) var isGoalsVisible: Bool
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.scoreDataKey) var isScoreDataVisible: Bool
+    @AppStorage("Sessions.Visible") private var sessionsVisible = true
     @AppStorage(wrappedValue: Data(), AnalyticsSuggestionCardID.hiddenCardsKey) var hiddenSuggestionCardsData: Data
 
     @Environment(\.dismiss) var dismiss
@@ -184,6 +185,9 @@ struct SDVXScoreFilterSheet: View {
             }
             FilterTextChip(title: Text("Goals.Title"), isOn: isGoalsVisible) {
                 isGoalsVisible.toggle()
+            }
+            FilterTextChip(title: Text("ViewTitle.Sessions"), isOn: sessionsVisible) {
+                sessionsVisible.toggle()
             }
             FilterTextChip(title: Text(verbatim: "VOLFORCE"), isOn: isVolforceSuggestionsVisible) {
                 toggleVolforceSuggestions()

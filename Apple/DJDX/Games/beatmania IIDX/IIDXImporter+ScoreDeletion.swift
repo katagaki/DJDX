@@ -3,7 +3,7 @@ import SQLite
 
 extension IIDXImporter {
 
-    func deleteImportGroup(id: String) {
+    func deleteImportGroup(id: String) async {
         guard let database = try? IIDXPlayDataDatabase.current.getWriteConnection() else { return }
         let col = IIDXPlayDataDatabase.self
         try? database.transaction {
@@ -12,9 +12,10 @@ extension IIDXImporter {
             try database.run(col.lampEligibleImportTable.filter(col.leImportGroupID == id).delete())
             try database.run(col.importGroupTable.filter(col.igID == id).delete())
         }
+        await IIDXSessionCaptureProcessor.shared.invalidateSongCandidates()
     }
 
-    func deleteAllScoreData() {
+    func deleteAllScoreData() async {
         guard let database = try? IIDXPlayDataDatabase.current.getWriteConnection() else { return }
         let col = IIDXPlayDataDatabase.self
         try? database.transaction {
@@ -23,5 +24,6 @@ extension IIDXImporter {
             try database.run(col.lampEligibleImportTable.delete())
             try database.run(col.importGroupTable.delete())
         }
+        await IIDXSessionCaptureProcessor.shared.invalidateSongCandidates()
     }
 }

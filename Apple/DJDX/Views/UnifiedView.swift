@@ -240,13 +240,13 @@ struct UnifiedView: View {
         .onReceive(NotificationCenter.default.publisher(for: .startSessionRequested)
             .receive(on: RunLoop.main)) { notification in
             if sessionStore.activeSession == nil {
-                selectedGame = .iidxArcade
                 isEditingAnalytics = false
-                if let requestedID = notification.object as? String {
+                let session = if let requestedID = notification.object as? String {
                     sessionStore.adoptRemoteSession(id: requestedID)
                 } else {
                     sessionStore.startSession()
                 }
+                selectedGame = session.game
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .endSessionRequested)

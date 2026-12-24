@@ -32,6 +32,7 @@ struct DJDXApp: App {
         DataMigration.runIIDXColumnMigrationIfNeeded()
         _ = IIDXPlayDataDatabase.shared
         _ = IIDXPlaySessionsDatabase.shared
+        _ = SDVXPlaySessionsDatabase.shared
         _ = IIDXSessionWorkoutBridge.shared
         ICloudBackupManager.registerBackgroundTask()
         PostBackupPruneBackgroundTask.register()
@@ -40,6 +41,7 @@ struct DJDXApp: App {
         IIDXSessionOCRBackgroundTask.register()
         Task {
             await IIDXSessionCaptureProcessor.shared.recover()
+            await SDVXSessionCaptureProcessor.shared.recover()
         }
         Task { @MainActor in
             IIDXSessionLiveActivityController.shared.reconcile()

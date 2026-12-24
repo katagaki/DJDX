@@ -155,7 +155,7 @@ actor SDVXReader {
         record.title = row[DB.srTitle]
         record.difficulty = row[DB.srDifficulty]
         record.level = row[DB.srLevel]
-        record.clearType = row[DB.srClearType]
+        record.clearType = SDVXClearType.normalized(row[DB.srClearType])
         record.grade = row[DB.srGrade]
         record.highScore = row[DB.srHighScore]
         record.exScore = row[DB.srEXScore]
@@ -197,7 +197,7 @@ actor SDVXReader {
             let record = SDVXSongRecord()
             record.level = row[DB.srLevel]
             record.highScore = row[DB.srHighScore]
-            record.clearType = row[DB.srClearType]
+            record.clearType = SDVXClearType.normalized(row[DB.srClearType])
             record.grade = row[DB.srGrade]
             recordsByGroup[row[DB.srImportGroupID], default: []].append(record)
         }
@@ -227,5 +227,27 @@ actor SDVXReader {
             title: row[SDVXInDatabase.chartTitle],
             level: row[SDVXInDatabase.chartLevel]
         )
+    }
+}
+
+extension SDVXReader {
+
+    // MARK: Sessions
+
+    func unifiedSongRecords(for version: SDVXVersion, includeUnplayedCatalog: Bool = false) -> SDVXUnifiedScores {
+        let imports = latestSongRecords(for: version, includeUnplayedCatalog: includeUnplayedCatalog)
+        guard version == .nabla else { return SDVXUnifiedScores(records: imports) }
+        return SDVXUnifiedScores.merge(imports: imports, plays: SDVXPlaySessionsDatabase.shared.reviewedPlays())
+    }
+
+    func reviewedPlays(title: String, difficulty: SDVXDifficulty) -> [SDVXCapturedPlay] {
+        let key = SongTitleMatcher.key(for: title)
+        return SDVXPlaySessionsDatabase.shared.reviewedPlays().filter {
+            $0.difficulty == difficulty && SongTitleMatcher.key(for: $0.songTitle ?? "") == key
+        }
+    }
+
+    func hasSessionSongNames() -> Bool {
+        sdvxInChartCount() > 0 || latestImportGroupID() != nil
     }
 }
