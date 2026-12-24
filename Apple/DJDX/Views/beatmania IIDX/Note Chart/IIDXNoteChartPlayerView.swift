@@ -4,7 +4,7 @@ struct IIDXNoteChartPlayerView: View {
 
     let chart: IIDXNoteChart
     let playback: IIDXNoteChartPlayback
-    let laneMap: [Int]
+    let keyOrder: [Int]?
     let playSide: IIDXPlaySide
     let noteThickness: IIDXNoteChartNoteThickness
     let hiSpeed: Double
@@ -30,7 +30,7 @@ struct IIDXNoteChartPlayerView: View {
     private var playfield: some View {
         GeometryReader { geometry in
             let width = min(geometry.size.width, chart.playType == .double ? 720.0 : 420.0)
-            let renderer = IIDXNoteChartRenderer(chart: chart, laneMap: laneMap, playSide: playSide,
+            let renderer = IIDXNoteChartRenderer(chart: chart, playSide: playSide,
                                              noteThickness: noteThickness,
                                              x: (geometry.size.width - width) / 2.0, width: width)
             TimelineView(.animation(paused: !playback.isPlaying)) { timeline in
@@ -113,8 +113,14 @@ struct IIDXNoteChartPlayerView: View {
         for column in renderer.columns {
             let rect = CGRect(x: column.x + 1.5, y: top, width: column.width - 3.0, height: Self.keyHeight - 6.0)
             let color = IIDXNoteChartRenderer.color(lane: column.lane)
+            let isActive = activeLanes.contains(column.lane)
             context.fill(Path(roundedRect: rect, cornerRadius: 3.0),
-                         with: .color(color.opacity(activeLanes.contains(column.lane) ? 1.0 : 0.25)))
+                         with: .color(color.opacity(isActive ? 1.0 : 0.25)))
+            if let keyOrder, !IIDXNoteChart.isScratch(lane: column.lane) {
+                context.draw(Text(verbatim: String(keyOrder[column.lane])).font(.callout.weight(.bold).monospacedDigit())
+                    .foregroundStyle(isActive ? .black : .white),
+                             at: CGPoint(x: rect.midX, y: rect.midY))
+            }
         }
     }
 

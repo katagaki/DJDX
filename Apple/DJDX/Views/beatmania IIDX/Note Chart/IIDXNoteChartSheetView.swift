@@ -4,7 +4,6 @@ struct IIDXNoteChartSheetView: View {
 
     let chart: IIDXNoteChart
     let playback: IIDXNoteChartPlayback
-    let laneMap: [Int]
     let playSide: IIDXPlaySide
     let noteThickness: IIDXNoteChartNoteThickness
     let spacing: Double
@@ -86,7 +85,7 @@ struct IIDXNoteChartSheetView: View {
         let limit = Self.ticksPerColumnAtUnitSpeed / spacing
         let inset: CGFloat = 10.0
         let scale = max(height - inset, 1.0) / max(limit, page.end - page.start)
-        let renderer = IIDXNoteChartRenderer(chart: chart, laneMap: laneMap, playSide: playSide,
+        let renderer = IIDXNoteChartRenderer(chart: chart, playSide: playSide,
                                              noteThickness: noteThickness, x: Self.gutter, width: columnWidth)
         return Canvas { context, size in
             func y(_ tick: Double) -> CGFloat { size.height - (tick - page.start) * scale }

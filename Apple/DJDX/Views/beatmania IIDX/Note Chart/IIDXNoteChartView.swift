@@ -28,11 +28,12 @@ struct IIDXNoteChartView: View {
     @AppStorage("NoteChart.Click") private var isClickEnabled: Bool = false
     @AppStorage("NoteChart.ClickScratch") private var isScratchClickSeparate: Bool = true
     @AppStorage(wrappedValue: IIDXVersion.zinrai, "Global.IIDX.Version") private var iidxVersion: IIDXVersion
+    @State private var sourceChart: IIDXNoteChart?
     @State private var chart: IIDXNoteChart?
+    @State private var keyOrder: [Int]?
     @State private var playback = IIDXNoteChartPlayback(duration: 0.0)
     @State private var clicker = IIDXNoteChartClicker()
     @State private var arrangement: IIDXNoteChartArrangement = .regular
-    @State private var laneMap: [Int] = IIDXNoteChartArrangement.regular.laneMap()
     @State private var loadError: LocalizedStringKey?
     @State private var isLoading: Bool = false
     @State private var isPresentingSettings: Bool = false
@@ -43,10 +44,10 @@ struct IIDXNoteChartView: View {
                 VStack(spacing: 0.0) {
                     switch mode {
                     case .player:
-                        IIDXNoteChartPlayerView(chart: chart, playback: playback, laneMap: laneMap, playSide: playSide,
+                        IIDXNoteChartPlayerView(chart: chart, playback: playback, keyOrder: keyOrder, playSide: playSide,
                                                 noteThickness: noteThickness, hiSpeed: hiSpeed, laneCover: laneCover)
                     case .sheet:
-                        IIDXNoteChartSheetView(chart: chart, playback: playback, laneMap: laneMap, playSide: playSide,
+                        IIDXNoteChartSheetView(chart: chart, playback: playback, playSide: playSide,
                                                noteThickness: noteThickness, spacing: sheetSpacing) {
                             mode = .player
                         }
@@ -89,8 +90,8 @@ struct IIDXNoteChartView: View {
         .onChange(of: mode) { _, newValue in
             if newValue == .sheet { playback.pause() }
         }
-        .onChange(of: arrangement) { _, newValue in
-            laneMap = newValue.laneMap()
+        .onChange(of: arrangement) {
+            arrange()
         }
         .onChange(of: playback.isPlaying) { _, isPlaying in
             UIApplication.shared.isIdleTimerDisabled = isPlaying
@@ -208,11 +209,16 @@ struct IIDXNoteChartView: View {
                                       noteThickness: $noteThickness, laneCover: $laneCover,
                                       isClickEnabled: $isClickEnabled,
                                       isScratchClickSeparate: $isScratchClickSeparate) {
-                    laneMap = arrangement.laneMap()
+                    arrange()
                 }
                 .presentationCompactAdaptation(.popover)
             }
         }
+    }
+
+    private func arrange() {
+        guard let sourceChart else { return }
+        (chart, keyOrder) = arrangement.arranged(sourceChart)
     }
 
     private func updateClicks() {
@@ -235,7 +241,8 @@ struct IIDXNoteChartView: View {
                 : TextageScoreStore.shared.chart(for: request)
             playback = IIDXNoteChartPlayback(duration: loaded.duration)
             loadError = nil
-            chart = loaded
+            sourceChart = loaded
+            arrange()
         } catch is CancellationError {
             return
         } catch is TextageScriptError {

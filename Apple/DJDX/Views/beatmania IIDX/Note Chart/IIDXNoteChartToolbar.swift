@@ -85,7 +85,7 @@ struct IIDXNoteChartSettings: View {
                 }
                 .pickerStyle(.segmented)
             } accessory: {
-                if arrangement == .random {
+                if arrangement.isRandomized {
                     Button(action: onShuffle) {
                         HStack(spacing: 4.0) {
                             Image(systemName: "shuffle")
