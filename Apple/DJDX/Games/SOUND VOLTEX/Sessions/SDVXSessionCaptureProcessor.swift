@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import SQLite
 
@@ -8,10 +9,24 @@ actor SDVXSessionCaptureProcessor {
 
     private let database = SDVXPlaySessionsDatabase.shared
     private var songCandidates: [SDVXSongCandidate]?
+    private var songCandidatesGeneration = 0
+    private var pendingImages: [String: CGImage] = [:]
     private var queue: [String] = []
     private var isDraining = false
 
-    func submit(_ playID: String) {
+    func prewarm() async {
+        async let readerWarm: Void = SDVXResultReader.prewarm()
+        _ = await currentSongCandidates()
+        await readerWarm
+    }
+
+    func invalidateSongCandidates() {
+        songCandidates = nil
+        songCandidatesGeneration += 1
+    }
+
+    func submit(_ playID: String, image: CGImage? = nil) {
+        if let image { pendingImages[playID] = image }
         if !queue.contains(playID) { queue.append(playID) }
         Task { await drain() }
     }
@@ -36,24 +51,29 @@ actor SDVXSessionCaptureProcessor {
         while !queue.isEmpty {
             await process(queue.removeFirst())
         }
-        songCandidates = nil
         isDraining = false
         await IIDXSessionBackgroundActivity.shared.end()
     }
 
     private func process(_ playID: String) async {
+        let inMemoryImage = pendingImages.removeValue(forKey: playID)
         guard let play = database.play(id: playID) else { return }
         database.updatePlayState(id: playID, state: .processing)
         notify(playID)
 
-        guard let imageData = IIDXSessionImageStore.shared.data(for: play.rawImageFilename) else {
-            finish(play, state: .failed, message: "Image unavailable")
-            return
-        }
         do {
-            let songs = loadSongCandidates()
-            let parse = SDVXResultParser.parse(regions: try await SDVXResultReader.detect(imageData: imageData),
-                                               songs: songs)
+            async let songs = currentSongCandidates()
+            let regions: [DetectedRegion]
+            if let inMemoryImage {
+                regions = try await SDVXResultReader.detect(cgImage: inMemoryImage)
+            } else {
+                guard let imageData = IIDXSessionImageStore.shared.data(for: play.rawImageFilename) else {
+                    finish(play, state: .failed, message: "Image unavailable")
+                    return
+                }
+                regions = try await SDVXResultReader.detect(imageData: imageData)
+            }
+            let parse = SDVXResultParser.parse(regions: regions, songs: await songs)
             play.apply(parse)
             let isAcceptable = play.ocrConfidence >= Self.acceptableConfidence && play.hasConfidentResult
             finish(play, state: isAcceptable ? .done : .needsReview, message: nil)
@@ -82,19 +102,27 @@ actor SDVXSessionCaptureProcessor {
 
     // MARK: - Songs
 
-    private func loadSongCandidates() -> [SDVXSongCandidate] {
+    private func currentSongCandidates() async -> [SDVXSongCandidate] {
         if let songCandidates { return songCandidates }
-        let loaded = Self.fetchSongCandidates()
-        songCandidates = loaded
+        let generation = songCandidatesGeneration
+        let loaded = await Task.detached(priority: .userInitiated) { Self.fetchSongCandidates() }.value
+        if generation == songCandidatesGeneration, !loaded.isEmpty { songCandidates = loaded }
         return loaded
     }
 
     static func fetchSongCandidates() -> [SDVXSongCandidate] {
         var byKey: [String: SDVXSongCandidate] = [:]
+        var keyByTitle: [String: String] = [:]
         func add(title: String, slot: String, level: String) {
-            let key = SongTitleMatcher.key(for: title)
+            let key: String
+            if let cached = keyByTitle[title] {
+                key = cached
+            } else {
+                key = SongTitleMatcher.key(for: title)
+                keyByTitle[title] = key
+            }
             guard !key.isEmpty else { return }
-            if byKey[key] == nil { byKey[key] = SDVXSongCandidate(title: title) }
+            if byKey[key] == nil { byKey[key] = SDVXSongCandidate(title: title, key: key) }
             guard byKey[key]?.levels[slot] == nil else { return }
             byKey[key]?.levels[slot] = level
         }

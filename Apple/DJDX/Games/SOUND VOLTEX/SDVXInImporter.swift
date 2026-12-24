@@ -5,7 +5,7 @@ actor SDVXInImporter {
 
     typealias DB = SDVXInDatabase
 
-    func replaceAllCharts(_ charts: [SDVXInChart]) {
+    func replaceAllCharts(_ charts: [SDVXInChart]) async {
         guard let database = try? DB.shared.getWriteConnection() else { return }
         try? database.transaction {
             _ = try? database.run(DB.chartTable.delete())
@@ -20,10 +20,12 @@ actor SDVXInImporter {
                 ))
             }
         }
+        await SDVXSessionCaptureProcessor.shared.invalidateSongCandidates()
     }
 
-    func deleteAllCharts() {
+    func deleteAllCharts() async {
         guard let database = try? DB.shared.getWriteConnection() else { return }
         _ = try? database.run(DB.chartTable.delete())
+        await SDVXSessionCaptureProcessor.shared.invalidateSongCandidates()
     }
 }

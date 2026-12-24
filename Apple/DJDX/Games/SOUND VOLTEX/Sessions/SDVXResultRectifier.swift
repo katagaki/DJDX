@@ -42,7 +42,8 @@ struct SDVXResultRectifier {
     }
 
     func crop(_ field: CGRect, scale: CGFloat) -> CGImage? {
-        guard let crop = crop(field), scale != Self.scale else { return crop(field) }
+        guard let crop = crop(field) else { return nil }
+        guard scale != Self.scale else { return crop }
         let size = CGSize(width: (CGFloat(crop.width) * scale / Self.scale).rounded(),
                           height: (CGFloat(crop.height) * scale / Self.scale).rounded())
         guard let context = CGContext(

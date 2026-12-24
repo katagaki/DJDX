@@ -91,8 +91,13 @@ struct ActiveSessionView: View {
             store.refreshPlays()
         }
         .onAppear {
-            if store.activeSession?.game != .soundVoltex {
-                Task.detached(priority: .userInitiated) { await IIDXSessionCaptureProcessor.shared.prewarm() }
+            let game = store.activeSession?.game
+            Task.detached(priority: .userInitiated) {
+                switch game {
+                case .soundVoltex: await SDVXSessionCaptureProcessor.shared.prewarm()
+                case .some: await IIDXSessionCaptureProcessor.shared.prewarm()
+                case nil: break
+                }
             }
             consumePendingCaptureRequest()
         }

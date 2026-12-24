@@ -13,6 +13,13 @@ enum SDVXPanelLocator {
         return try? VNCoreMLModel(for: model)
     }()
 
+    static func prewarm(_ image: CGImage) {
+        guard let vnModel else { return }
+        let request = VNCoreMLRequest(model: vnModel)
+        request.imageCropAndScaleOption = .scaleFit
+        _ = try? VNImageRequestHandler(cgImage: image).perform([request])
+    }
+
     static func align(_ image: CGImage) throws -> SDVXResultAlignment? {
         let full = CGRect(x: 0, y: 0, width: image.width, height: image.height)
         guard let first = SDVXResultAligner.align(fields: try detect(in: image, area: full),

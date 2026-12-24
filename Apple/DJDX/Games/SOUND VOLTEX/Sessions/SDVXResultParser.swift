@@ -5,9 +5,9 @@ struct SDVXSongCandidate: Sendable {
     let key: String
     var levels: [String: String]
 
-    init(title: String, levels: [String: String] = [:]) {
+    init(title: String, key: String? = nil, levels: [String: String] = [:]) {
         self.title = title
-        self.key = SongTitleMatcher.key(for: title)
+        self.key = key ?? SongTitleMatcher.key(for: title)
         self.levels = levels
     }
 }
@@ -222,6 +222,16 @@ enum SDVXResultParser {
     }
 
     static func isGauge(_ text: String) -> Bool { gaugeType(text) != nil }
+
+    static func hasBanner(_ text: String) -> Bool {
+        let banner: Banner? = closest(to: text)
+        return banner != nil
+    }
+
+    static func needsGauge(banner text: String) -> Bool {
+        let banner: Banner? = closest(to: text)
+        return banner == nil || banner == .complete
+    }
 
     private static func gaugeType(_ text: String?) -> Gauge? {
         closest(to: text?.components(separatedBy: " ").first)

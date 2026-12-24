@@ -105,20 +105,20 @@ final class IIDXSessionStore {
         IIDXSessionLiveActivityController.shared.refresh(sessionID: activeSession.id)
         IIDXSessionLiveActivityController.shared.pushSessionInfoToWatch(sessionID: activeSession.id)
         Task.detached(priority: .userInitiated) {
-            switch game {
-            case .soundVoltex:
+            if let cgImage = IIDXSessionImageStore.decodeUpright(imageData) {
+                IIDXSessionImageStore.shared.stageInFlight(cgImage, filename: filename)
+                Task.detached(priority: .utility) {
+                    IIDXSessionImageStore.shared.write(cgImage, id: id, fallbackData: imageData)
+                }
+                switch game {
+                case .soundVoltex: await SDVXSessionCaptureProcessor.shared.submit(id, image: cgImage)
+                default: await IIDXSessionCaptureProcessor.shared.submit(id, image: cgImage)
+                }
+            } else {
                 IIDXSessionImageStore.shared.write(imageData, id: id)
-                await SDVXSessionCaptureProcessor.shared.submit(id)
-            default:
-                if let cgImage = IIDXSessionImageStore.decodeUpright(imageData) {
-                    IIDXSessionImageStore.shared.stageInFlight(cgImage, filename: filename)
-                    Task.detached(priority: .utility) {
-                        IIDXSessionImageStore.shared.write(cgImage, id: id, fallbackData: imageData)
-                    }
-                    await IIDXSessionCaptureProcessor.shared.submit(id, image: cgImage)
-                } else {
-                    IIDXSessionImageStore.shared.write(imageData, id: id)
-                    await IIDXSessionCaptureProcessor.shared.submit(id)
+                switch game {
+                case .soundVoltex: await SDVXSessionCaptureProcessor.shared.submit(id)
+                default: await IIDXSessionCaptureProcessor.shared.submit(id)
                 }
             }
         }

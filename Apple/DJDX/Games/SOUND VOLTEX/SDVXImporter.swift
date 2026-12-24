@@ -5,14 +5,14 @@ actor SDVXImporter {
 
     typealias DB = SDVXPlayDataDatabase
 
-    func importSampleCSV(to importToDate: Date, version: SDVXVersion) -> AsyncStream<ImportProgress> {
+    func importSampleCSV(to importToDate: Date, version: SDVXVersion) async -> AsyncStream<ImportProgress> {
         let (stream, continuation) = AsyncStream.makeStream(of: ImportProgress.self)
         if let url = Bundle.main.url(forResource: "SampleDataSDVX", withExtension: "csv"),
            let csvString = try? String(contentsOf: url, encoding: .utf8) {
             let sanitized = csvString.hasPrefix("\u{FEFF}") ? String(csvString.dropFirst()) : csvString
             let parsedCSV = CSwiftV(with: sanitized)
             if let keyedRows = parsedCSV.keyedRows {
-                importRows(keyedRows, to: importToDate, version: version, continuation: continuation)
+                await importRows(keyedRows, to: importToDate, version: version, continuation: continuation)
             }
         } else {
             debugPrint("[SDVXImport] sample data CSV not found in bundle")
@@ -25,7 +25,7 @@ actor SDVXImporter {
         csv csvString: String,
         to importToDate: Date,
         version: SDVXVersion
-    ) -> AsyncStream<ImportProgress> {
+    ) async -> AsyncStream<ImportProgress> {
         let (stream, continuation) = AsyncStream.makeStream(of: ImportProgress.self)
         // Strip a leading UTF-8 BOM so the first CSV header (楽曲名) keys correctly.
         let sanitized = csvString.hasPrefix("\u{FEFF}") ? String(csvString.dropFirst()) : csvString
@@ -43,7 +43,7 @@ actor SDVXImporter {
         if let keyedRows = parsedCSV.keyedRows {
             debugPrint("[SDVXImport] parsed headers:", parsedCSV.headers)
             debugPrint("[SDVXImport] parsed rows:", keyedRows.count)
-            importRows(keyedRows, to: importToDate, version: version, continuation: continuation)
+            await importRows(keyedRows, to: importToDate, version: version, continuation: continuation)
         } else {
             debugPrint("[SDVXImport] CSwiftV produced no keyed rows")
         }
@@ -56,7 +56,7 @@ actor SDVXImporter {
         to importToDate: Date,
         version: SDVXVersion,
         continuation: AsyncStream<ImportProgress>.Continuation
-    ) {
+    ) async {
         guard let database = try? DB.shared.getWriteConnection() else { return }
         let importGroupID = prepareImportGroup(
             database: database,
@@ -77,6 +77,7 @@ actor SDVXImporter {
                 continuation.yield(.init(nil, nil, processed, total))
             }
         }
+        await SDVXSessionCaptureProcessor.shared.invalidateSongCandidates()
         debugPrint("[SDVXImport] inserted:", processed, "skipped:", skipped,
                    "importGroupID:", importGroupID)
     }
@@ -127,16 +128,18 @@ actor SDVXImporter {
         ))
     }
 
-    func deleteAllScoreData() {
+    func deleteAllScoreData() async {
         guard let database = try? DB.shared.getWriteConnection() else { return }
         _ = try? database.run(DB.songRecordTable.delete())
         _ = try? database.run(DB.importGroupTable.delete())
+        await SDVXSessionCaptureProcessor.shared.invalidateSongCandidates()
     }
 
-    func deleteImportGroup(id: String) {
+    func deleteImportGroup(id: String) async {
         guard let database = try? DB.shared.getWriteConnection() else { return }
         _ = try? database.run(DB.songRecordTable.filter(DB.srImportGroupID == id).delete())
         _ = try? database.run(DB.importGroupTable.filter(DB.igID == id).delete())
+        await SDVXSessionCaptureProcessor.shared.invalidateSongCandidates()
     }
 
     func saveCSVStringToFile(_ csvString: String, appending suffix: String? = nil) {

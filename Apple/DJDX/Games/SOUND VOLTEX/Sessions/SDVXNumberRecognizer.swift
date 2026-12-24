@@ -37,6 +37,18 @@ enum SDVXNumberRecognizer {
         return try? MLModel(contentsOf: url, configuration: configuration)
     }()
 
+    static func prewarm() {
+        guard let model else { return }
+        var buffer: CVPixelBuffer?
+        CVPixelBufferCreate(nil, Int(inputSize.width), Int(inputSize.height),
+                            kCVPixelFormatType_OneComponent8, nil, &buffer)
+        guard let buffer,
+              let input = try? MLDictionaryFeatureProvider(dictionary: ["image": MLFeatureValue(pixelBuffer: buffer)]) else {
+            return
+        }
+        _ = try? model.predictions(fromBatch: MLArrayBatchProvider(array: [input]))
+    }
+
     static func read(_ fields: [String: CGRect], in rectifier: SDVXResultRectifier) -> [String: Reading] {
         let requests = fields.flatMap { label, field in slots(for: label, field: field) }
         guard let model, let results = try? predict(requests.map(\.1), in: rectifier, model: model) else { return [:] }
@@ -115,10 +127,14 @@ enum SDVXNumberRecognizer {
         context.setFillColor(gray: 0.0, alpha: 1.0)
         context.fill(CGRect(origin: .zero, size: inputSize))
         context.interpolationQuality = .high
+        let bounds = CGRect(x: 0.0, y: 0.0, width: CGFloat(image.width), height: CGFloat(image.height))
+        let cropRect = area.insetBy(dx: -2.0, dy: -2.0).integral.intersection(bounds)
+        guard !cropRect.isEmpty, let cropped = image.cropping(to: cropRect) else { return buffer }
         let scaleX = inputSize.width / area.width, scaleY = inputSize.height / area.height
-        context.draw(image, in: CGRect(
-            x: -area.minX * scaleX, y: inputSize.height - (CGFloat(image.height) - area.minY) * scaleY,
-            width: CGFloat(image.width) * scaleX, height: CGFloat(image.height) * scaleY
+        context.draw(cropped, in: CGRect(
+            x: (cropRect.minX - area.minX) * scaleX,
+            y: inputSize.height - (cropRect.maxY - area.minY) * scaleY,
+            width: cropRect.width * scaleX, height: cropRect.height * scaleY
         ))
         return buffer
     }
