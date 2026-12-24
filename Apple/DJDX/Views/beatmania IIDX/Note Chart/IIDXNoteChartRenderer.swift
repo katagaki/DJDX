@@ -14,17 +14,15 @@ struct IIDXNoteChartRenderer {
     private static let sideGapWeight: CGFloat = 20.0
 
     let columns: [Column]
-    let laneMap: [Int]
     let taps: [IIDXNoteChart.Note]
     let holds: [IIDXNoteChart.Note]
     let chart: IIDXNoteChart
     let bounds: ClosedRange<CGFloat>
     let noteHeight: CGFloat
 
-    init(chart: IIDXNoteChart, laneMap: [Int], playSide: IIDXPlaySide,
+    init(chart: IIDXNoteChart, playSide: IIDXPlaySide,
          noteThickness: IIDXNoteChartNoteThickness, x: CGFloat, width: CGFloat) {
         self.chart = chart
-        self.laneMap = laneMap
         taps = chart.notes.filter { $0.endTick == nil }
         holds = chart.notes.filter { $0.endTick != nil }
         bounds = x...(x + width)
@@ -121,18 +119,17 @@ struct IIDXNoteChartRenderer {
 
     func activeLanes(atTime time: Double) -> Set<Int> {
         let flash = 0.09
-        var lanes = Set(holds.filter { $0.time <= time && ($0.endTime ?? $0.time) >= time }.map { laneMap[$0.lane] })
+        var lanes = Set(holds.filter { $0.time <= time && ($0.endTime ?? $0.time) >= time }.map { $0.lane })
         var index = firstTap(atOrAfter: chart.tick(atTime: max(time - flash, 0.0)))
         while index < taps.count, taps[index].time <= time {
-            lanes.insert(laneMap[taps[index].lane])
+            lanes.insert(taps[index].lane)
             index += 1
         }
         return lanes
     }
 
     private func column(for note: IIDXNoteChart.Note) -> Column? {
-        let lane = laneMap[note.lane]
-        return columns.first { $0.lane == lane }
+        columns.first { $0.lane == note.lane }
     }
 
     private func firstTap(atOrAfter tick: Double) -> Int {

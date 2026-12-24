@@ -8130,13 +8130,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mirror"
+            "value" : "MIRROR"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MIRROR"
+            "value" : "ミラー"
           }
         },
         "zh-Hant" : {
@@ -8153,19 +8153,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Random"
+            "value" : "RAN"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RANDOM"
+            "value" : "乱"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RANDOM"
+            "value" : "RAN"
           }
         }
       }
@@ -8176,7 +8176,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Regular"
+            "value" : "REGULAR"
           }
         },
         "ja" : {
@@ -8189,6 +8189,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正規"
+          }
+        }
+      }
+    },
+    "NoteChart.Arrangement.RRandom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "R-RAN"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "R乱"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "R-RAN"
           }
         }
       }
@@ -8212,6 +8235,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新隨機排列"
+          }
+        }
+      }
+    },
+    "NoteChart.Arrangement.SRandom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S-RAN"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S乱"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S-RAN"
           }
         }
       }
