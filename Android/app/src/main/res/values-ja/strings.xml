@@ -82,7 +82,7 @@
     <string name="lamp_deletion_code">削除コード</string>
     <string name="lamp_no_identity">このデバイスにはまだコントリビューターIDがありません。</string>
     <string name="lamp_create_identity">コントリビューターIDを作成</string>
-    <string name="lamp_identity_footer">コントリビューターIDは、コミュニティ統計のために共有したスコアを匿名で識別します。削除コードは安全な場所に保管してください。デバイスを紛失した場合でも、共有したデータを削除できます。</string>
+    <string name="lamp_identity_footer">コントリビューターIDは、コミュニティ統計のために共有したスコアを匿名で識別します。現在、スコアの共有はiPhoneまたはiPadからのみ行えます。削除コードは安全な場所に保管してください。デバイスを紛失した場合でも、共有したデータを削除できます。</string>
     <string name="lamp_transfer_header">引き継ぎ</string>
     <string name="lamp_send">別のデバイスに送る</string>
     <string name="lamp_receive">別のデバイスから受け取る</string>

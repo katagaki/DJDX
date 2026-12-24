@@ -56,7 +56,7 @@ Based on [DJDX for iOS](#apple). Compared to the iOS app, the following features
 
 - **Sessions extras**: merging plays into Play Data/analytics, per-chart session history, photo sharing/text overlays, and live notifications
 - **Watch companion & heart rate**
-- **Lamp uploads and reports** (reads community snapshots only; uploads and reports require App Attest and are iOS-only)
+- **Sharing scores with Lamp** (community stats and contributor ID transfer are available; score uploads, reports, and in-app deletion of shared data are iOS-only because the server requires App Attest)
 - **Rewind**
 - **Cloud backup**
 - **System shortcuts**
