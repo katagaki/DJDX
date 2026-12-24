@@ -1,8 +1,8 @@
 # DJDX PEAK — Model Training
 
 Trains and evaluates the Core ML models used by DJDX Sessions
-(`Apple/DJDX/Games/beatmania IIDX/Sessions/Models/`) to extract structured score
-data from photographs of IIDX result screens.
+(`Apple/DJDX/Games/{beatmania IIDX,SOUND VOLTEX}/Sessions/Models/`) to extract
+structured score data from photographs of result screens.
 
 Inputs live in `../Inputs/` and generated artefacts (`.mlpackage` models, crops,
 prediction previews) land in `../Outputs/` — both gitignored at `Studio/`, *not*
@@ -14,6 +14,7 @@ inside `Training/`.
     DJLevels/       cropped rank glyphs        → DJDXRankClassifier      (image classifier)
     DigitDetector/  cropped numeric fields     → DJDXDigitsDetector      (per-digit detector)
     Sessions/       play-style crops & eval    → IIDXPlayStyleClassifier (badge classifier)
+    SDVX/           SOUND VOLTEX photos        → SDVXResultDetector, SDVXDigitsClassifier
 ```
 
 Exported YOLO models (`DJDXResultDetector`, `DJDXRankClassifier`,
@@ -113,6 +114,41 @@ eval variants. Promote a staged `-eval` model with:
 uv run python scripts/promote_coreml.py --eval-name <EvalName> --prod-name <ProdName>
 ```
 
+## SOUND VOLTEX models
+
+SOUND VOLTEX Sessions uses two models, both trained on scenes rendered from the
+labelled photos, so a small set of photos covers many angles, exposures, blurs,
+reflections and numbers:
+
+* `SDVXResultDetector` (`YOLOv8n @ 640`): locates 27 fields. The app fits the known
+  screen layout to them, which gives the panel's position even when some are missed.
+* `SDVXDigitsClassifier` (`192 × 48` grayscale CNN): reads one straightened number as
+  five right-aligned digits (`0–9` or `blank`, rightmost first).
+
+```
+../Inputs/SDVX/
+    Results/      result-screen photos, named as in labels/sdvx_labels.json
+    Backgrounds/  any photos without a result screen (reflections, artwork, surroundings)
+    Negatives/    SOUND VOLTEX screens that are not result screens
+```
+
+To add photos, put them in `Results/`, box the fields in Studio's SOUND VOLTEX
+workspace (at least 8 per photo, drawn like the existing labels), and
+add their numbers to `labels/sdvx_numbers.json`. The boxes only serve to fit the
+layout in `scripts/sdvx_layout.py`, which mirrors `SDVXResultLayout.swift`. Photos
+without numbers still train the detector. Photos listed under `sdvx.validation` in
+`schema.yaml` are kept out of training.
+
+```sh
+uv run python scripts/sdvx_synthesize.py --target digits
+uv run python scripts/sdvx_train.py --target digits
+uv run python scripts/sdvx_synthesize.py --target results
+uv run python scripts/sdvx_train.py --target results
+```
+
+`sdvx_train.py` exports to `../Outputs/`; copy both packages into
+`Apple/DJDX/Games/SOUND VOLTEX/Sessions/Models/`.
+
 ## Play-style classifier & Sessions evaluation
 
 Photos, source URLs, manifests and crops stay under the gitignored
@@ -191,9 +227,12 @@ unseen photos. Live frame accumulation is outside this test.
 | `scripts/train_play_style.py` | Train and export `IIDXPlayStyleClassifier.mlpackage`. |
 | `scripts/export_coreml.py` | Export YOLO `.pt` weights to `.mlpackage` in `../Outputs/`. |
 | `scripts/promote_coreml.py` | Promote a staged `-eval` `.mlpackage` to its production name. |
+| `scripts/sdvx_layout.py` | SOUND VOLTEX field positions, digit slots and photo alignment. |
+| `scripts/sdvx_synthesize.py` | Render SOUND VOLTEX training scenes (`--target results\|digits`). |
+| `scripts/sdvx_train.py` | Train and export the SOUND VOLTEX models (`--target results\|digits`). |
 | `scripts/build_session_catalog.py` | Parse local BEMANIWiki HTML into `charts.tsv`. |
 | `scripts/evaluate_sessions.sh` / `.swift` | Compile Apple models and benchmark the production Swift reader. |
 | `scripts/utilities/` | Legacy and one-off helpers (tkinter labeller, OCR seeders, eval tools). |
-| `labels/` | Tracked JSON label files (`labels.json`, `djlevel_labels.json`, `digit_labels.json`, `exclude.json`). |
+| `labels/` | Tracked JSON label files (`labels.json`, `djlevel_labels.json`, `digit_labels.json`, `sdvx_labels.json`, `sdvx_numbers.json`, `exclude.json`). |
 | `../Inputs/` | Gitignored source photos, crops and evaluation sets. |
 | `../Outputs/` | Gitignored `.mlpackage` artefacts, crops, previews and Studio app. |

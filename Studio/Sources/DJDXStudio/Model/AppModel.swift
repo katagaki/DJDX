@@ -529,7 +529,7 @@ final class AppModel {
     // form. Classification yields a single full-frame box; bbox yields detections
     // (with the Result-Detector post-process / OCR fallback when enabled).
     private nonisolated static func infer(
-        _ url: URL, model: URL?, kind: LabelKind, postProcess: Bool,
+        _ url: URL, model: URL?, kind: LabelKind, postProcess: Bool, letterbox: Bool,
         classes: [String], schema: Schema, allowOCR: Bool
     ) async -> [Box] {
         await Task.detached {
@@ -543,7 +543,8 @@ final class AppModel {
                 return []   // no OCR equivalent for a glyph classifier
             case .bbox:
                 if let boxes = try? CoreMLPipeline.detect(
-                    cg, modelURL: model, schema: schema, postProcess: postProcess), !boxes.isEmpty {
+                    cg, modelURL: model, schema: schema, postProcess: postProcess,
+                    letterbox: letterbox), !boxes.isEmpty {
                     return boxes
                 }
                 return ocr()
@@ -553,7 +554,7 @@ final class AppModel {
 
     private func infer(_ url: URL, model: URL?, allowOCR: Bool) async -> [Box] {
         await Self.infer(url, model: model, kind: config.labelKind,
-                         postProcess: config.usesPostProcess, classes: labelClasses,
+                         postProcess: config.usesPostProcess, letterbox: config.letterboxed, classes: labelClasses,
                          schema: schema, allowOCR: allowOCR)
     }
 
