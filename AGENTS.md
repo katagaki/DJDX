@@ -15,7 +15,7 @@ Run build commands from inside the relevant folder.
 
 # Apple
 
-- **Build:** `xcodebuild build -project DJDX.xcodeproj -scheme DJDX -destination 'generic/platform=iOS Simulator' -configuration Debug` (from `Apple/`).
+- **Build:** `xcodebuild build -project DJDX.xcodeproj -scheme DJDX -destination 'generic/platform=iOS Simulator' -configuration Debug ARCHS=arm64` (from `Apple/`).
 - **Project structure:** Uses Xcode 16 synchronized root groups. New files under source folders are picked up automatically — do not edit `project.pbxproj`.
 - **Localization:** `Apple/Shared/Localizable.xcstrings` (source `ja`, locales `en`/`ja`). Edit by hand to preserve Xcode's formatting (2-space indent, spaces around colons, raw unicode, alphabetically sorted keys); never rewrite via a JSON serializer.
 - **Web importers:** DDR, SDVX, Polaris Chord, and IIDX share one structure (SwiftUI wrapper over a `UIViewRepresentable` `WKWebView` + `WKNavigationDelegate` coordinator). Changes to import behavior usually apply to all four.
