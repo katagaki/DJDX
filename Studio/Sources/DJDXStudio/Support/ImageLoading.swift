@@ -31,7 +31,19 @@ enum ImageDecoder {
             kCGImageSourceCreateThumbnailFromImageIfAbsent: false,
             kCGImageSourceShouldCacheImmediately: true,
         ]
-        return CGImageSourceCreateImageAtIndex(src, 0, options as CFDictionary)
+        let properties = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any]
+        guard let orientation = properties?[kCGImagePropertyOrientation] as? Int, orientation != 1,
+              let width = properties?[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties?[kCGImagePropertyPixelHeight] as? Int else {
+            return CGImageSourceCreateImageAtIndex(src, 0, options as CFDictionary)
+        }
+        let uprightOptions: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(width, height),
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(src, 0, uprightOptions as CFDictionary)
     }
 
     static func pixelSize(_ url: URL) -> CGSize? {
