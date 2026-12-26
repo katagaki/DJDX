@@ -1920,19 +1920,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your scores were restored, but some photos could not be downloaded from iCloud. Restart the app to finish restoring your data."
+            "value" : "Your scores were restored, but some photos could not be downloaded from iCloud and will not be added. Restart the app to finish restoring your scores."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "スコアは復元されましたが、一部の写真をiCloudからダウンロードできませんでした。復元を完了するには、アプリを再起動してください。"
+            "value" : "スコアは復元されましたが、一部の写真をiCloudからダウンロードできませんでした。ダウンロードできなかった写真は追加されませんが、スコアの復元を完了するにはアプリを再起動してください。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "分數已還原，但部分照片無法從 iCloud 下載。請重新啟動 App 以完成還原。"
+            "value" : "分數已還原，但部分照片無法從 iCloud 下載。無法下載的照片不會加入，仍請重新啟動 App 以完成分數還原。"
           }
         }
       }
@@ -1946,13 +1946,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Your scores were restored, but %lld photo could not be downloaded from iCloud. Restart the app to finish restoring your data."
+                  "value" : "Your scores were restored, but %lld photo could not be downloaded from iCloud and will not be added. Restart the app to finish restoring your scores."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Your scores were restored, but %lld photos could not be downloaded from iCloud. Restart the app to finish restoring your data."
+                  "value" : "Your scores were restored, but %lld photos could not be downloaded from iCloud and will not be added. Restart the app to finish restoring your scores."
                 }
               }
             }
@@ -1961,13 +1961,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "スコアは復元されましたが、%lld枚の写真をiCloudからダウンロードできませんでした。復元を完了するには、アプリを再起動してください。"
+            "value" : "スコアは復元されましたが、%lld枚の写真をiCloudからダウンロードできませんでした。ダウンロードできなかった写真は追加されませんが、スコアの復元を完了するにはアプリを再起動してください。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "分數已還原，但有 %lld 張照片無法從 iCloud 下載。請重新啟動 App 以完成還原。"
+            "value" : "分數已還原，但有 %lld 張照片無法從 iCloud 下載。無法下載的照片不會加入，仍請重新啟動 App 以完成分數還原。"
           }
         }
       }
