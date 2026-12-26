@@ -446,6 +446,7 @@
  "Windows.ChartCount.%lld": "%lld 個譜面",
  "Windows.DeleteImport.Message": "將刪除當天匯入的遊玩資料，其他匯入資料不受影響。",
  "Windows.DeleteImport.Title.%@": "要刪除 %@ 的匯入資料嗎？",
+ "Windows.DeleteWebData.Failed": "部分網頁資料仍在使用中。請重新開啟 DJDX 後再試一次。",
  "Windows.External.DDR": "BEMANIWiki 2nd（DDR）",
  "Windows.External.DDR.Description": "譜面等級、收錄版本",
  "Windows.External.Entries.%lld": "%lld 筆",

@@ -452,6 +452,7 @@
  "Windows.ChartCount.%lld": "%lld charts",
  "Windows.DeleteImport.Message": "The play data imported on this day will be deleted. Other imports are not affected.",
  "Windows.DeleteImport.Title.%@": "Delete the Import From %@?",
+ "Windows.DeleteWebData.Failed": "Some web data is still in use. Close and reopen DJDX, then try again.",
  "Windows.External.DDR": "BEMANIWiki 2nd (DDR)",
  "Windows.External.DDR.Description": "Chart Levels, Song Versions",
  "Windows.External.Entries.%lld": "%lld entries",

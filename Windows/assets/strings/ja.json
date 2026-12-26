@@ -448,6 +448,7 @@
  "Windows.ChartCount.%lld": "%lld譜面",
  "Windows.DeleteImport.Message": "この日にインポートしたプレーデータが削除されます。他のインポートには影響しません。",
  "Windows.DeleteImport.Title.%@": "%@のインポートを削除しますか？",
+ "Windows.DeleteWebData.Failed": "Webデータの一部が使用中です。DJDXを開き直してから、もう一度お試しください。",
  "Windows.External.DDR": "BEMANIWiki 2nd（DDR）",
  "Windows.External.DDR.Description": "譜面レベル、収録バージョン",
  "Windows.External.Entries.%lld": "%lld件",

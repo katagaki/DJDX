@@ -208,7 +208,11 @@ impl AppView {
                     true,
                     action(|this, _, cx| {
                         this.web = None;
-                        std::fs::remove_dir_all(settings::data_dir().join("WebView")).ok();
+                        if let Err(error) = std::fs::remove_dir_all(settings::data_dir().join("WebView"))
+                            && error.kind() != std::io::ErrorKind::NotFound
+                        {
+                            this.alert(t("Alert.DeleteData.Web.Title"), t("Windows.DeleteWebData.Failed"), cx);
+                        }
                         cx.notify();
                     }),
                     cx,
