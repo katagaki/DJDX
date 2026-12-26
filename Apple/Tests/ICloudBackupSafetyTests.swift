@@ -119,7 +119,12 @@ struct ICloudBackupSafetyTests {
 
         try syncAbortsOnLocalEnumerationErrorWithoutDeletingRemote()
         try syncRetainsLegacyArchiveUntilAllEntriesAreMigrated()
-        try await restoreDownloadFailureLeavesOriginalFilesAndManifestIntact()
+        try await restoreDataArchiveFailureLeavesOriginalFilesAndManifestIntact()
+        try await restoreContinuesWhenSomePhotosFailToDownloadAndKeepsLocalCopies()
+        try await restoreContinuesWhenPhotoCopyFails()
+        try await restoreContinuesWhenAllPhotosFailToDownload()
+        try await restoreContinuesWhenLegacyImagesArchiveFails()
+        try await restoreCancellationDuringPhotosLeavesOriginalFilesIntact()
         try replaceContainerContentsRollsBackOnMidCommitFailure()
         try replaceContainerContentsHandlesFailureAtEveryStep()
         try failedRollbackPreservesRollbackFolderUntilLaunchRecoverySucceeds()
@@ -216,14 +221,71 @@ struct ICloudBackupSafetyTests {
         )
     }
 
-    private static func restoreDownloadFailureLeavesOriginalFilesAndManifestIntact() async throws {
+    private static func restoreDataArchiveFailureLeavesOriginalFilesAndManifestIntact() async throws {
         let fm = FileManager.default
-        let root = try makeTempDir("restore-timeout")
+        let root = try makeTempDir("restore-data-timeout")
         defer { try? fm.removeItem(at: root) }
 
         let container = root.appendingPathComponent("Container", isDirectory: true)
-        try fm.createDirectory(at: container, withIntermediateDirectories: true)
+        let localImages = container.appendingPathComponent("Sessions/Images", isDirectory: true)
+        try fm.createDirectory(at: localImages, withIntermediateDirectories: true)
         try Data("original-db".utf8).write(to: container.appendingPathComponent("PlayData.db"))
+        try Data("original-photo".utf8).write(to: localImages.appendingPathComponent("existing.jpg"))
+        let manifestURL = root.appendingPathComponent("manifest.json")
+        ICloudBackupManager.saveImagesManifest(["existing.jpg": "1:1"], to: manifestURL)
+
+        let backupFolder = root.appendingPathComponent("Backup", isDirectory: true)
+        try fm.createDirectory(at: backupFolder, withIntermediateDirectories: true)
+        try Data("not-a-zip".utf8).write(to: backupFolder.appendingPathComponent(ICloudBackupManager.dataArchiveName))
+
+        var timedOut = false
+        do {
+            try await ICloudBackupManager.restore(
+                from: backupFolder,
+                to: container,
+                manifestURL: manifestURL,
+                using: fm,
+                ensureDownloaded: { _, _ in false }
+            )
+        } catch ICloudBackupManager.BackupError.downloadTimedOut {
+            timedOut = true
+        }
+        expect(timedOut, "Restore must fail with downloadTimedOut when Data.zip fails to download")
+
+        var corruptFailed = false
+        do {
+            try await ICloudBackupManager.restore(
+                from: backupFolder,
+                to: container,
+                manifestURL: manifestURL,
+                using: fm,
+                ensureDownloaded: { _, _ in true }
+            )
+        } catch {
+            corruptFailed = true
+        }
+        expect(corruptFailed, "Restore must fail when Data.zip is corrupt")
+
+        let dbData = try Data(contentsOf: container.appendingPathComponent("PlayData.db"))
+        expect(String(data: dbData, encoding: .utf8) == "original-db", "Original PlayData.db must not be overwritten on Data.zip failure")
+        expect(
+            try String(contentsOf: localImages.appendingPathComponent("existing.jpg"), encoding: .utf8) == "original-photo",
+            "Original photo must remain untouched on Data.zip failure"
+        )
+        let savedManifest = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: manifestURL))
+        expect(savedManifest == ["existing.jpg": "1:1"], "Manifest must remain untouched on Data.zip failure")
+    }
+
+    private static func restoreContinuesWhenSomePhotosFailToDownloadAndKeepsLocalCopies() async throws {
+        let fm = FileManager.default
+        let root = try makeTempDir("restore-partial-photos")
+        defer { try? fm.removeItem(at: root) }
+
+        let container = root.appendingPathComponent("Container", isDirectory: true)
+        let localImages = container.appendingPathComponent("Sessions/Images", isDirectory: true)
+        try fm.createDirectory(at: localImages, withIntermediateDirectories: true)
+        try Data("original-db".utf8).write(to: container.appendingPathComponent("PlayData.db"))
+        try Data("local-copy-of-img2".utf8).write(to: localImages.appendingPathComponent("img2.jpg"))
         let manifestURL = root.appendingPathComponent("manifest.json")
         ICloudBackupManager.saveImagesManifest(["existing.jpg": "1:1"], to: manifestURL)
 
@@ -239,27 +301,223 @@ struct ICloudBackupSafetyTests {
             to: backupFolder.appendingPathComponent(ICloudBackupManager.dataArchiveName),
             rootName: ICloudBackupManager.archiveRootName
         ) { _ in true }
-        try Data("img1".utf8).write(to: remoteImages.appendingPathComponent("img1.jpg"))
-        try Data("img2".utf8).write(to: remoteImages.appendingPathComponent("img2.jpg"))
+        try Data("remote-img1".utf8).write(to: remoteImages.appendingPathComponent("img1.jpg"))
+        try Data("remote-img2".utf8).write(to: remoteImages.appendingPathComponent("img2.jpg"))
+        try Data("remote-img3".utf8).write(to: remoteImages.appendingPathComponent("img3.jpg"))
 
-        var timedOut = false
-        do {
+        let lock = NSLock()
+        nonisolated(unsafe) var observedTimeouts: [String: TimeInterval] = [:]
+        let result = try await ICloudBackupManager.restore(
+            from: backupFolder,
+            to: container,
+            manifestURL: manifestURL,
+            using: fm,
+            ensureDownloaded: { url, timeout in
+                let name = url.lastPathComponent
+                lock.withLock { observedTimeouts[name] = timeout }
+                return name != "img2.jpg" && name != "img3.jpg"
+            },
+            perImageTimeout: 45.0,
+            imagesTimeout: 1800.0
+        )
+
+        expect(result == ICloudBackupManager.RestoreResult(missingImageCount: 2, failedLegacyImagesArchive: false), "RestoreResult must report 2 missing photos")
+        expect(try String(contentsOf: container.appendingPathComponent("PlayData.db"), encoding: .utf8) == "restored-db", "Scores must still be restored when photos fail to download")
+        expect(try String(contentsOf: localImages.appendingPathComponent("img1.jpg"), encoding: .utf8) == "remote-img1", "Downloaded photo must be restored")
+        expect(try String(contentsOf: localImages.appendingPathComponent("img2.jpg"), encoding: .utf8) == "local-copy-of-img2", "Local copy of missing photo must be preserved")
+        expect(!fm.fileExists(atPath: localImages.appendingPathComponent("img3.jpg").path), "Missing photo without local copy must not exist")
+        expect((observedTimeouts["img2.jpg"] ?? 9999.0) <= 45.0, "Per-image download timeout must be bounded")
+        let savedManifest = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: manifestURL))
+        expect(Set(savedManifest.keys) == ["img1.jpg"], "Manifest must only record photos downloaded from backup")
+    }
+
+    private static func restoreContinuesWhenPhotoCopyFails() async throws {
+        let fm = FileManager.default
+        let root = try makeTempDir("restore-copy-fail")
+        defer { try? fm.removeItem(at: root) }
+
+        let container = root.appendingPathComponent("Container", isDirectory: true)
+        let localImages = container.appendingPathComponent("Sessions/Images", isDirectory: true)
+        try fm.createDirectory(at: localImages, withIntermediateDirectories: true)
+        try Data("original-db".utf8).write(to: container.appendingPathComponent("PlayData.db"))
+        try Data("local-copy-of-bad".utf8).write(to: localImages.appendingPathComponent("bad.jpg"))
+
+        let backupDataSource = root.appendingPathComponent("BackupDataSource", isDirectory: true)
+        try fm.createDirectory(at: backupDataSource, withIntermediateDirectories: true)
+        try Data("restored-db".utf8).write(to: backupDataSource.appendingPathComponent("PlayData.db"))
+
+        let backupFolder = root.appendingPathComponent("Backup", isDirectory: true)
+        let remoteImages = backupFolder.appendingPathComponent("Images", isDirectory: true)
+        try fm.createDirectory(at: remoteImages, withIntermediateDirectories: true)
+        try ZipArchive.zip(
+            directoryAt: backupDataSource,
+            to: backupFolder.appendingPathComponent(ICloudBackupManager.dataArchiveName),
+            rootName: ICloudBackupManager.archiveRootName
+        ) { _ in true }
+        try Data("good".utf8).write(to: remoteImages.appendingPathComponent("good.jpg"))
+        try Data("bad".utf8).write(to: remoteImages.appendingPathComponent("bad.jpg"))
+
+        final class FailingRemoteCopyFM: FileManager, @unchecked Sendable {
+            override func copyItem(at srcURL: URL, to dstURL: URL) throws {
+                if srcURL.lastPathComponent == "bad.jpg" && srcURL.path.contains("/Backup/Images/") {
+                    throw NSError(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError)
+                }
+                try super.copyItem(at: srcURL, to: dstURL)
+            }
+        }
+
+        let result = try await ICloudBackupManager.restore(
+            from: backupFolder,
+            to: container,
+            manifestURL: root.appendingPathComponent("manifest.json"),
+            using: FailingRemoteCopyFM(),
+            ensureDownloaded: { _, _ in true }
+        )
+
+        expect(result.missingImageCount == 1, "Copy failure must be counted as 1 missing photo")
+        expect(try String(contentsOf: container.appendingPathComponent("PlayData.db"), encoding: .utf8) == "restored-db", "Scores must be restored despite photo copy error")
+        expect(try String(contentsOf: localImages.appendingPathComponent("good.jpg"), encoding: .utf8) == "good", "Other photos must still be restored")
+        expect(try String(contentsOf: localImages.appendingPathComponent("bad.jpg"), encoding: .utf8) == "local-copy-of-bad", "Local copy of unreadable remote photo must be kept")
+    }
+
+    private static func restoreContinuesWhenAllPhotosFailToDownload() async throws {
+        let fm = FileManager.default
+        let root = try makeTempDir("restore-all-photos-fail")
+        defer { try? fm.removeItem(at: root) }
+
+        let container = root.appendingPathComponent("Container", isDirectory: true)
+        let localImages = container.appendingPathComponent("Sessions/Images", isDirectory: true)
+        try fm.createDirectory(at: localImages, withIntermediateDirectories: true)
+        try Data("original-db".utf8).write(to: container.appendingPathComponent("PlayData.db"))
+        try Data("local-img1".utf8).write(to: localImages.appendingPathComponent("img1.jpg"))
+
+        let backupDataSource = root.appendingPathComponent("BackupDataSource", isDirectory: true)
+        try fm.createDirectory(at: backupDataSource, withIntermediateDirectories: true)
+        try Data("restored-db".utf8).write(to: backupDataSource.appendingPathComponent("PlayData.db"))
+
+        let backupFolder = root.appendingPathComponent("Backup", isDirectory: true)
+        let remoteImages = backupFolder.appendingPathComponent("Images", isDirectory: true)
+        try fm.createDirectory(at: remoteImages, withIntermediateDirectories: true)
+        try ZipArchive.zip(
+            directoryAt: backupDataSource,
+            to: backupFolder.appendingPathComponent(ICloudBackupManager.dataArchiveName),
+            rootName: ICloudBackupManager.archiveRootName
+        ) { _ in true }
+        try Data("remote-1".utf8).write(to: remoteImages.appendingPathComponent("img1.jpg"))
+        try Data("remote-2".utf8).write(to: remoteImages.appendingPathComponent("img2.jpg"))
+
+        let manifestURL = root.appendingPathComponent("manifest.json")
+        let result = try await ICloudBackupManager.restore(
+            from: backupFolder,
+            to: container,
+            manifestURL: manifestURL,
+            using: fm,
+            ensureDownloaded: { url, _ in url.lastPathComponent == ICloudBackupManager.dataArchiveName }
+        )
+
+        expect(result == ICloudBackupManager.RestoreResult(missingImageCount: 2, failedLegacyImagesArchive: false), "All 2 failed photos must be reported")
+        expect(try String(contentsOf: container.appendingPathComponent("PlayData.db"), encoding: .utf8) == "restored-db", "Scores must still restore when all photos fail")
+        expect(fm.fileExists(atPath: localImages.path), "Sessions/Images directory must exist afterwards")
+        expect(try String(contentsOf: localImages.appendingPathComponent("img1.jpg"), encoding: .utf8) == "local-img1", "Local copy of img1 must be kept")
+        let savedManifest = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: manifestURL))
+        expect(savedManifest.isEmpty, "Manifest must be empty when no remote photos arrived")
+    }
+
+    private static func restoreContinuesWhenLegacyImagesArchiveFails() async throws {
+        let fm = FileManager.default
+        let root = try makeTempDir("restore-legacy-fail")
+        defer { try? fm.removeItem(at: root) }
+
+        let container = root.appendingPathComponent("Container", isDirectory: true)
+        let localImages = container.appendingPathComponent("Sessions/Images", isDirectory: true)
+        try fm.createDirectory(at: localImages, withIntermediateDirectories: true)
+        try Data("original-db".utf8).write(to: container.appendingPathComponent("PlayData.db"))
+        try Data("local-legacy".utf8).write(to: localImages.appendingPathComponent("legacy.jpg"))
+
+        let backupDataSource = root.appendingPathComponent("BackupDataSource", isDirectory: true)
+        try fm.createDirectory(at: backupDataSource, withIntermediateDirectories: true)
+        try Data("restored-db".utf8).write(to: backupDataSource.appendingPathComponent("PlayData.db"))
+
+        let backupFolder = root.appendingPathComponent("Backup", isDirectory: true)
+        let remoteImages = backupFolder.appendingPathComponent("Images", isDirectory: true)
+        try fm.createDirectory(at: remoteImages, withIntermediateDirectories: true)
+        try ZipArchive.zip(
+            directoryAt: backupDataSource,
+            to: backupFolder.appendingPathComponent(ICloudBackupManager.dataArchiveName),
+            rootName: ICloudBackupManager.archiveRootName
+        ) { _ in true }
+        try Data("placeholder".utf8).write(to: backupFolder.appendingPathComponent(ICloudBackupManager.imagesArchiveName))
+        try Data("new-remote".utf8).write(to: remoteImages.appendingPathComponent("new.jpg"))
+
+        let result = try await ICloudBackupManager.restore(
+            from: backupFolder,
+            to: container,
+            manifestURL: root.appendingPathComponent("manifest.json"),
+            using: fm,
+            ensureDownloaded: { url, _ in url.lastPathComponent != ICloudBackupManager.imagesArchiveName }
+        )
+
+        expect(result == ICloudBackupManager.RestoreResult(missingImageCount: 0, failedLegacyImagesArchive: true), "Legacy archive failure must be flagged")
+        expect(try String(contentsOf: container.appendingPathComponent("PlayData.db"), encoding: .utf8) == "restored-db", "Scores must restore when Images.zip fails")
+        expect(try String(contentsOf: localImages.appendingPathComponent("new.jpg"), encoding: .utf8) == "new-remote", "Per-file photos must still restore")
+        expect(try String(contentsOf: localImages.appendingPathComponent("legacy.jpg"), encoding: .utf8) == "local-legacy", "Local photos must be preserved when Images.zip fails")
+    }
+
+    private static func restoreCancellationDuringPhotosLeavesOriginalFilesIntact() async throws {
+        let fm = FileManager.default
+        let root = try makeTempDir("restore-cancel")
+        defer { try? fm.removeItem(at: root) }
+
+        let container = root.appendingPathComponent("Container", isDirectory: true)
+        let localImages = container.appendingPathComponent("Sessions/Images", isDirectory: true)
+        try fm.createDirectory(at: localImages, withIntermediateDirectories: true)
+        try Data("original-db".utf8).write(to: container.appendingPathComponent("PlayData.db"))
+        try Data("original-photo".utf8).write(to: localImages.appendingPathComponent("local.jpg"))
+        let manifestURL = root.appendingPathComponent("manifest.json")
+        ICloudBackupManager.saveImagesManifest(["local.jpg": "1:1"], to: manifestURL)
+
+        let backupDataSource = root.appendingPathComponent("BackupDataSource", isDirectory: true)
+        try fm.createDirectory(at: backupDataSource, withIntermediateDirectories: true)
+        try Data("restored-db".utf8).write(to: backupDataSource.appendingPathComponent("PlayData.db"))
+
+        let backupFolder = root.appendingPathComponent("Backup", isDirectory: true)
+        let remoteImages = backupFolder.appendingPathComponent("Images", isDirectory: true)
+        try fm.createDirectory(at: remoteImages, withIntermediateDirectories: true)
+        try ZipArchive.zip(
+            directoryAt: backupDataSource,
+            to: backupFolder.appendingPathComponent(ICloudBackupManager.dataArchiveName),
+            rootName: ICloudBackupManager.archiveRootName
+        ) { _ in true }
+        try Data("remote-img".utf8).write(to: remoteImages.appendingPathComponent("img1.jpg"))
+
+        let task = Task {
             try await ICloudBackupManager.restore(
                 from: backupFolder,
                 to: container,
                 manifestURL: manifestURL,
-                using: fm,
-                ensureDownloaded: { url, _ in url.lastPathComponent != "img2.jpg" }
+                using: .default,
+                ensureDownloaded: { url, _ in
+                    if url.lastPathComponent == "img1.jpg" {
+                        try? await Task.sleep(for: .seconds(5))
+                    }
+                    return true
+                }
             )
-        } catch ICloudBackupManager.BackupError.downloadTimedOut {
-            timedOut = true
         }
+        try? await Task.sleep(for: .milliseconds(50))
+        task.cancel()
 
-        expect(timedOut, "Restore must fail with downloadTimedOut when an image fails to download")
-        let dbData = try Data(contentsOf: container.appendingPathComponent("PlayData.db"))
-        expect(String(data: dbData, encoding: .utf8) == "original-db", "Original PlayData.db must not be overwritten on download timeout")
+        var didCancel = false
+        do {
+            _ = try await task.value
+        } catch is CancellationError {
+            didCancel = true
+        }
+        expect(didCancel, "Cancelled restore must throw CancellationError")
+        expect(try String(contentsOf: container.appendingPathComponent("PlayData.db"), encoding: .utf8) == "original-db", "Original PlayData.db must remain intact on cancellation")
+        expect(try String(contentsOf: localImages.appendingPathComponent("local.jpg"), encoding: .utf8) == "original-photo", "Original photo must remain intact on cancellation")
         let savedManifest = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: manifestURL))
-        expect(savedManifest == ["existing.jpg": "1:1"], "Manifest must remain untouched on failed restore")
+        expect(savedManifest == ["local.jpg": "1:1"], "Manifest must remain intact on cancellation")
     }
 
     private static func replaceContainerContentsRollsBackOnMidCommitFailure() throws {

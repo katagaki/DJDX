@@ -80,15 +80,26 @@ extension ICloudBackupManager {
         try? fileManager.removeItem(at: legacyArchiveURL)
     }
 
+    struct StagedSessionImages: Sendable {
+        var manifest: [String: String] = [:]
+        var missingImageCount: Int = 0
+        var failedLegacyImagesArchive: Bool = false
+    }
+
     static func stageSessionImages(
         from backupFolder: URL,
         to stagedContainerURL: URL,
         existingContainerURL: URL? = nil,
         using fileManager: FileManager,
-        ensureDownloaded: @escaping @Sendable (URL, TimeInterval) async -> Bool = ensureDownloaded
-    ) async throws -> [String: String] {
+        ensureDownloaded: @escaping @Sendable (URL, TimeInterval) async -> Bool = ensureDownloaded,
+        perImageTimeout: TimeInterval = 60.0,
+        imagesTimeout: TimeInterval = 1800.0
+    ) async throws -> StagedSessionImages {
         let stagedSessionsURL = stagedContainerURL.appendingPathComponent("Sessions", isDirectory: true)
-        let destination = stagedSessionsURL.appendingPathComponent("Images", isDirectory: true)
+        let destination = stagedSessionsURL.appendingPathComponent(imagesFolderName, isDirectory: true)
+        let existingImagesURL = existingContainerURL?
+            .appendingPathComponent("Sessions", isDirectory: true)
+            .appendingPathComponent(imagesFolderName, isDirectory: true)
 
         let backupItems = try fileManager.contentsOfDirectory(
             at: backupFolder, includingPropertiesForKeys: nil
@@ -114,40 +125,110 @@ extension ICloudBackupManager {
                 existingContainerURL: existingContainerURL,
                 using: fileManager
             )
-            return [:]
+            return StagedSessionImages()
         }
 
+        try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
+
+        var restoredFromBackup: Set<String> = []
+        var missingImageCount = 0
+        var failedLegacyImagesArchive = false
+
         if hasLegacyArchive {
-            try await restoreLegacyImagesArchive(
-                from: backupFolder,
-                to: destination,
-                using: fileManager,
-                ensureDownloaded: ensureDownloaded
-            )
+            do {
+                let extracted = try await restoreLegacyImagesArchive(
+                    from: backupFolder,
+                    to: destination,
+                    using: fileManager,
+                    ensureDownloaded: ensureDownloaded
+                )
+                restoredFromBackup.formUnion(extracted)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                failedLegacyImagesArchive = true
+            }
         }
 
         if !remoteNames.isEmpty {
-            try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
             for name in remoteNames {
                 try? fileManager.startDownloadingUbiquitousItem(at: folder.appendingPathComponent(name))
             }
-            let deadline = Date.now.addingTimeInterval(1800.0)
+            let deadline = Date.now.addingTimeInterval(imagesTimeout)
             for name in remoteNames {
                 try Task.checkCancellation()
                 let source = folder.appendingPathComponent(name)
-                guard await ensureDownloaded(source, max(1.0, deadline.timeIntervalSinceNow)) else {
-                    throw BackupError.downloadTimedOut
-                }
                 let target = destination.appendingPathComponent(name)
-                if fileManager.fileExists(atPath: target.path) {
-                    try fileManager.removeItem(at: target)
+                let remaining = max(0.0, deadline.timeIntervalSinceNow)
+                let timeout = min(perImageTimeout, remaining)
+                let downloaded = await ensureDownloaded(source, timeout)
+                try Task.checkCancellation()
+                guard downloaded else {
+                    missingImageCount += 1
+                    try preserveLocalCopyIfNeeded(
+                        named: name,
+                        from: existingImagesURL,
+                        to: destination,
+                        using: fileManager
+                    )
+                    continue
                 }
-                try fileManager.copyItem(at: source, to: target)
+                let tempTarget = destination.appendingPathComponent(".\(name).tmp-\(UUID().uuidString)")
+                do {
+                    try fileManager.copyItem(at: source, to: tempTarget)
+                    if fileManager.fileExists(atPath: target.path) {
+                        try fileManager.removeItem(at: target)
+                    }
+                    try fileManager.moveItem(at: tempTarget, to: target)
+                    restoredFromBackup.insert(name)
+                } catch is CancellationError {
+                    try? fileManager.removeItem(at: tempTarget)
+                    throw CancellationError()
+                } catch {
+                    try? fileManager.removeItem(at: tempTarget)
+                    missingImageCount += 1
+                    try preserveLocalCopyIfNeeded(
+                        named: name,
+                        from: existingImagesURL,
+                        to: destination,
+                        using: fileManager
+                    )
+                }
             }
         }
 
-        guard fileManager.fileExists(atPath: destination.path) else { return [:] }
-        return try imageSignatures(at: destination, using: fileManager)
+        if failedLegacyImagesArchive, let existingImagesURL, fileManager.fileExists(atPath: existingImagesURL.path) {
+            for item in try fileManager.contentsOfDirectory(
+                at: existingImagesURL, includingPropertiesForKeys: nil, options: .skipsHiddenFiles
+            ) {
+                let target = destination.appendingPathComponent(item.lastPathComponent)
+                if !fileManager.fileExists(atPath: target.path) {
+                    try fileManager.copyItem(at: item, to: target)
+                }
+            }
+        }
+
+        let allSignatures = try imageSignatures(at: destination, using: fileManager)
+        let manifest = allSignatures.filter { restoredFromBackup.contains($0.key) }
+        return StagedSessionImages(
+            manifest: manifest,
+            missingImageCount: missingImageCount,
+            failedLegacyImagesArchive: failedLegacyImagesArchive
+        )
+    }
+
+    private static func preserveLocalCopyIfNeeded(
+        named name: String,
+        from existingImagesURL: URL?,
+        to destination: URL,
+        using fileManager: FileManager
+    ) throws {
+        let target = destination.appendingPathComponent(name)
+        guard !fileManager.fileExists(atPath: target.path),
+              let existingImagesURL else { return }
+        let localCopy = existingImagesURL.appendingPathComponent(name)
+        guard fileManager.fileExists(atPath: localCopy.path) else { return }
+        try fileManager.copyItem(at: localCopy, to: target)
     }
 
     private static func preserveExistingSessionImagesForPhotoFreeBackup(
@@ -200,11 +281,12 @@ extension ICloudBackupManager {
         to destination: URL,
         using fileManager: FileManager,
         ensureDownloaded: @escaping @Sendable (URL, TimeInterval) async -> Bool
-    ) async throws {
+    ) async throws -> Set<String> {
         let archiveURL = backupFolder.appendingPathComponent(imagesArchiveName)
         guard await ensureDownloaded(archiveURL, 600.0) else {
             throw BackupError.downloadTimedOut
         }
+        try Task.checkCancellation()
 
         let extractionURL = fileManager.temporaryDirectory
             .appendingPathComponent("DJDXRestore-\(UUID().uuidString)", isDirectory: true)
@@ -213,15 +295,19 @@ extension ICloudBackupManager {
 
         try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
         let root = try unwrappedRoot(of: extractionURL, using: fileManager)
+        var restoredNames: Set<String> = []
         for item in try fileManager.contentsOfDirectory(
             at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]
         ) {
-            let target = destination.appendingPathComponent(item.lastPathComponent)
+            let name = item.lastPathComponent
+            let target = destination.appendingPathComponent(name)
             if fileManager.fileExists(atPath: target.path) {
                 try fileManager.removeItem(at: target)
             }
             try fileManager.moveItem(at: item, to: target)
+            restoredNames.insert(name)
         }
+        return restoredNames
     }
 
     // MARK: Manifest

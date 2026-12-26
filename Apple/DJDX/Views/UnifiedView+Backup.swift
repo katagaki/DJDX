@@ -17,11 +17,12 @@ extension UnifiedView {
         )
         Task {
             do {
-                try await ICloudBackupManager.restore { [migrationProgress] percentage in
+                let result = try await ICloudBackupManager.restore { [migrationProgress] percentage in
                     Task { @MainActor in
                         migrationProgress.updateProgress(percentage)
                     }
                 }
+                backupRestoreResult = result
                 hasCompletedRestorePrompt = true
                 NotificationCenter.default.post(name: .dataImported, object: nil)
                 NotificationCenter.default.post(name: .externalDataChanged, object: nil)

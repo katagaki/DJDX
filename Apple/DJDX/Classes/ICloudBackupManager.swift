@@ -39,6 +39,11 @@ enum ICloudBackupManager {
 
     private static let operationCoordinator = BackupOperationCoordinator()
 
+    struct RestoreResult: Sendable, Equatable {
+        var missingImageCount: Int = 0
+        var failedLegacyImagesArchive: Bool = false
+    }
+
     enum BackupError: Error {
         case iCloudUnavailable
         case documentsUnavailable
@@ -221,12 +226,13 @@ enum ICloudBackupManager {
         }.value
     }
 
-    static func restore(onProgress: @escaping @Sendable (Int) -> Void) async throws {
+    @discardableResult
+    static func restore(onProgress: @escaping @Sendable (Int) -> Void) async throws -> RestoreResult {
         try await operationCoordinator.run {
             let fileManager = FileManager.default
             let backupFolder = try backupFolderURL(in: fileManager)
             let containerURL = SharedContainer.containerURL
-            try await restore(
+            let result = try await restore(
                 from: backupFolder,
                 to: containerURL,
                 using: fileManager,
@@ -238,17 +244,21 @@ enum ICloudBackupManager {
             await IIDXSessionCaptureProcessor.shared.invalidateSongCandidates()
             await SDVXSessionCaptureProcessor.shared.invalidateSongCandidates()
             onProgress(100)
+            return result
         }
     }
 
+    @discardableResult
     static func restore(
         from backupFolder: URL,
         to containerURL: URL,
         manifestURL: URL? = imagesManifestURL,
         using fileManager: FileManager = .default,
         ensureDownloaded: @escaping @Sendable (URL, TimeInterval) async -> Bool = ensureDownloaded,
+        perImageTimeout: TimeInterval = 60.0,
+        imagesTimeout: TimeInterval = 1800.0,
         onProgress: @escaping @Sendable (Int) -> Void = { _ in }
-    ) async throws {
+    ) async throws -> RestoreResult {
         let archiveURL = backupFolder.appendingPathComponent(dataArchiveName)
         onProgress(10)
         guard await ensureDownloaded(archiveURL, 600.0) else {
@@ -270,12 +280,14 @@ enum ICloudBackupManager {
         }
         onProgress(60)
 
-        let restoredManifest = try await stageSessionImages(
+        let stagedImages = try await stageSessionImages(
             from: backupFolder,
             to: restoreRootURL,
             existingContainerURL: containerURL,
             using: fileManager,
-            ensureDownloaded: ensureDownloaded
+            ensureDownloaded: ensureDownloaded,
+            perImageTimeout: perImageTimeout,
+            imagesTimeout: imagesTimeout
         )
         onProgress(90)
 
@@ -290,7 +302,11 @@ enum ICloudBackupManager {
                 .appendingPathComponent(imagesFolderName, isDirectory: true),
             withIntermediateDirectories: true
         )
-        saveImagesManifest(restoredManifest, to: manifestURL)
+        saveImagesManifest(stagedImages.manifest, to: manifestURL)
+        return RestoreResult(
+            missingImageCount: stagedImages.missingImageCount,
+            failedLegacyImagesArchive: stagedImages.failedLegacyImagesArchive
+        )
     }
 
     static func replaceContainerContents(

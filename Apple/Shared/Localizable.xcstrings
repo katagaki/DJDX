@@ -1914,6 +1914,64 @@
         }
       }
     },
+    "Alert.ICloudBackup.RestoreCompleted.MissingLegacyPhotos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your scores were restored, but some photos could not be downloaded from iCloud. Restart the app to finish restoring your data."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スコアは復元されましたが、一部の写真をiCloudからダウンロードできませんでした。復元を完了するには、アプリを再起動してください。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分數已還原，但部分照片無法從 iCloud 下載。請重新啟動 App 以完成還原。"
+          }
+        }
+      }
+    },
+    "Alert.ICloudBackup.RestoreCompleted.MissingPhotos.%lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your scores were restored, but %lld photo could not be downloaded from iCloud. Restart the app to finish restoring your data."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your scores were restored, but %lld photos could not be downloaded from iCloud. Restart the app to finish restoring your data."
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スコアは復元されましたが、%lld枚の写真をiCloudからダウンロードできませんでした。復元を完了するには、アプリを再起動してください。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分數已還原，但有 %lld 張照片無法從 iCloud 下載。請重新啟動 App 以完成還原。"
+          }
+        }
+      }
+    },
     "Alert.ICloudBackup.RestoreCompleted.Subtitle" : {
       "extractionState" : "manual",
       "localizations" : {
