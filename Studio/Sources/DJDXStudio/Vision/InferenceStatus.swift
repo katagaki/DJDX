@@ -1,9 +1,5 @@
 import Foundation
 
-// Phase 3 has two halves: overlaying a Python-produced predictions.json (works
-// today) and running the exported CoreML models natively (needs the
-// .mlpackage artifacts, which only exist after export_coreml.py). This reports
-// which exported models are present so the inspector can gate the live path.
 struct ModelAvailability: Sendable {
     var detector: Bool
     var rank: Bool

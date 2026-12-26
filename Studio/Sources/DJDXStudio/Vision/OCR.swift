@@ -4,7 +4,6 @@ import CoreGraphics
 
 struct OCRRegion: Sendable {
     var text: String
-    var confidence: Float
     var x: Double
     var y: Double
     var w: Double
@@ -12,8 +11,6 @@ struct OCRRegion: Sendable {
 }
 
 enum OCR {
-    // Ports ocr_helper.swift: accurate text recognition, en + ja, no language
-    // correction. Coords normalised to [0,1] with origin flipped to top-left.
     static func recognize(_ cgImage: CGImage) -> [OCRRegion] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
@@ -32,7 +29,6 @@ enum OCR {
             let b = obs.boundingBox
             return OCRRegion(
                 text: top.string,
-                confidence: top.confidence,
                 x: b.origin.x,
                 y: 1.0 - b.origin.y - b.size.height,
                 w: b.size.width,

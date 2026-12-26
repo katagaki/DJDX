@@ -44,8 +44,6 @@ from _common import (
     load_upright,
 )
 
-# Detector classes whose crops feed the two reader models. The result-detector
-# export slices these out so DJ Level / DigitDetector mode have something to label.
 DJLEVEL_CLASSES = ["dj_level_now", "dj_level_prev"]
 NUMERIC_CLASSES = [
     "score_now", "score_prev", "score_delta",
@@ -55,7 +53,6 @@ NUMERIC_CLASSES = [
     "notes_count", "combo_break",
 ]
 
-# Per-target wiring. "results" is the default and matches the historical behaviour.
 TARGETS = {
     "results": {
         "data_dir": RESULTS_DIR,
@@ -75,15 +72,13 @@ TARGETS = {
 
 
 def load_labels(path: Path, fallback: Path | None) -> dict[str, list[dict]]:
-    """Load a labels JSON, optionally falling back to an OCR seed so an
-    unrefined run still produces a (rough) dataset."""
     if not path.exists() and fallback is not None and fallback.exists():
         path = fallback
     if not path.exists():
         hint = f" (or {fallback.name})" if fallback else ""
         raise SystemExit(
             f"no labels found at {path.name}{hint}.\n"
-            "Label some images first (in the app, or scripts/auto_label.py)."
+            "Label some images first in the app."
         )
     print(f"Reading labels from {path.name}")
     data = json.loads(path.read_text())
@@ -92,11 +87,6 @@ def load_labels(path: Path, fallback: Path | None) -> dict[str, list[dict]]:
 
 def _aabb(b: dict) -> tuple[float, float, float, float]:
     """Axis-aligned (x, y, w, h) in [0, 1] for either format."""
-    if "polygon" in b:
-        xs = [p[0] for p in b["polygon"]]
-        ys = [p[1] for p in b["polygon"]]
-        x, y = min(xs), min(ys)
-        return x, y, max(xs) - x, max(ys) - y
     return b["x"], b["y"], b["w"], b["h"]
 
 
@@ -115,7 +105,6 @@ def write_yolo_label(path: Path, boxes: list[dict], class_to_id: dict[str, int])
 
 def emit_classifier_crops(items: list[tuple[str, list[dict]]],
                           roi_class: str, out_root: Path, data_dir: Path) -> None:
-    """Crop every box matching roi_class. Human then sorts into class subfolders."""
     pending = out_root / "_unsorted"
     pending.mkdir(parents=True, exist_ok=True)
     for name, boxes in items:
@@ -135,9 +124,6 @@ def emit_classifier_crops(items: list[tuple[str, list[dict]]],
 
 
 def emit_crops_to_outputs(items: list[tuple[str, list[dict]]], data_dir: Path) -> None:
-    """Slice DJ-level glyph crops and numeric-field crops out of the result-screen
-    photos into ../Outputs/crops/{DJLevels,DigitDetector}/. These are the raw material
-    the user copies into Inputs/DJLevels and Inputs/DigitDetector to label."""
     djl = CROPS_OUT_DIR / "DJLevels"
     sco = CROPS_OUT_DIR / "DigitDetector"
     djl.mkdir(parents=True, exist_ok=True)

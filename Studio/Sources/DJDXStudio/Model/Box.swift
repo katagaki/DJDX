@@ -1,8 +1,6 @@
 import Foundation
 
-// One labelled region, normalised to [0,1], origin top-left — the shape
-// training/labels/labels.json uses. `conf` rides along on predictions,
-// `polygon` on skewed-quad boxes; both preserved on round-trip.
+// Normalised to [0, 1] with a top-left origin.
 struct Box: Codable, Equatable, Identifiable, Sendable {
     var id = UUID()
     var cls: String
@@ -38,7 +36,6 @@ struct Box: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
-// {image_name: [Box, ...]} — same flat JSON object the Python tools use.
 struct LabelSet: Codable, Sendable {
     var byImage: [String: [Box]]
 
@@ -54,10 +51,6 @@ struct LabelSet: Codable, Sendable {
     }
 }
 
-// {image_name: "AAA", ...} — DJ Level's per-image single-class labels, the shape
-// scripts/prepare_djlevel_dataset.py reads. In memory the app keeps these as a
-// single full-frame Box so the editor/undo/status code stays uniform; conversion
-// happens at the load/save boundary (see AppModel).
 struct ClassificationLabelSet: Codable, Sendable {
     var byImage: [String: String]
 

@@ -23,9 +23,6 @@ struct ImageListView: View {
         }
     }
 
-    // The crop workspaces show a thumbnail plus a glanceable label (the rank for
-    // DJ Level, the digits read left-to-right for the DigitDetector); the Result
-    // Detector keeps the compact filename + box-count row.
     @ViewBuilder private func row(for url: URL) -> some View {
         switch model.workspace {
         case .djLevel:

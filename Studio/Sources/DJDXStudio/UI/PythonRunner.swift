@@ -6,7 +6,6 @@ import Observation
 final class PythonRunner {
     private(set) var log: String = ""
     private(set) var isRunning = false
-    private(set) var lastExitCode: Int32?
     private var process: Process?
 
     struct Command: Identifiable {
@@ -29,7 +28,6 @@ final class PythonRunner {
             return
         }
         isRunning = true
-        lastExitCode = nil
         log += "\n$ uv \(command.args.joined(separator: " "))\n"
 
         let proc = Process()
@@ -51,7 +49,6 @@ final class PythonRunner {
             Task { @MainActor in
                 pipe.fileHandleForReading.readabilityHandler = nil
                 self?.isRunning = false
-                self?.lastExitCode = code
                 self?.log += "\n[exit \(code)]\n"
                 self?.process = nil
             }

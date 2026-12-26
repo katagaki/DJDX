@@ -44,8 +44,6 @@ def _iou(a: dict, b: dict) -> float:
 
 
 def dedupe_per_class(boxes: list[dict], iou_threshold: float = 0.4) -> list[dict]:
-    """Per-class NMS: drop any box that overlaps an already-kept higher-conf
-    box of the same class by more than ``iou_threshold``."""
     by_class: dict[str, list[dict]] = {}
     for b in boxes:
         by_class.setdefault(b["cls"], []).append(b)
@@ -90,8 +88,6 @@ _BOTTOM_INFO_CLASSES = {
 
 
 def positional_filter(boxes: list[dict]) -> list[dict]:
-    """Drop predictions outside their expected screen region.
-    The right-side leaderboard panel often gets false positives."""
     out = []
     for b in boxes:
         cls = b["cls"]
@@ -108,9 +104,6 @@ def positional_filter(boxes: list[dict]) -> list[dict]:
 
 
 def enforce_singletons(boxes: list[dict]) -> list[dict]:
-    """Every field on a result screen appears exactly once, so keep only the
-    highest-confidence detection per class. Catches non-overlapping duplicates
-    that NMS can't (e.g. dj_level_prev firing on both row glyphs)."""
     best: dict[str, dict] = {}
     for b in boxes:
         cur = best.get(b["cls"])
@@ -120,9 +113,6 @@ def enforce_singletons(boxes: list[dict]) -> list[dict]:
 
 
 def dedupe_cross_class(boxes: list[dict], iou_threshold: float = 0.4) -> list[dict]:
-    """For each mutually-exclusive class pair, if a box of class A overlaps a
-    box of class B by more than ``iou_threshold``, drop the lower-confidence
-    one. Resolves "model can't decide between prev and now at this position"."""
     drop: set[int] = set()
     for a_cls, b_cls in EXCLUSIVE_PAIRS:
         a_idx = [i for i, b in enumerate(boxes) if b["cls"] == a_cls]
@@ -141,7 +131,6 @@ EXCLUDE_FILE = LABELS_FILE.parent / "exclude.json"
 
 
 def _excluded() -> set[str]:
-    """Image filenames to skip entirely (outliers, unusable crops)."""
     if EXCLUDE_FILE.exists():
         return set(json.loads(EXCLUDE_FILE.read_text()))
     return set()

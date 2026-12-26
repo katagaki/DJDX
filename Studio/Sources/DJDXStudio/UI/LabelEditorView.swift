@@ -256,8 +256,6 @@ struct LabelEditorView: View {
             zoom = Zoom.clamp(zoom / Zoom.step); if zoom == 1 { pan = .zero }; return .handled
         }
         if ch == "/" { model.cycleSelectedClass(); return .handled }
-        // Assign by class hotkey (DigitDetector digits read literally, "1"→"1";
-        // other workspaces run across the keyboard number/QWERTY/home rows).
         if let cls = model.hotkeys.classForKey[ch.lowercased()] {
             model.assignClassToSelection(cls)
             return .handled

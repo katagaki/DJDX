@@ -38,11 +38,10 @@ enum SelfTest {
             print("OCR \(first.lastPathComponent): \(regions.count) regions → \(boxes.count) boxes")
             print("  classes: \(counts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ", "))")
 
-            // Round-trip a label set through the JSON codec.
             let set = LabelSet(byImage: [first.lastPathComponent: boxes])
             let tmp = FileManager.default.temporaryDirectory.appending(path: "djdx_selftest_labels.json")
             do {
-                try LabelStore.save(set, to: tmp)
+                try LabelStore.write(set, to: tmp)
                 let back = LabelStore.loadFile(tmp)
                 print("label round-trip: \(back?.byImage[first.lastPathComponent]?.count ?? -1) boxes")
                 try? FileManager.default.removeItem(at: tmp)
@@ -50,13 +49,11 @@ enum SelfTest {
                 print("label round-trip FAILED: \(error.localizedDescription)")
             }
 
-            // Live CoreML detector, if the exported model is present.
             let modelURL = paths.outputDir.appending(path: "DJDXResultDetector.mlpackage")
             if FileManager.default.fileExists(atPath: modelURL.path) {
                 if let cg = ImageDecoder.load(first) {
                     do {
-                        let schema = (try? SchemaLoader.load(from: paths.schemaFile)) ?? .placeholder
-                        let dets = try CoreMLPipeline.detect(cg, modelURL: modelURL, schema: schema)
+                        let dets = try CoreMLPipeline.detect(cg, modelURL: modelURL)
                         let counts = Dictionary(grouping: dets, by: \.cls).mapValues(\.count)
                         print("CoreML detect: \(dets.count) boxes")
                         print("  classes: \(counts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ", "))")

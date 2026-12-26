@@ -1,12 +1,8 @@
 import AppKit
 import SwiftUI
 import CoreGraphics
-import UniformTypeIdentifiers
 
-// Ports draw_labels.py: render boxes + class tags onto the image and write a
-// JPEG. Uses per-class colours (the labeller palette) rather than flat red.
 enum PreviewExport {
-    @discardableResult
     static func render(image cg: CGImage, boxes: [Box], to url: URL, quality: CGFloat = 0.85) -> Bool {
         let iw = cg.width, ih = cg.height
         let rep = NSBitmapImageRep(

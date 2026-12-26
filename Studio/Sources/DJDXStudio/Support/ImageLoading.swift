@@ -1,9 +1,7 @@
 import Foundation
 import CoreGraphics
 import ImageIO
-import UniformTypeIdentifiers
 
-// Supported input formats (decision Q4): the common iPhone-photo types.
 enum SupportedImage {
     static let extensions: Set<String> = ["jpg", "jpeg", "heic"]
 
@@ -44,13 +42,5 @@ enum ImageDecoder {
             kCGImageSourceShouldCacheImmediately: true,
         ]
         return CGImageSourceCreateThumbnailAtIndex(src, 0, uprightOptions as CFDictionary)
-    }
-
-    static func pixelSize(_ url: URL) -> CGSize? {
-        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
-              let w = props[kCGImagePropertyPixelWidth] as? Int,
-              let h = props[kCGImagePropertyPixelHeight] as? Int else { return nil }
-        return CGSize(width: w, height: h)
     }
 }

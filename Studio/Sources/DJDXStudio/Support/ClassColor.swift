@@ -1,7 +1,5 @@
 import SwiftUI
 
-// Mirrors CLASS_COLORS in training/scripts/labeler.py so boxes look the same
-// in both tools.
 enum ClassColor {
     static let palette: [String: String] = [
         "dj_level_now": "#ff595e",

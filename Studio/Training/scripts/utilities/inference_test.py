@@ -6,8 +6,8 @@ Useful both as a sanity check (before exporting to Swift) and as the
 reference implementation Swift code should mirror.
 
 Usage:
-    python scripts/inference_test.py ../Inputs/IMG_0028.jpeg
-    python scripts/inference_test.py ../Inputs/IMG_0028.jpeg --json out.json
+    python scripts/utilities/inference_test.py ../Inputs/Results/IMG_0028.jpeg
+    python scripts/utilities/inference_test.py ../Inputs/Results/IMG_0028.jpeg --json out.json
 """
 from __future__ import annotations
 
@@ -18,9 +18,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-import sys as _sys
-from pathlib import Path as _Path
-_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))  # Training/scripts: shared _common/_ocr
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import MODELS_DIR, load_schema
 from _ocr import ocr_image
 from PIL import Image
