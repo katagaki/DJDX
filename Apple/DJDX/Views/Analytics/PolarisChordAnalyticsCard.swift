@@ -23,7 +23,6 @@ enum PolarisChordAnalyticsCard: String, Codable, Hashable, CaseIterable {
         }
     }
 
-    /// Clear-type rawValue surfaced by a "new clear" card, if any.
     var clearType: String? {
         switch self {
         case .newClearSuccess: return PolarisChordClearType.success.rawValue
@@ -33,7 +32,6 @@ enum PolarisChordAnalyticsCard: String, Codable, Hashable, CaseIterable {
         }
     }
 
-    /// Grade rawValue surfaced by a "new grade" card, if any.
     var grade: String? {
         switch self {
         case .newGradeSSSPlus: return PolarisChordGrade.sssPlus.rawValue
@@ -59,7 +57,6 @@ enum PolarisChordAnalyticsCard: String, Codable, Hashable, CaseIterable {
     var transitionID: String { "PolarisChord.\(rawValue)" }
 
     var iconColor: Color {
-        // NEW RECORD uses the primary color (white/black per appearance).
         if self == .newHighScores { return .primary }
         if let clearType { return PolarisChordClearType(rawValue: clearType)?.color ?? .gray }
         return .orange

@@ -42,7 +42,6 @@ struct IIDXScoreRow<Accessory: View>: View {
                 .conditionalShadow(.black.opacity(0.2), radius: 1.0, x: 2.0)
 
             HStack(alignment: .center, spacing: 0.0) {
-                // Song Info
                 VStack(alignment: .leading, spacing: 2.0) {
                     if showsGenre && isGenreVisible && !songRecord.genre.isEmpty {
                         Text(songRecord.genre)
@@ -66,7 +65,6 @@ struct IIDXScoreRow<Accessory: View>: View {
                             .strokeText(color: .black.opacity(0.7), width: 0.35)
                             .squashedHorizontally()
                     }
-                    // Metadata Row
                     let showsAnyScoreField = isDJLevelVisible || isScoreRateVisible
                         || (showsScore && isScoreVisible) || (showsLastPlayDate && isLastPlayDateVisible)
                     if showsMetadata, (score.score != 0 && showsAnyScoreField) || isAccessoryInline {
@@ -136,7 +134,6 @@ struct IIDXScoreRow<Accessory: View>: View {
             }
             .padding([.top, .bottom], verticalPadding)
 
-            // Level
             if isLevelVisible {
                 IIDXLevelLabel(layout: .horizontal, levelType: level, score: score)
                     .padding([.top, .bottom], verticalPadding)

@@ -5,7 +5,6 @@ extension Data {
     func gunzip() -> Data? {
         guard count > 2 else { return nil }
 
-        // Check gzip magic number
         var firstTwoBytes: UInt16 = 0
         copyBytes(to: UnsafeMutableBufferPointer(
             start: &firstTwoBytes,
@@ -13,7 +12,6 @@ extension Data {
         ))
         guard firstTwoBytes == 0x8B1F else { return nil }
 
-        // Skip gzip header (minimum 10 bytes)
         var headerSize = 10
         let flags = self[3]
 

@@ -24,37 +24,29 @@ struct AnalyticsView: View {
     @AppStorage var djLevelsToShow: Set<IIDXDJLevel>
     @AppStorage var versionsToShow: Set<String>
 
-    // Card ordering
     @AppStorage(wrappedValue: Data(), "Analytics.CardOrder") var cardOrderData: Data
     @AppStorage(wrappedValue: [], "Analytics.ClearType.Overall.CardLevels") var clearTypeCardLevels: Set<String>
     @AppStorage(wrappedValue: [], "Analytics.DJLevel.Overall.CardLevels") var djLevelCardLevels: Set<String>
     @State var cardOrder: [AnalyticsCardType] = AnalyticsCardType.defaultOrder
     @Binding var isEditing: Bool
 
-    // Card visibility
     @AppStorage(wrappedValue: Data(), "Analytics.VisibleCards") var visibleCardsData: Data
     @State var visibleCards: Set<AnalyticsCardType> = AnalyticsCardType.defaultVisible
 
-    // Drag state
     @State var draggedCard: AnalyticsCardType?
     @State var draggedPerLevelCard: PerLevelCardID?
 
-    // Per-level card ordering
     @AppStorage(wrappedValue: Data(), "Analytics.PerLevelCardOrder") var perLevelCardOrderData: Data
     @State var perLevelCardOrder: [PerLevelCardID] = PerLevelCardID.defaultOrder
 
-    // Per-level card visibility
     @AppStorage(wrappedValue: Data(), "Analytics.VisiblePerLevelCards") var visiblePerLevelCardsData: Data
     @State var visiblePerLevelCardSet: Set<PerLevelCardID> = PerLevelCardID.defaultVisible
 
-    // Collapsed sections
     @AppStorage(wrappedValue: Data(), "Analytics.CollapsedSections") var collapsedSectionsData: Data
     @State var collapsedSections: Set<AnalyticsSection> = []
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.overviewKey) var isOverviewVisible: Bool
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.lastPlayKey) var isLastPlayVisible: Bool
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.perLevelKey) var isPerLevelVisible: Bool
-
-    // Width of the layout container, measured rather than read from UIScreen.
 
     var isRegularWidth: Bool { horizontalSizeClass == .regular }
 

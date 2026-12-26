@@ -139,7 +139,6 @@ struct MoreMenu: View {
                 deleteAllWebData()
             }
             Button("Shared.Cancel", role: .cancel) {
-                // Dismisses the alert; no further action needed
             }
         } message: {
             Text("Alert.DeleteData.Web.Subtitle")
@@ -156,7 +155,6 @@ struct MoreMenu: View {
                 }
             }
             Button("Shared.Cancel", role: .cancel) {
-                // Dismisses the alert; no further action needed
             }
         } message: {
             Text("Alert.FreeUpSpace.Subtitle")
@@ -167,7 +165,6 @@ struct MoreMenu: View {
                 resetLayout()
             }
             Button("Shared.Cancel", role: .cancel) {
-                // Dismisses the alert; no further action needed
             }
         } message: {
             Text("Alert.ResetLayout.Subtitle")
@@ -191,7 +188,6 @@ struct MoreMenu: View {
                 deleteAllScoreData()
             }
             Button("Shared.Cancel", role: .cancel) {
-                // Dismisses the alert; no further action needed
             }
         } message: {
             Text("Alert.DeleteData.Score.Subtitle")
@@ -199,7 +195,6 @@ struct MoreMenu: View {
         .konamiIDEmailAlert(isPresented: $isEditingKonamiIDEmail, entry: $konamiIDEmailEntry)
         .alert("More.Disclaimer", isPresented: $isPresentingDisclaimer) {
             Button("Shared.OK", role: .cancel) {
-                // Dismisses the alert; no further action needed
             }
         } message: {
             Text("More.Disclaimer.NotAffiliated")
@@ -230,7 +225,6 @@ struct MoreMenu: View {
                         ofTypes: record.dataTypes,
                         for: [record],
                         completionHandler: {
-                            // Fire-and-forget removal; nothing to do on completion
                         }
                     )
                 }

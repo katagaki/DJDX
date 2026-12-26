@@ -71,7 +71,6 @@ struct SDVXAnalyticsDestinationView: View {
 
 // MARK: - Shared label
 
-// Difficulty + level chip, matching the trailing block in SDVXScoreRow.
 struct SDVXLevelLabel: View {
     let difficulty: SDVXDifficulty
     let level: String

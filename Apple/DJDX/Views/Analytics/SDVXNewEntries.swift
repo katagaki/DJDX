@@ -2,11 +2,6 @@
 //  SDVXNewEntries.swift
 //  DJDX
 //
-//  "前回のプレー" (Last Play) delta entries for SDVX. Mirrors the IIDX
-//  NewClearEntry / NewHighScoreEntry / NewDJLevelEntry types, but SDVX-shaped:
-//  the SDVX CSV is one row per chart, so each entry carries a single chart's
-//  level (String) and difficulty (SDVXDifficulty). SDVX records have no artist.
-//
 
 import Foundation
 

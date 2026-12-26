@@ -65,7 +65,6 @@ actor IIDXReader {
         }) {
             return sameDay
         }
-        // Fallback: closest earlier import group within the version.
         return groups.last(where: { $0.importDate <= selectedDate })
     }
 

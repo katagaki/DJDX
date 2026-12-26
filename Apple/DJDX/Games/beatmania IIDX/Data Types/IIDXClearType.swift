@@ -51,7 +51,6 @@ enum IIDXClearType: String, Codable {
         sortedWithoutNoPlay.map({ $0.rawValue })
     }
 
-    // Short label for compact per-level stat rows.
     static func abbreviation(for clearType: String) -> String {
         switch clearType {
         case "FULLCOMBO CLEAR": return "F-COMBO"

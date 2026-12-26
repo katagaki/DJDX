@@ -62,7 +62,6 @@ struct ClearTypeLevelRow: View {
         counts.values.reduce(0, +)
     }
 
-    // Clear types present in this level, in display order, with non-zero counts.
     var segments: [(type: String, count: Int)] {
         IIDXClearType.sortedStringsWithoutNoPlay.compactMap { type in
             let count = counts[type] ?? 0

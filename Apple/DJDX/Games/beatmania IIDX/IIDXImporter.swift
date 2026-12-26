@@ -260,7 +260,6 @@ actor IIDXImporter {
             col.srPlayCount <- record.playCount,
             col.srPlayType <- record.playType.rawValue,
             col.srLastPlayDate <- record.lastPlayDate.timeIntervalSince1970,
-            // Beginner
             col.srBeginnerLevel <- record.beginnerScore.level.code(),
             col.srBeginnerDifficulty <- record.beginnerScore.difficulty,
             col.srBeginnerScore <- record.beginnerScore.score,
@@ -269,7 +268,6 @@ actor IIDXImporter {
             col.srBeginnerMissCount <- record.beginnerScore.missCount,
             col.srBeginnerClearType <- record.beginnerScore.clearType,
             col.srBeginnerDJLevel <- record.beginnerScore.djLevel,
-            // Normal
             col.srNormalLevel <- record.normalScore.level.code(),
             col.srNormalDifficulty <- record.normalScore.difficulty,
             col.srNormalScore <- record.normalScore.score,
@@ -278,7 +276,6 @@ actor IIDXImporter {
             col.srNormalMissCount <- record.normalScore.missCount,
             col.srNormalClearType <- record.normalScore.clearType,
             col.srNormalDJLevel <- record.normalScore.djLevel,
-            // Hyper
             col.srHyperLevel <- record.hyperScore.level.code(),
             col.srHyperDifficulty <- record.hyperScore.difficulty,
             col.srHyperScore <- record.hyperScore.score,
@@ -287,7 +284,6 @@ actor IIDXImporter {
             col.srHyperMissCount <- record.hyperScore.missCount,
             col.srHyperClearType <- record.hyperScore.clearType,
             col.srHyperDJLevel <- record.hyperScore.djLevel,
-            // Another
             col.srAnotherLevel <- record.anotherScore.level.code(),
             col.srAnotherDifficulty <- record.anotherScore.difficulty,
             col.srAnotherScore <- record.anotherScore.score,
@@ -296,7 +292,6 @@ actor IIDXImporter {
             col.srAnotherMissCount <- record.anotherScore.missCount,
             col.srAnotherClearType <- record.anotherScore.clearType,
             col.srAnotherDJLevel <- record.anotherScore.djLevel,
-            // Leggendaria
             col.srLeggendariaLevel <- record.leggendariaScore.level.code(),
             col.srLeggendariaDifficulty <- record.leggendariaScore.difficulty,
             col.srLeggendariaScore <- record.leggendariaScore.score,

@@ -260,7 +260,6 @@ struct SDVXAnalyticsView: View {
 
     // MARK: - Overview card content
 
-    // Aggregate clear-type counts across all difficulty categories
     var totalClearCounts: OrderedDictionary<String, Int> {
         var totals: OrderedDictionary<String, Int> = OrderedDictionary(
             uniqueKeys: SDVXClearType.sortedStringsWithoutNoPlay,

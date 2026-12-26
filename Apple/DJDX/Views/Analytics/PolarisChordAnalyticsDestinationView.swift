@@ -61,7 +61,6 @@ struct PolarisChordAnalyticsDestinationView: View {
 
 // MARK: - Shared label
 
-// Difficulty + level chip, matching the SDVX last-play detail label.
 struct PolarisChordLevelLabel: View {
     let difficulty: PolarisChordDifficulty
     let level: String
@@ -71,7 +70,6 @@ struct PolarisChordLevelLabel: View {
     }
 }
 
-// Styled grade text using the grade's own shape style.
 private struct PolarisChordGradeText: View {
     @Environment(\.colorScheme) private var colorScheme
     let grade: String

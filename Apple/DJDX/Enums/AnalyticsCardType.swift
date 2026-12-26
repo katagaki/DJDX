@@ -63,17 +63,13 @@ enum AnalyticsCardType: String, Codable, CaseIterable, Identifiable {
         self == .progressTrend || self == .scoreProgressTrend
     }
 
-    /// Summary cards are the count-based cards (not clearTypeOverall or tower cards)
     var isSummaryCard: Bool {
         !isOverviewCard
     }
 
-    /// Tower cards are IIDX-AC-only full-width chart cards
     var isTowerCard: Bool {
         self == .towerRecent || self == .towerTotals
     }
-
-    /// Grade cards (AAA, AA, A) render at half the standard summary card width
 
     var titleText: Text {
         switch self {
@@ -147,7 +143,6 @@ enum AnalyticsCardType: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// Fixed content height for the card body (excluding header)
     var cardContentHeight: CGFloat {
         switch self {
         case .clearTypeOverall, .gradeBreakdown, .progressTrend, .scoreProgressTrend: return 120.0
@@ -197,7 +192,6 @@ enum AnalyticsCardType: String, Codable, CaseIterable, Identifiable {
         ]
     }
 
-    /// Default visible cards
     static var defaultVisible: Set<AnalyticsCardType> {
         [
             .gradeBreakdown, .progressTrend, .scoreProgressTrend, .towerTotals,

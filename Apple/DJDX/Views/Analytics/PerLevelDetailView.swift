@@ -9,7 +9,6 @@ import Charts
 import OrderedCollections
 import SwiftUI
 
-// A small titled wrapper for one chart within a per-level detail view.
 struct PerLevelDetailSection<Content: View>: View {
     let titleKey: LocalizedStringKey
     @ViewBuilder let content: () -> Content

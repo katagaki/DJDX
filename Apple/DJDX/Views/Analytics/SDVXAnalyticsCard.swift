@@ -37,7 +37,6 @@ enum SDVXAnalyticsCard: String, Codable, Hashable, CaseIterable {
         }
     }
 
-    /// Clear-rank rawValue surfaced by a "new clear" card, if any.
     var clearType: String? {
         switch self {
         case .newClearComplete: return SDVXClearType.complete.rawValue
@@ -49,7 +48,6 @@ enum SDVXAnalyticsCard: String, Codable, Hashable, CaseIterable {
         }
     }
 
-    /// Grade rawValue surfaced by a "new grade" card, if any.
     var grade: String? {
         switch self {
         case .newGradeS: return SDVXGrade.s.rawValue
@@ -79,7 +77,6 @@ enum SDVXAnalyticsCard: String, Codable, Hashable, CaseIterable {
     var transitionID: String { "SDVX.\(rawValue)" }
 
     var iconColor: Color {
-        // NEW RECORD uses the primary color (white/black per appearance).
         if self == .newHighScores { return .primary }
         if let clearType { return SDVXClearType(rawValue: clearType)?.color ?? .gray }
         return .orange

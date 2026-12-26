@@ -13,7 +13,6 @@ struct SDVXScoreRow<Accessory: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 8.0) {
-            // Leading clear-mark lamp
             record.clearTypeEnum.color
                 .frame(width: 10.0)
                 .frame(maxHeight: .infinity)
@@ -55,7 +54,6 @@ struct SDVXScoreRow<Accessory: View>: View {
 
             Spacer(minLength: 0.0)
 
-            // Difficulty + level label
             if record.difficultyEnum != .unknown {
                 LevelBadge(name: record.difficultyEnum.rawValue, level: record.level,
                            tint: record.difficultyEnum.color, layout: .horizontal)

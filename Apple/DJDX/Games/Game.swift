@@ -57,7 +57,6 @@ enum Game: Int, Codable, CaseIterable, Identifiable {
         return colorScheme == .dark ? colors.reversed() : colors
     }
 
-    // IIDX AC and INFINITAS share the same data structure (SP/DP, 5 difficulties, EX score).
     var isIIDXFamily: Bool {
         switch self {
         case .iidxArcade, .iidxInfinitas: true
@@ -93,7 +92,6 @@ enum Game: Int, Codable, CaseIterable, Identifiable {
         }
     }
 
-    // The qpro + notes radar profile section is IIDX-AC-only for now.
     var supportsProfile: Bool {
         self == .iidxArcade
     }

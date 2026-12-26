@@ -5,17 +5,13 @@ import SwiftUI
 @Observable
 final class SDVXAnalyticsModel {
 
-    // Clear-type counts per difficulty category (NOV/ADV/EXH/MXM/INF-tier)
     var clearTypePerDifficulty: [SDVXDifficulty: OrderedDictionary<String, Int>] = [:]
-    // Grade counts per difficulty category
     var gradePerDifficulty: [SDVXDifficulty: OrderedDictionary<String, Int>] = [:]
-    // Counts per integer level (4...20)
     var clearTypePerLevel: [Int: OrderedDictionary<String, Int>] = [:]
 
     var volforceSuggestions: [SDVXVolforceSuggestion] = []
     var volforceHistory: [TrendPoint] = []
 
-    // "前回のプレー" (Last Play): improvements between the latest two import groups.
     var newHighScores: [SDVXNewHighScoreEntry] = []
     var newClears: [String: [SDVXNewClearEntry]] = [:]   // key = SDVXClearType.rawValue
     var newGrades: [String: [SDVXNewGradeEntry]] = [:]   // key = SDVXGrade.rawValue
@@ -67,7 +63,6 @@ final class SDVXAnalyticsModel {
 
         for record in records {
             let difficulty = record.difficultyEnum
-            // Group all infinite-tier charts under .infinite for the per-category view
             let category: SDVXDifficulty = difficulty.isInfiniteTier ? .infinite : difficulty
 
             if clearByDiff[category] == nil { clearByDiff[category] = emptyClearCounts() }
@@ -106,7 +101,6 @@ final class SDVXAnalyticsModel {
         }
     }
 
-    // Compares the latest two import groups for the version and computes what improved.
     private func computeLastPlay(version: SDVXVersion, filters: SDVXFilterOptions?) async -> (
         clears: [String: [SDVXNewClearEntry]],
         highScores: [SDVXNewHighScoreEntry],

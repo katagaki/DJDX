@@ -35,7 +35,6 @@ actor SDVXReader {
         if let row = try? database.pluck(query) {
             return row[DB.igID]
         }
-        // Fallback: closest earlier import group
         let allQuery = DB.importGroupTable
             .filter(DB.igVersion == version.rawValue)
             .order(DB.igImportDate.asc)
@@ -63,7 +62,6 @@ actor SDVXReader {
         }) ?? []
     }
 
-    // Import groups for a single version, newest-first (inherits allImportGroups' date-desc order).
     func importGroups(for version: SDVXVersion) -> [SDVXImportGroupInfo] {
         allImportGroups().filter { $0.version == version }
     }

@@ -24,12 +24,10 @@ style.type = 'text/css'
 """
 
 let globalCleanup = """
-// テキスト選択を無効化
 var disableSelectionCSS = '*{-webkit-touch-callout:none;-webkit-user-select:none}'
 style.appendChild(document.createTextNode(disableSelectionCSS))
 head.appendChild(style)
 
-// メニューバーを取り除く
 waitForElementToExist('#id_nav_menu_1')
     .then((element) => {
     document.getElementById('id_nav_menu_1').remove()
@@ -49,13 +47,11 @@ waitForElementToExist('#log-on')
     document.getElementById('log-on').remove()
 })
 
-// タイトルバーを取り除く
 waitForElementToExist('#page-title')
     .then((element) => {
     document.getElementById('page-title').remove()
 })
 
-// フッターを取り除く
 document.body.style.setProperty('margin-bottom', '0', 'important')
 waitForElementToExist('footer').then((element) => {
     document.getElementsByTagName('footer')[0].remove()
@@ -64,12 +60,10 @@ waitForElementToExist('#synalio-iframe').then((element) => {
     document.getElementById('synalio-iframe').remove()
 })
 
-// Cookieバナーを取り除く
 waitForElementToExist('#onetrust-consent-sdk').then((element) => {
     document.getElementById('onetrust-consent-sdk').remove()
 })
 
-// TOPに戻るを取り除く
 waitForElementToExist('#page-top').then((element) => {
     document.getElementById('page-top').remove()
 })

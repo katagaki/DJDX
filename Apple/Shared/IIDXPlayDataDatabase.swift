@@ -28,7 +28,6 @@ final class IIDXPlayDataDatabase: Sendable {
     static let srPlayType = SQLite.Expression<String>("playType")
     static let srLastPlayDate = SQLite.Expression<Double>("lastPlayDate")
 
-    // Beginner score columns
     static let srBeginnerLevel = SQLite.Expression<String>("beginnerLevel")
     static let srBeginnerDifficulty = SQLite.Expression<Int>("beginnerDifficulty")
     static let srBeginnerScore = SQLite.Expression<Int>("beginnerScore")
@@ -38,7 +37,6 @@ final class IIDXPlayDataDatabase: Sendable {
     static let srBeginnerClearType = SQLite.Expression<String>("beginnerClearType")
     static let srBeginnerDJLevel = SQLite.Expression<String>("beginnerDJLevel")
 
-    // Normal score columns
     static let srNormalLevel = SQLite.Expression<String>("normalLevel")
     static let srNormalDifficulty = SQLite.Expression<Int>("normalDifficulty")
     static let srNormalScore = SQLite.Expression<Int>("normalScore")
@@ -48,7 +46,6 @@ final class IIDXPlayDataDatabase: Sendable {
     static let srNormalClearType = SQLite.Expression<String>("normalClearType")
     static let srNormalDJLevel = SQLite.Expression<String>("normalDJLevel")
 
-    // Hyper score columns
     static let srHyperLevel = SQLite.Expression<String>("hyperLevel")
     static let srHyperDifficulty = SQLite.Expression<Int>("hyperDifficulty")
     static let srHyperScore = SQLite.Expression<Int>("hyperScore")
@@ -58,7 +55,6 @@ final class IIDXPlayDataDatabase: Sendable {
     static let srHyperClearType = SQLite.Expression<String>("hyperClearType")
     static let srHyperDJLevel = SQLite.Expression<String>("hyperDJLevel")
 
-    // Another score columns
     static let srAnotherLevel = SQLite.Expression<String>("anotherLevel")
     static let srAnotherDifficulty = SQLite.Expression<Int>("anotherDifficulty")
     static let srAnotherScore = SQLite.Expression<Int>("anotherScore")
@@ -68,7 +64,6 @@ final class IIDXPlayDataDatabase: Sendable {
     static let srAnotherClearType = SQLite.Expression<String>("anotherClearType")
     static let srAnotherDJLevel = SQLite.Expression<String>("anotherDJLevel")
 
-    // Leggendaria score columns
     static let srLeggendariaLevel = SQLite.Expression<String>("leggendariaLevel")
     static let srLeggendariaDifficulty = SQLite.Expression<Int>("leggendariaDifficulty")
     static let srLeggendariaScore = SQLite.Expression<Int>("leggendariaScore")
@@ -164,7 +159,6 @@ final class IIDXPlayDataDatabase: Sendable {
                 table.column(Self.srPlayCount, defaultValue: 0)
                 table.column(Self.srPlayType, defaultValue: "single")
                 table.column(Self.srLastPlayDate, defaultValue: Date.distantPast.timeIntervalSince1970)
-                // Beginner
                 table.column(Self.srBeginnerLevel, defaultValue: "")
                 table.column(Self.srBeginnerDifficulty, defaultValue: 0)
                 table.column(Self.srBeginnerScore, defaultValue: 0)
@@ -173,7 +167,6 @@ final class IIDXPlayDataDatabase: Sendable {
                 table.column(Self.srBeginnerMissCount, defaultValue: 0)
                 table.column(Self.srBeginnerClearType, defaultValue: "NO PLAY")
                 table.column(Self.srBeginnerDJLevel, defaultValue: "---")
-                // Normal
                 table.column(Self.srNormalLevel, defaultValue: "")
                 table.column(Self.srNormalDifficulty, defaultValue: 0)
                 table.column(Self.srNormalScore, defaultValue: 0)
@@ -182,7 +175,6 @@ final class IIDXPlayDataDatabase: Sendable {
                 table.column(Self.srNormalMissCount, defaultValue: 0)
                 table.column(Self.srNormalClearType, defaultValue: "NO PLAY")
                 table.column(Self.srNormalDJLevel, defaultValue: "---")
-                // Hyper
                 table.column(Self.srHyperLevel, defaultValue: "")
                 table.column(Self.srHyperDifficulty, defaultValue: 0)
                 table.column(Self.srHyperScore, defaultValue: 0)
@@ -191,7 +183,6 @@ final class IIDXPlayDataDatabase: Sendable {
                 table.column(Self.srHyperMissCount, defaultValue: 0)
                 table.column(Self.srHyperClearType, defaultValue: "NO PLAY")
                 table.column(Self.srHyperDJLevel, defaultValue: "---")
-                // Another
                 table.column(Self.srAnotherLevel, defaultValue: "")
                 table.column(Self.srAnotherDifficulty, defaultValue: 0)
                 table.column(Self.srAnotherScore, defaultValue: 0)
@@ -200,7 +191,6 @@ final class IIDXPlayDataDatabase: Sendable {
                 table.column(Self.srAnotherMissCount, defaultValue: 0)
                 table.column(Self.srAnotherClearType, defaultValue: "NO PLAY")
                 table.column(Self.srAnotherDJLevel, defaultValue: "---")
-                // Leggendaria
                 table.column(Self.srLeggendariaLevel, defaultValue: "")
                 table.column(Self.srLeggendariaDifficulty, defaultValue: 0)
                 table.column(Self.srLeggendariaScore, defaultValue: 0)

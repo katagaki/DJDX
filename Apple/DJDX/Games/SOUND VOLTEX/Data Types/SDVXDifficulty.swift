@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 
-// Maps to the 難易度 column in the SDVX CSV.
 enum SDVXDifficulty: String, Codable, CaseIterable {
     case novice = "NOVICE"
     case advanced = "ADVANCED"
@@ -48,7 +47,6 @@ enum SDVXDifficulty: String, Codable, CaseIterable {
         }
     }
 
-    // Whether this difficulty occupies the infinite-tier (5th) slot
     var isInfiniteTier: Bool {
         switch self {
         case .infinite, .gravity, .heavenly, .vivid, .exceed, .nabla, .ultimate: return true

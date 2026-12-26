@@ -74,9 +74,7 @@ struct SDVXWebViewForImporter: UIViewRepresentable, @preconcurrency SDVXUpdateSc
         SDVXCoordinatorForImporter(delegate: self, version: sdvxVersion, loadingState: loadingState)
     }
 
-    func updateUIView(_: WKWebView, context _: Context) {
-        // No dynamic updates needed; the web view is configured once in makeUIView
-    }
+    func updateUIView(_: WKWebView, context _: Context) {}
 
     func importScoreData(using csvString: String) async {
         progressReporter.show(

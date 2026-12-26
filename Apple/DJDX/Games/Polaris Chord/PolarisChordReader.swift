@@ -34,7 +34,6 @@ actor PolarisChordReader {
         if let row = try? database.pluck(query) {
             return row[DB.igID]
         }
-        // Fallback: closest earlier import group
         let allQuery = DB.importGroupTable.order(DB.igImportDate.asc)
         guard let rows = try? database.prepare(allQuery) else { return nil }
         var closestID: String?
@@ -60,7 +59,6 @@ actor PolarisChordReader {
         }) ?? []
     }
 
-    // Import groups for a single version, newest-first (inherits allImportGroups' date-desc order).
     func importGroups(for version: PolarisChordVersion) -> [PolarisChordImportGroupInfo] {
         allImportGroups().filter { $0.version == version }
     }

@@ -20,7 +20,6 @@ enum PolarisChordClearType: String, Codable {
         sortedWithoutNoPlay.map { $0.rawValue }
     }
 
-    // Maps the API's clear_status integer (4=perfect, 3=full, 2=success).
     init(statusCode: Int) {
         switch statusCode {
         case 4: self = .allPerfect

@@ -134,7 +134,6 @@ struct TierListView: View {
                 store.replace(key, with: TierList())
             }
             Button("Shared.Cancel", role: .cancel) {
-                // Dismisses the alert; no further action needed
             }
         }
     }

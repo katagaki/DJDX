@@ -87,7 +87,6 @@ struct SDVXProfileHeaderView: View {
             guard let htmlString = String(data: htmlData, encoding: .utf8) else { return }
             let document = try SwiftSoup.parse(htmlString)
 
-            // APカード image
             if let imgElement = try document.select("#apcard img").first() {
                 let src = try imgElement.attr("src")
                 if let imageURL = URL(string: src),
@@ -118,7 +117,6 @@ struct SDVXProfileHeaderView: View {
                 }
             }
 
-            // VOLFORCE value
             if let forceElement = try document.select("#force_point").first() {
                 let force = try forceElement.text().trimmingCharacters(in: .whitespaces)
                 if !force.isEmpty {

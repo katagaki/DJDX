@@ -101,7 +101,6 @@ struct MoreCommunityFeatures: View {
         }
         .alert("Lamp.Receive.Invalid", isPresented: $isReceivedInvalid) {
             Button("Shared.OK", role: .cancel) {
-                // Dismisses the alert; no further action needed
             }
         }
         .alert("Lamp.Upload.Success.\(uploadedCount ?? 0)", isPresented: isPresentingUploadedCount) {
@@ -123,14 +122,12 @@ struct MoreCommunityFeatures: View {
                 if let identity { deleteSharedData(of: identity) }
             }
             Button("Shared.Cancel", role: .cancel) {
-                // Dismisses the alert; no further action needed
             }
         } message: {
             Text("Lamp.Delete.Confirm.Message")
         }
         .alert("Lamp.Delete.Failed", isPresented: $isDeleteFailed) {
             Button("Shared.OK", role: .cancel) {
-                // Dismisses the alert; no further action needed
             }
         }
     }

@@ -13,7 +13,6 @@ struct DocumentPicker: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_: UIDocumentPickerViewController, context _: Context) {
-        // Not implemented
     }
 
     func makeCoordinator() -> Coordinator {

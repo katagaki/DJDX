@@ -2,11 +2,6 @@
 //  PolarisChordNewEntries.swift
 //  DJDX
 //
-//  "前回のプレー" (Last Play) delta entries for Polaris Chord. Mirrors the
-//  SDVX entry types: one row per chart, carrying a single chart's level
-//  (String) and difficulty (PolarisChordDifficulty). Polaris Chord records
-//  have no artist.
-//
 
 import Foundation
 

@@ -102,7 +102,6 @@ struct WebViewForImporter: UIViewRepresentable, @preconcurrency UpdateScoreDataD
     }
 
     func updateUIView(_: WKWebView, context _: Context) {
-        // Blank function to conform to protocol
     }
 
     func importScoreData(using csvString: String) async {
@@ -254,7 +253,6 @@ class CoordinatorForImporter: NSObject, WKNavigationDelegate {
                 }
                 return
             }
-            // SP/DP score phase.
             guard let value, !value.isEmpty else {
                 self.resolveFailure(with: .serverError)
                 return
@@ -294,7 +292,6 @@ class CoordinatorForImporter: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didCommit _: WKNavigation!) {
         let loadingState = self.loadingState
         Task { @MainActor in loadingState.phase = .loading }
-        // Sync WebView cookie store with URLSession cookie store
         let webViewCookieStore = webView.configuration.websiteDataStore.httpCookieStore
         let nativeCookieStorage = HTTPCookieStorage.shared
         webViewCookieStore.getAllCookies { cookies in
