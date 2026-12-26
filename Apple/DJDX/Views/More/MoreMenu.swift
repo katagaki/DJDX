@@ -260,6 +260,12 @@ struct MoreMenu: View {
                      forKey: "Analytics.PerLevelCardOrder")
         defaults.set((try? encoder.encode(PerLevelCardID.defaultVisible)) ?? Data(),
                      forKey: "Analytics.VisiblePerLevelCards")
+        for game in ["SDVX", "DDR", "PolarisChord"] {
+            defaults.set(Data(), forKey: "Analytics.\(game).CardOrder")
+            defaults.set(Data(), forKey: "Analytics.\(game).VisibleCards")
+            defaults.set(false, forKey: "Analytics.\(game).OverviewCollapsed")
+            defaults.set(false, forKey: "Analytics.\(game).LastPlayCollapsed")
+        }
         defaults.set(true, forKey: AnalyticsSectionVisibility.overviewKey)
         defaults.set(true, forKey: AnalyticsSectionVisibility.lastPlayKey)
         defaults.set(true, forKey: AnalyticsSectionVisibility.perLevelKey)

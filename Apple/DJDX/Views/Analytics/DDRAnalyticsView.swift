@@ -48,6 +48,14 @@ struct DDRAnalyticsView: View {
             loadVisibleCards()
             isOverviewCollapsed = isOverviewCollapsedStored
         }
+        .onReceive(NotificationCenter.default.publisher(for: .analyticsLayoutReset)) { _ in
+            withAnimation(.smooth.speed(2.0)) {
+                isEditing = false
+                cardOrder = DDRAnalyticsCard.defaultOrder
+                visibleCards = DDRAnalyticsCard.defaultVisible
+                isOverviewCollapsed = false
+            }
+        }
         .onChange(of: isEditing) { _, isEditing in
             if !isEditing {
                 saveCardOrder()

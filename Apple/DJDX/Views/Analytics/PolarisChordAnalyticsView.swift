@@ -61,6 +61,15 @@ struct PolarisChordAnalyticsView: View {
             isOverviewCollapsed = isOverviewCollapsedStored
             isLastPlayCollapsed = isLastPlayCollapsedStored
         }
+        .onReceive(NotificationCenter.default.publisher(for: .analyticsLayoutReset)) { _ in
+            withAnimation(.smooth.speed(2.0)) {
+                isEditing = false
+                cardOrder = PolarisChordAnalyticsCard.defaultOrder
+                visibleCards = PolarisChordAnalyticsCard.defaultVisible
+                isOverviewCollapsed = false
+                isLastPlayCollapsed = false
+            }
+        }
         .onChange(of: isEditing) { _, isEditing in
             if !isEditing {
                 saveCardOrder()
