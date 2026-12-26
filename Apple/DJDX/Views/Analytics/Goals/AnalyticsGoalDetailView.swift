@@ -56,7 +56,7 @@ struct AnalyticsGoalDetailView: View {
                 .sectionStyle()
             }
         }
-        .insetList()
+        .contentMargins(.horizontal, 16.0, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .navigationTitle("Goals.Title")
         .navigationBarTitleDisplayMode(.inline)

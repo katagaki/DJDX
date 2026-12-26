@@ -153,9 +153,7 @@ struct PolarisChordImportView: View {
                 await importer.deleteImportGroup(id: group.id)
             }
             await reloadImportGroups()
-            await MainActor.run {
-                NotificationCenter.default.post(name: .dataImported, object: nil)
-            }
+            NotificationCenter.default.post(name: .dataImported, object: nil)
         }
     }
 

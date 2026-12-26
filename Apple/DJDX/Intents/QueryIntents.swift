@@ -79,12 +79,8 @@ struct GetIIDXLevelLampsIntent: AppIntent {
         let djLevels = Array(IIDXDJLevel.sortedStrings.reversed())
         var djLevelCounts = OrderedDictionary(uniqueKeys: djLevels, values: djLevels.map { _ in 0 })
         for score in scores where score.score > 0 {
-            if clearTypeCounts[score.clearType] != nil {
-                clearTypeCounts[score.clearType]? += 1
-            }
-            if djLevelCounts[score.djLevel] != nil {
-                djLevelCounts[score.djLevel]? += 1
-            }
+            clearTypeCounts[score.clearType]? += 1
+            djLevelCounts[score.djLevel]? += 1
         }
         let cleared = clearTypeCounts.filter { $0.key != IIDXClearType.failed.rawValue }.values.reduce(0, +)
 

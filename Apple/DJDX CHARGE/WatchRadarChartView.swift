@@ -134,8 +134,6 @@ struct WatchRadarTableView: View {
 
 struct WatchRadarChartView: View {
     let data: WatchRadarData
-    var showLabels: Bool = true
-    var labelFontSize: CGFloat = 9.0
 
     private var points: [WatchRadarPoint] {
         [
@@ -169,7 +167,7 @@ struct WatchRadarChartView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let padding: CGFloat = showLabels ? 52.0 : 8.0
+            let padding: CGFloat = 52.0
             let size = min(geometry.size.width - padding, geometry.size.height - padding)
             let circleScale = benchmarkValue / maxValue
             let circleSize = size * CGFloat(circleScale)
@@ -184,25 +182,23 @@ struct WatchRadarChartView: View {
                     .stroke(Color.gray.opacity(0.3), style: StrokeStyle(lineWidth: 0.5, dash: [3]))
                     .frame(width: size, height: size)
 
-                if showLabels {
-                    let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
-                    let radius = size / 2
-                    ForEach(0..<points.count, id: \.self) { index in
-                        let point = points[index]
-                        let tipX = center.x + radius * CGFloat(cos(point.angle))
-                        let tipY = center.y + radius * CGFloat(sin(point.angle))
-                        Color.clear
-                            .frame(width: 0, height: 0)
-                            .overlay(
-                                Text(point.label)
-                                    .font(.system(size: labelFontSize, weight: .black))
-                                    .fontWidth(.expanded)
-                                    .foregroundStyle(point.color)
-                                    .fixedSize(),
-                                alignment: point.alignment
-                            )
-                            .position(x: tipX, y: tipY)
-                    }
+                let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
+                let radius = size / 2
+                ForEach(0..<points.count, id: \.self) { index in
+                    let point = points[index]
+                    let tipX = center.x + radius * CGFloat(cos(point.angle))
+                    let tipY = center.y + radius * CGFloat(sin(point.angle))
+                    Color.clear
+                        .frame(width: 0, height: 0)
+                        .overlay(
+                            Text(point.label)
+                                .font(.system(size: 9.0, weight: .black))
+                                .fontWidth(.expanded)
+                                .foregroundStyle(point.color)
+                                .fixedSize(),
+                            alignment: point.alignment
+                        )
+                        .position(x: tipX, y: tipY)
                 }
 
                 WatchRadarPolygonShape(points: points, maxValue: maxValue)

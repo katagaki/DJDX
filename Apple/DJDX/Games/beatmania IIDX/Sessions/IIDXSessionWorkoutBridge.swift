@@ -668,8 +668,7 @@ extension IIDXSessionWorkoutBridge: WCSessionDelegate {
                              activationDidCompleteWith activationState: WCSessionActivationState,
                              error: Error?) {
         guard activationState == .activated else { return }
-        nonisolated(unsafe) let bridge = self
-        Task { @MainActor in bridge.connectivityActivated() }
+        Task { @MainActor in self.connectivityActivated() }
     }
 
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
@@ -713,7 +712,6 @@ extension IIDXSessionWorkoutBridge: WCSessionDelegate {
 
     private nonisolated func route(_ message: [String: Any]) {
         let sessionID = message["sessionID"] as? String ?? ""
-        nonisolated(unsafe) let bridge = self
         if let command = message["command"] as? String {
             routeCommand(command, sessionID: sessionID, message: message)
             return
@@ -722,21 +720,21 @@ extension IIDXSessionWorkoutBridge: WCSessionDelegate {
             let uuid = message["workoutUUID"] as? String
             let attempt = message["startAttemptID"] as? String
             Task { @MainActor in
-                if uuid == nil, sessionID == bridge.activeSessionID,
-                   !bridge.matchesWatchAttempt(attempt, sessionID: sessionID) { return }
-                bridge.applyWorkoutFinished(sessionID: sessionID, uuid: uuid)
+                if uuid == nil, sessionID == self.activeSessionID,
+                   !self.matchesWatchAttempt(attempt, sessionID: sessionID) { return }
+                self.applyWorkoutFinished(sessionID: sessionID, uuid: uuid)
             }
             return
         }
         if let uuid = message["workoutUUID"] as? String {
-            Task { @MainActor in bridge.storeWorkoutUUID(uuid, sessionID: sessionID) }
+            Task { @MainActor in self.storeWorkoutUUID(uuid, sessionID: sessionID) }
             return
         }
         let heartRate = message["heartRate"] as? Int
         let activeCalories = message["activeCalories"] as? Int
         if heartRate != nil || activeCalories != nil {
             Task { @MainActor in
-                bridge.ingestMetrics(heartRate: heartRate, activeCalories: activeCalories, sessionID: sessionID)
+                self.ingestMetrics(heartRate: heartRate, activeCalories: activeCalories, sessionID: sessionID)
             }
         }
     }
@@ -758,19 +756,18 @@ extension IIDXSessionWorkoutBridge: WCSessionDelegate {
     private nonisolated func routeCommand(_ command: String,
                                           sessionID: String,
                                           message: [String: Any]) {
-        nonisolated(unsafe) let bridge = self
         switch command {
         case "requestProfile":
             Task { @MainActor in
-                bridge.syncProfileToWatch()
-                bridge.resendStartIfActive()
+                self.syncProfileToWatch()
+                self.resendStartIfActive()
             }
         case "startSession":
             let requestedID = sessionID.isEmpty ? nil : sessionID
             let start = message["start"] as? Double
-            Task { @MainActor in bridge.handleRemoteStart(sessionID: requestedID, start: start) }
+            Task { @MainActor in self.handleRemoteStart(sessionID: requestedID, start: start) }
         case "endSession":
-            Task { @MainActor in bridge.handleRemoteEnd(sessionID: sessionID) }
+            Task { @MainActor in self.handleRemoteEnd(sessionID: sessionID) }
         case "workoutFailed", "workoutStarted":
             routeWorkoutAcknowledgement(command, sessionID: sessionID, message: message)
         case "workoutState":
@@ -779,12 +776,12 @@ extension IIDXSessionWorkoutBridge: WCSessionDelegate {
             let running = message["running"] as? Bool ?? true
             let attempt = message["startAttemptID"] as? String
             Task { @MainActor in
-                guard bridge.matchesWatchAttempt(attempt, sessionID: sessionID) else { return }
+                guard self.matchesWatchAttempt(attempt, sessionID: sessionID) else { return }
                 guard running else {
-                    bridge.applyWatchWorkoutStopped(sessionID: sessionID)
+                    self.applyWatchWorkoutStopped(sessionID: sessionID)
                     return
                 }
-                bridge.applyWorkoutState(
+                self.applyWorkoutState(
                     sessionID: sessionID, paused: paused, clock: clock
                 )
             }

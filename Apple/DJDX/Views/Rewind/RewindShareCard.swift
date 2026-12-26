@@ -11,13 +11,11 @@ struct RewindShareCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16.0) {
             HStack(alignment: .center, spacing: 10.0) {
-                if let iconResource = summary.game.iconResource {
-                    Image(iconResource)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 36.0, height: 36.0)
-                        .clipShape(.rect(cornerRadius: 8.0))
-                }
+                Image(summary.game.iconResource)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 36.0, height: 36.0)
+                    .clipShape(.rect(cornerRadius: 8.0))
                 VStack(alignment: .leading, spacing: 1.0) {
                     Text(verbatim: summary.game.displayName)
                         .font(.playline(size: 15.0))

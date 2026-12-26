@@ -207,8 +207,7 @@ struct PolarisChordScoresView<Header: View>: View {
                 levelsToShow: $levelsToShow.animation(.smooth.speed(2.0)),
                 clearTypesToShow: $clearTypesToShow.animation(.smooth.speed(2.0)),
                 gradesToShow: $gradesToShow.animation(.smooth.speed(2.0)),
-                availableLevels: availableLevels,
-                onReset: {}
+                availableLevels: availableLevels
             )
             .navigationTransition(.zoom(sourceID: "PolarisChordScoreFilterSheet", in: polarisChordNamespace))
             .presentationDetents([.medium, .large])
@@ -243,11 +242,9 @@ struct PolarisChordScoresView<Header: View>: View {
     func reload() async {
         dataState = .loading
         let latest = await fetcher.latestSongRecords(for: polarisChordVersion)
-        await MainActor.run {
-            withAnimation(.smooth.speed(2.0)) {
-                records = latest
-                dataState = .presenting
-            }
+        withAnimation(.smooth.speed(2.0)) {
+            records = latest
+            dataState = .presenting
         }
     }
 }

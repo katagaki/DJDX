@@ -198,8 +198,6 @@ struct AnalyticsView: View {
         }
     }
 
-    var isEditingCards: Bool { isEditing }
-
     func toggleCard(_ cardType: AnalyticsCardType) {
         withAnimation(.smooth.speed(2.0)) {
             if visibleCards.contains(cardType) {

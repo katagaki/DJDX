@@ -145,25 +145,19 @@ struct TierListView: View {
             Menu {
                 Picker("TierList.Game", selection: $game) {
                     ForEach(Game.allCases) { game in
-                        if let iconResource = game.iconResource {
-                            Label {
-                                Text(game.shortName)
-                            } icon: {
-                                Image(iconResource)
-                            }
-                            .tag(game)
-                        } else {
-                            Text(game.shortName).tag(game)
+                        Label {
+                            Text(game.shortName)
+                        } icon: {
+                            Image(game.iconResource)
                         }
+                        .tag(game)
                     }
                 }
             } label: {
                 pickerLabel(Text(game.shortName))
             }
         }
-        if #available(iOS 26.0, *) {
-            ToolbarSpacer(.fixed, placement: .bottomBar)
-        }
+        ToolbarSpacer(.fixed, placement: .bottomBar)
         ToolbarItem(placement: .bottomBar) {
             if !levels.isEmpty {
                 Menu {
@@ -179,13 +173,7 @@ struct TierListView: View {
                 }
             }
         }
-        if #available(iOS 26.0, *) {
-            ToolbarSpacer(.flexible, placement: .bottomBar)
-        } else {
-            ToolbarItem(placement: .bottomBar) {
-                Spacer()
-            }
-        }
+        ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItem(placement: .bottomBar) {
             playTypePicker
         }

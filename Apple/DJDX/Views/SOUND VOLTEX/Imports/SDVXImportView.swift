@@ -213,9 +213,7 @@ struct SDVXImportView: View {
                 await importer.deleteImportGroup(id: group.id)
             }
             await reloadImportGroups()
-            await MainActor.run {
-                NotificationCenter.default.post(name: .dataImported, object: nil)
-            }
+            NotificationCenter.default.post(name: .dataImported, object: nil)
         }
     }
 
@@ -240,7 +238,7 @@ struct SDVXImportView: View {
                let total = progress.currentFileTotal, total > 0 {
                 didImportRecords = true
                 let percentage = (current * 100) / total
-                await MainActor.run { importProgress.updateProgress(percentage) }
+                importProgress.updateProgress(percentage)
             }
         }
         finishImport(succeeded: didImportRecords)
@@ -269,7 +267,7 @@ struct SDVXImportView: View {
                    let total = progress.currentFileTotal, total > 0 {
                     didImportRecords = true
                     let percentage = (current * 100) / total
-                    await MainActor.run { importProgress.updateProgress(percentage) }
+                    importProgress.updateProgress(percentage)
                 }
             }
         }

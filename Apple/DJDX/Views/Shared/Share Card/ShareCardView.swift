@@ -56,13 +56,11 @@ struct ShareCardView: View {
     @ViewBuilder var header: some View {
         VStack(alignment: .leading, spacing: 12.0) {
             HStack(alignment: .center, spacing: 10.0) {
-                if let iconResource = game.iconResource {
-                    Image(iconResource)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 36.0, height: 36.0)
-                        .clipShape(.rect(cornerRadius: 8.0))
-                }
+                Image(game.iconResource)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 36.0, height: 36.0)
+                    .clipShape(.rect(cornerRadius: 8.0))
                 VStack(alignment: .leading, spacing: 1.0) {
                     Text(verbatim: game.displayName)
                         .font(.playline(size: 15.0))

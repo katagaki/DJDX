@@ -7,7 +7,6 @@ struct RadarMakerPalette {
 
 struct MoreRadarMaker: View {
 
-    static let paletteCount: Int = 2
     static let maximumValue: Double = 200.0
 
     let palettes: [RadarMakerPalette] = [

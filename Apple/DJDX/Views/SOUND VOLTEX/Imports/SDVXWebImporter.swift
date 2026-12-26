@@ -95,20 +95,16 @@ struct SDVXWebViewForImporter: UIViewRepresentable, @preconcurrency SDVXUpdateSc
                currentFileTotal > 0 {
                 didImportRecords = true
                 let percentage = (currentFileProgress * 100) / currentFileTotal
-                await MainActor.run {
-                    progressReporter.updateProgress(percentage)
-                }
+                progressReporter.updateProgress(percentage)
             }
         }
         guard didImportRecords else {
             stopProcessing(with: .noPlayData)
             return
         }
-        await MainActor.run {
-            dismiss()
-            progressReporter.hide()
-            didImportSucceed = true
-        }
+        dismiss()
+        progressReporter.hide()
+        didImportSucceed = true
     }
 
     func stopProcessing(with reason: ImportFailedReason) {

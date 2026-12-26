@@ -72,10 +72,8 @@ extension UnifiedView {
         case "prune":
             Task {
                 let report = await StoragePruner.prune()
-                await MainActor.run {
-                    storageReport = report
-                    isPruneCompleted = true
-                }
+                storageReport = report
+                isPruneCompleted = true
             }
 
         case "tierlist":

@@ -45,11 +45,6 @@ struct SessionStartComplicationView: View {
     private static let startURL = URL(string: "djdx://session/start")!
 
     var body: some View {
-        content
-    }
-
-    @ViewBuilder
-    private var content: some View {
         switch family {
         case .accessoryInline:
             Label("Watch.Widget.Start", systemImage: "play.fill")

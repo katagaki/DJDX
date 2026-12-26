@@ -37,18 +37,16 @@ struct IIDXJudgmentLabel: View {
     var judgment: IIDXJudgment
     var text: String?
     var size: CGFloat
-    var outlineScale: CGFloat?
-
-    private var resolvedOutlineScale: CGFloat { outlineScale ?? size * 0.025 }
+    var outlineScale: CGFloat
 
     private var displayText: String { text ?? judgment.label }
 
     var body: some View {
         Group {
             if let style = judgment.style {
-                HitlineJudgmentText(text: displayText, size: size, style: style, outlineScale: resolvedOutlineScale)
+                HitlineJudgmentText(text: displayText, size: size, style: style, outlineScale: outlineScale)
             } else {
-                HitlineRainbowText(text: displayText, size: size, outlineScale: resolvedOutlineScale)
+                HitlineRainbowText(text: displayText, size: size, outlineScale: outlineScale)
             }
         }
         .accessibilityElement()

@@ -204,7 +204,8 @@ final class SessionCameraViewController: UIViewController {
         shutterButton.configuration = shutterConfig
         shutterButton.addTarget(self, action: #selector(capture), for: .touchUpInside)
 
-        var cancelConfig = glassButtonConfiguration()
+        var cancelConfig = UIButton.Configuration.glass()
+        cancelConfig.baseForegroundColor = .white
         cancelConfig.image = UIImage(systemName: "xmark",
                                      withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold))
         cancelConfig.cornerStyle = .fixed
@@ -231,14 +232,6 @@ final class SessionCameraViewController: UIViewController {
             UIColor.white.setFill()
             UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: diameter, height: diameter)).fill()
         }.withRenderingMode(.alwaysOriginal)
-    }
-
-    private func glassButtonConfiguration() -> UIButton.Configuration {
-        var config: UIButton.Configuration
-        config = .glass()
-        config.baseForegroundColor = .white
-        config.cornerStyle = .capsule
-        return config
     }
 
     @objc private func capture() {

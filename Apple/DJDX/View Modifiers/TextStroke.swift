@@ -6,11 +6,6 @@ struct TextStroke: ViewModifier {
     var width: CGFloat
     var color: Color
 
-    init(width: CGFloat, color: Color) {
-        self.width = width
-        self.color = color
-    }
-
     func body(content: Content) -> some View {
         if width > .zero {
             content

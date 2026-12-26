@@ -126,9 +126,7 @@ struct ExternalDataReloader {
 
     private static func refreshingInfinitasCharts(_ count: Int) async -> Int {
         await IIDXImporter().refreshInfinitasChartData()
-        await MainActor.run {
-            NotificationCenter.default.post(name: .dataImported, object: nil)
-        }
+        NotificationCenter.default.post(name: .dataImported, object: nil)
         return count
     }
 

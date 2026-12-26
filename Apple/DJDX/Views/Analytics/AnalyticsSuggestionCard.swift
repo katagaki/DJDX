@@ -149,7 +149,6 @@ struct AnalyticsSuggestionsSection<Content: View>: View {
 
 struct AnalyticsSuggestionPreviewRows<Item: Identifiable, Row: View>: View {
     let items: [Item]
-    var limit: Int = AnalyticsSuggestionCardID.sectionLimit
     let onSelect: (Item) -> Void
     @ViewBuilder let row: (Item) -> Row
 
@@ -163,7 +162,7 @@ struct AnalyticsSuggestionPreviewRows<Item: Identifiable, Row: View>: View {
                     .frame(maxWidth: .infinity, minHeight: DesignMetrics.emptyCardHeight, alignment: .center)
                 Divider()
             } else {
-                ForEach(Array(items.prefix(limit))) { item in
+                ForEach(Array(items.prefix(AnalyticsSuggestionCardID.sectionLimit))) { item in
                     Button {
                         onSelect(item)
                     } label: {

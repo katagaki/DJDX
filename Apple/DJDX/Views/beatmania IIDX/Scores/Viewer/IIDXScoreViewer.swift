@@ -246,9 +246,7 @@ Scores.Viewer.LastPlayDate.\(songRecord.lastPlayDate.formatted(date: .long, time
             }
         }
 
-        await MainActor.run {
-            radarDataByLevel = results
-        }
+        radarDataByLevel = results
     }
 
     @ToolbarContentBuilder

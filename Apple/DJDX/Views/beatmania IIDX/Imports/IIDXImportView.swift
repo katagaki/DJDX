@@ -309,9 +309,7 @@ struct IIDXImportView: View {
                 await actor.deleteImportGroup(id: importGroup.id)
             }
             await reloadImportGroups()
-            await MainActor.run {
-                NotificationCenter.default.post(name: .dataImported, object: nil)
-            }
+            NotificationCenter.default.post(name: .dataImported, object: nil)
         }
     }
 
@@ -345,9 +343,7 @@ struct IIDXImportView: View {
                 let currentFileTotal = progress.currentFileTotal {
                 didImportRecords = true
                 let progress = (currentFileProgress * 100) / currentFileTotal
-                await MainActor.run {
-                    importProgress.updateProgress(progress)
-                }
+                importProgress.updateProgress(progress)
             }
         }
         finishImport(succeeded: didImportRecords)
@@ -371,18 +367,14 @@ struct IIDXImportView: View {
         ) {
             if let filesProcessed = progress.filesProcessed,
                let fileCount = progress.fileCount {
-                await MainActor.run {
-                    importProgress.updateTitle("Alert.Importing.Title.\(filesProcessed).\(fileCount)")
-                }
+                importProgress.updateTitle("Alert.Importing.Title.\(filesProcessed).\(fileCount)")
             }
             if let currentFileProgress = progress.currentFileProgress,
                 let currentFileTotal = progress.currentFileTotal,
                currentFileTotal > 0 {
                 didImportRecords = true
                 let progress = (currentFileProgress * 100) / currentFileTotal
-                await MainActor.run {
-                    importProgress.updateProgress(progress)
-                }
+                importProgress.updateProgress(progress)
             }
         }
         finishImport(succeeded: didImportRecords)

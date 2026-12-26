@@ -48,7 +48,7 @@ struct CapturedPlayScoreView: View {
             .clearSection()
 
             if !history.isEmpty {
-                TitledSection("Sessions.Score.History", isClear: true) {
+                TitledSection("Sessions.Score.History") {
                     CapturedPlayHistoryChart(plays: history + [play], noteCount: matchedNoteCount)
                         .listRowInsets(.init(top: 18.0, leading: 20.0, bottom: 18.0, trailing: 20.0))
                     ForEach(history) { pastPlay in

@@ -198,17 +198,12 @@ enum SDVXResultReader {
     }
 
     private static func recognizeStackedASCII(in rectifier: SDVXResultRectifier) async -> [String: [OCRLine]] {
-        let order: [(String, CGFloat)] = [
-            (difficultyLabel, stackedScale),
-            ("clear_type", stackedScale),
-            ("rate_type", stackedScale),
-            ("song_title", stackedScale)
-        ]
+        let order = [difficultyLabel, "clear_type", "rate_type", "song_title"]
         var crops: [(String, CGImage)] = []
         crops.reserveCapacity(order.count)
-        for (label, scale) in order {
+        for label in order {
             guard let field = SDVXResultLayout.textFields[label],
-                  let crop = rectifier.crop(field, scale: scale) else { continue }
+                  let crop = rectifier.crop(field, scale: stackedScale) else { continue }
             crops.append((label, crop))
         }
         guard !crops.isEmpty else { return [:] }

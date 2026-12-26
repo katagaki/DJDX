@@ -24,7 +24,6 @@ struct ScoreFilterSheet: View {
     @Binding var clearTypesToShow: Set<IIDXClearType>
     @Binding var djLevelsToShow: Set<IIDXDJLevel>
     @Binding var versionsToShow: Set<String>
-    @Binding var isSystemChangingFilterAndSort: Bool
     @Binding var isGenreVisible: Bool
     @Binding var isArtistVisible: Bool
     @Binding var isLevelVisible: Bool
@@ -74,13 +73,11 @@ extension ScoreFilterSheet {
     }
 
     func resetFilters() {
-        isSystemChangingFilterAndSort = true
         difficultiesToShow = []
         levelsToShow = []
         clearTypesToShow = []
         djLevelsToShow = []
         versionsToShow = []
-        isSystemChangingFilterAndSort = false
         onReset()
     }
 

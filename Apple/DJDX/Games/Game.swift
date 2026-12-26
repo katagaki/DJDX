@@ -29,7 +29,7 @@ enum Game: Int, Codable, CaseIterable, Identifiable {
         }
     }
 
-    var iconResource: ImageResource? {
+    var iconResource: ImageResource {
         switch self {
         case .iidxArcade, .iidxInfinitas: .iconIIDX
         case .soundVoltex: .iconSDVX

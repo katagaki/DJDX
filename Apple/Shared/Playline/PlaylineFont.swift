@@ -1,8 +1,6 @@
 import CoreText
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 enum PlaylineFont {
     private static let registered: Void = {
@@ -40,14 +38,9 @@ enum PlaylineFont {
 
     static func scaledSize(for style: Font.TextStyle) -> CGFloat {
         let base = ScorelineFont.baseSize(for: style)
-        #if canImport(UIKit)
         return UIFontMetrics(forTextStyle: uiTextStyle(for: style)).scaledValue(for: base)
-        #else
-        return base
-        #endif
     }
 
-    #if canImport(UIKit)
     private static func uiTextStyle(for style: Font.TextStyle) -> UIFont.TextStyle {
         switch style {
         case .largeTitle: .largeTitle
@@ -63,7 +56,6 @@ enum PlaylineFont {
         default: .body
         }
     }
-    #endif
 }
 
 extension Font {

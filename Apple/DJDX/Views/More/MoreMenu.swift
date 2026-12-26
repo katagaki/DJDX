@@ -243,9 +243,7 @@ struct MoreMenu: View {
             await sdvxImporter.deleteAllScoreData()
             await polarisChordImporter.deleteAllScoreData()
             await DDRImporter().deleteAllScoreData()
-            await MainActor.run {
-                NotificationCenter.default.post(name: .dataImported, object: nil)
-            }
+            NotificationCenter.default.post(name: .dataImported, object: nil)
         }
     }
 

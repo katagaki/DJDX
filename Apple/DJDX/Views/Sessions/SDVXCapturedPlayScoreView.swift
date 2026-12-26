@@ -27,7 +27,7 @@ struct SDVXCapturedPlayScoreView: View {
             .clearSection()
 
             if !history.isEmpty {
-                TitledSection("Sessions.Score.History", isClear: true) {
+                TitledSection("Sessions.Score.History") {
                     ScoreHistoryChart(
                         history: scoreHistory,
                         yDomain: ScoreHistoryChart.zoomedDomain(for: scoreHistory, step: 100_000,

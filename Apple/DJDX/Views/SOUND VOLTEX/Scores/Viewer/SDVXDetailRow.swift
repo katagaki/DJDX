@@ -4,26 +4,18 @@ struct SDVXDetailRow: View {
     var title: String
     var value: String
     var style: any ShapeStyle
-    var outlineColor: Color
-    var outlineWidth: CGFloat
     var isNumeric: Bool = false
 
-    init(_ title: String, value: String, style: any ShapeStyle,
-         outlineColor: Color = .clear, outlineWidth: CGFloat = 0.0) {
+    init(_ title: String, value: String, style: any ShapeStyle) {
         self.title = title
         self.value = value
         self.style = style
-        self.outlineColor = outlineColor
-        self.outlineWidth = outlineWidth
     }
 
-    init(_ title: String, value: Int, style: any ShapeStyle,
-         outlineColor: Color = .clear, outlineWidth: CGFloat = 0.0) {
+    init(_ title: String, value: Int, style: any ShapeStyle) {
         self.title = title
         self.value = value.formatted(.number)
         self.style = style
-        self.outlineColor = outlineColor
-        self.outlineWidth = outlineWidth
         self.isNumeric = true
     }
 
@@ -34,7 +26,6 @@ struct SDVXDetailRow: View {
             Text(verbatim: value)
                 .font(isNumeric ? .scoreline(.caption) : .playline(.caption))
                 .foregroundStyle(style)
-                .strokeText(color: outlineColor, width: outlineWidth)
         }
         .font(.playline(.caption))
         .lineLimit(1)

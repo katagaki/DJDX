@@ -123,21 +123,17 @@ struct WebViewForImporter: UIViewRepresentable, @preconcurrency UpdateScoreDataD
                 let currentFileTotal = progress.currentFileTotal {
                 didImportRecords = true
                 let progress = (currentFileProgress * 100) / currentFileTotal
-                await MainActor.run {
-                    progressReporter.updateProgress(progress)
-                }
+                progressReporter.updateProgress(progress)
             }
         }
         guard didImportRecords || importMode.playType == nil else {
             stopProcessing(with: .noPlayData)
             return
         }
-        await MainActor.run {
-            dismiss()
-            progressReporter.hide()
-            didWebImportSucceed = true
-            didImportSucceed = true
-        }
+        dismiss()
+        progressReporter.hide()
+        didWebImportSucceed = true
+        didImportSucceed = true
     }
 
     func importTowerData(using towerData: String) async {

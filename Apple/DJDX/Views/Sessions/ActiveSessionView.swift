@@ -336,9 +336,7 @@ struct ActiveSessionView: View {
         Task {
             for item in items {
                 if let data = try? await item.loadTransferable(type: Data.self) {
-                    await MainActor.run {
-                        store.capture(data, source: .picker)
-                    }
+                    store.capture(data, source: .picker)
                 }
             }
             await MainActor.run { pickerItems = [] }
