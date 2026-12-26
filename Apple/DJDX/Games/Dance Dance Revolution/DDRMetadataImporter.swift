@@ -11,23 +11,25 @@ actor DDRMetadataImporter {
         progress: (@MainActor @Sendable (Int, Int) -> Void)? = nil
     ) async -> Int {
         await progress?(0, 2)
-        var metas: [DDRSongMeta] = []
-        if let html = await fetchPage(version.bemaniWikiOldSongsPageURL()) {
-            metas.append(contentsOf: parseSongs(from: html, baseVersion: nil))
-        }
+        let oldSongs = await fetchPage(version.bemaniWikiOldSongsPageURL())
+            .map { parseSongs(from: $0, baseVersion: nil) }
         guard !Task.isCancelled else { return songMetaCount() }
         await progress?(1, 2)
-        if let html = await fetchPage(version.bemaniWikiNewSongsPageURL()) {
-            metas.append(contentsOf: parseSongs(from: html, baseVersion: DDRVersion.worldVersionNumber))
-        }
+        let newSongs = await fetchPage(version.bemaniWikiNewSongsPageURL())
+            .map { parseSongs(from: $0, baseVersion: DDRVersion.worldVersionNumber) }
         guard !Task.isCancelled else { return songMetaCount() }
         await progress?(2, 2)
+        let metas = (oldSongs ?? []) + (newSongs ?? [])
+        let storedCount = songMetaCount()
+        let isComplete = newSongs != nil && !(oldSongs ?? []).isEmpty
+        guard !metas.isEmpty, isComplete || storedCount == 0 else { return storedCount }
         replaceAll(with: metas)
         return metas.count
     }
 
     private func fetchPage(_ url: URL) async -> String? {
-        guard let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
+        guard let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return String(bytes: data, encoding: .utf8)
     }
 
@@ -71,8 +73,8 @@ actor DDRMetadataImporter {
 
     private func replaceAll(with metas: [DDRSongMeta]) {
         guard let database = try? DB.shared.getWriteConnection() else { return }
-        _ = try? database.run(DB.songMetaTable.delete())
         try? database.transaction {
+            try database.run(DB.songMetaTable.delete())
             for meta in metas {
                 _ = try? database.run(DB.songMetaTable.insert(or: .replace,
                     DB.smTitleCompact <- meta.titleCompact(),

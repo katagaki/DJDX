@@ -167,6 +167,7 @@ struct ExternalDataReloader {
         }
         let charts = TextageTableParser.charts(titleTableText: titleTableText,
                                                accessTableText: accessTableText)
+        guard !charts.isEmpty else { return await IIDXReader().textageChartCount() }
         await TextageImporter().replaceAllCharts(charts)
         return await IIDXReader().textageChartCount()
     }
@@ -209,7 +210,7 @@ struct ExternalDataReloader {
             }
         }
 
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, !charts.isEmpty else { return }
         await TextageChartViewerImporter().replaceAllCharts(charts)
     }
 
@@ -220,17 +221,23 @@ struct ExternalDataReloader {
         let fileCount = await sdvxInSongFileCount()
 
         progress(0, fileCount)
+        var isComplete = true
         for fileNumber in 1...fileCount {
             guard !Task.isCancelled else { return await SDVXReader().sdvxInChartCount() }
             defer { progress(fileNumber, fileCount) }
             let fileSlug = String(format: "%02d", fileNumber)
             guard let url = URL(string: "https://sdvx.in/sdvx/_/json/songs\(fileSlug).json"),
                   let (data, _) = try? await URLSession.shared.data(from: url),
-                  let songs = try? JSONDecoder().decode([SDVXInSong].self, from: data) else { continue }
+                  let songs = try? JSONDecoder().decode([SDVXInSong].self, from: data) else {
+                isComplete = false
+                continue
+            }
             charts.append(contentsOf: songs.flatMap(\.charts))
         }
 
         guard !Task.isCancelled else { return await SDVXReader().sdvxInChartCount() }
+        let storedCount = await SDVXReader().sdvxInChartCount()
+        guard !charts.isEmpty, isComplete || storedCount == 0 else { return storedCount }
         await SDVXInImporter().replaceAllCharts(charts)
         return await SDVXReader().sdvxInChartCount()
     }
@@ -271,22 +278,26 @@ struct ExternalDataReloader {
         let importer = IIDXImporter()
         progress(0, 2)
         var iidxSongs: [IIDXSong] = []
-        iidxSongs.append(contentsOf: await songsForLatestVersion(version: version))
+        let latestSongs = await songsForLatestVersion(version: version)
+        iidxSongs.append(contentsOf: latestSongs ?? [])
         guard !Task.isCancelled else { return await IIDXReader().bemaniWikiSongCount() }
         progress(1, 2)
-        iidxSongs.append(contentsOf: await songsForExistingVersions(version: version))
+        let existingSongs = await songsForExistingVersions(version: version)
+        iidxSongs.append(contentsOf: existingSongs ?? [])
         guard !Task.isCancelled else { return await IIDXReader().bemaniWikiSongCount() }
         let levels = await levelsForLatestVersion(version: version)
         guard !Task.isCancelled else { return await IIDXReader().bemaniWikiSongCount() }
+        let storedCount = await IIDXReader().bemaniWikiSongCount()
+        let isComplete = latestSongs != nil && !(existingSongs ?? []).isEmpty && levels != nil
+        guard !iidxSongs.isEmpty, isComplete || storedCount == 0 else { return storedCount }
         for song in iidxSongs {
-            if let entry = levels[song.title.compact] {
+            if let entry = levels?[song.title.compact] {
                 song.spLevels = entry.single
                 song.dpLevels = entry.double
             }
         }
         progress(2, 2)
-        await importer.deleteAllSongs()
-        await importer.insertSongs(iidxSongs)
+        await importer.replaceAllSongs(iidxSongs)
         await Task.detached(priority: .utility) {
             IIDXSessionCaptureProcessor.backfillDifficultiesFromBEMANIWiki()
         }.value
@@ -294,10 +305,10 @@ struct ExternalDataReloader {
         return await IIDXReader().bemaniWikiSongCount()
     }
 
-    private static func songsForLatestVersion(version: IIDXVersion) async -> [IIDXSong] {
+    private static func songsForLatestVersion(version: IIDXVersion) async -> [IIDXSong]? {
         do {
             var iidxSongsFromWiki: [IIDXSong] = []
-            let (data, _) = try await URLSession.shared.data(from: version.bemaniWikiLatestVersionPageURL())
+            let data = try await pageData(from: version.bemaniWikiLatestVersionPageURL())
             if let htmlString = String(bytes: data, encoding: .utf8),
                let htmlDocument = try? SwiftSoup.parse(htmlString),
                let htmlDocumentBody = htmlDocument.body(),
@@ -331,14 +342,14 @@ struct ExternalDataReloader {
             return iidxSongsFromWiki
         } catch {
             debugPrint(error.localizedDescription)
-            return []
+            return nil
         }
     }
 
-    private static func songsForExistingVersions(version: IIDXVersion) async -> [IIDXSong] {
+    private static func songsForExistingVersions(version: IIDXVersion) async -> [IIDXSong]? {
         do {
             var iidxSongsFromWiki: [IIDXSong] = []
-            let (data, _) = try await URLSession.shared.data(from: version.bemaniWikiExistingVersionsPageURL())
+            let data = try await pageData(from: version.bemaniWikiExistingVersionsPageURL())
             if let htmlString = String(bytes: data, encoding: .utf8),
                let htmlDocument = try? SwiftSoup.parse(htmlString),
                let htmlDocumentBody = htmlDocument.body(),
@@ -362,8 +373,14 @@ struct ExternalDataReloader {
             return iidxSongsFromWiki
         } catch {
             debugPrint(error.localizedDescription)
-            return []
+            return nil
         }
+    }
+
+    private static func pageData(from url: URL) async throws -> Data {
+        let (data, response) = try await URLSession.shared.data(from: url)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return data
     }
 
     // MARK: - bm2dx.com
@@ -449,10 +466,10 @@ private struct TextageChartViewerSongsResponse: Decodable {
 
 @MainActor
 extension ExternalDataReloader {
-    static func levelsForLatestVersion(version: IIDXVersion) async -> [String: IIDXSongLevels] {
+    static func levelsForLatestVersion(version: IIDXVersion) async -> [String: IIDXSongLevels]? {
         do {
             var levels: [String: IIDXSongLevels] = [:]
-            let (data, _) = try await URLSession.shared.data(from: version.bemaniWikiLatestVersionPageURL())
+            let data = try await pageData(from: version.bemaniWikiLatestVersionPageURL())
             if let htmlString = String(bytes: data, encoding: .utf8),
                let htmlDocument = try? SwiftSoup.parse(htmlString),
                let htmlDocumentBody = htmlDocument.body(),
@@ -482,7 +499,7 @@ extension ExternalDataReloader {
             return levels
         } catch {
             debugPrint(error.localizedDescription)
-            return [:]
+            return nil
         }
     }
 }
