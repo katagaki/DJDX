@@ -48,14 +48,6 @@ actor PolarisChordReader {
         return closestID
     }
 
-    func allImportDates() -> [Date] {
-        guard let database = try? DB.shared.getReadConnection() else { return [] }
-        let query = DB.importGroupTable.order(DB.igImportDate.desc)
-        return (try? database.prepare(query).map {
-            Date(timeIntervalSince1970: $0[DB.igImportDate])
-        }) ?? []
-    }
-
     func allImportGroups() -> [PolarisChordImportGroupInfo] {
         guard let database = try? DB.shared.getReadConnection() else { return [] }
         let query = DB.importGroupTable.order(DB.igImportDate.desc)
@@ -83,18 +75,8 @@ actor PolarisChordReader {
         return (try? database.prepare(query).map { Self.songRecord(from: $0) }) ?? []
     }
 
-    func latestSongRecords() -> [PolarisChordSongRecord] {
-        guard let importGroupID = latestImportGroupID() else { return [] }
-        return songRecords(for: importGroupID)
-    }
-
     func latestSongRecords(for version: PolarisChordVersion) -> [PolarisChordSongRecord] {
         guard let importGroupID = latestImportGroupID(for: version) else { return [] }
-        return songRecords(for: importGroupID)
-    }
-
-    func songRecords(on date: Date) -> [PolarisChordSongRecord] {
-        guard let importGroupID = importGroupID(for: date) else { return [] }
         return songRecords(for: importGroupID)
     }
 

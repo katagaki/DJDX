@@ -325,11 +325,6 @@ extension AnalyticsView {
                 showsBar: true,
                 segments: clearTypeSegments(difficulty: difficulty)
             ) {
-                TrendsClearTypeGraph(graphData: $model.clearTypePerImportGroup,
-                                     difficulty: .constant(difficulty))
-                    .chartLegend(.hidden)
-                    .chartYAxis(.hidden)
-                    .chartXAxis(.hidden)
             }
         }
         .buttonStyle(AnalyticsCardButtonStyle())
@@ -373,11 +368,6 @@ extension AnalyticsView {
                 showsBar: true,
                 segments: djLevelSegments(difficulty: difficulty)
             ) {
-                TrendsDJLevelGraph(graphData: $model.djLevelPerImportGroup,
-                                   difficulty: .constant(difficulty))
-                    .chartLegend(.hidden)
-                    .chartYAxis(.hidden)
-                    .chartXAxis(.hidden)
             }
         }
         .buttonStyle(AnalyticsCardButtonStyle())

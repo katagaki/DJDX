@@ -100,7 +100,7 @@ enum SDVXResultParser {
         for index in words.indices {
             let letters = String(words[index].prefix(3))
             guard letters.count == 3 else { continue }
-            for difficulty in SDVXDifficulty.allCases where difficulty != .all && difficulty != .unknown {
+            for difficulty in SDVXDifficulty.allCases where difficulty != .unknown {
                 let ratio = letters.editRatio(to: difficulty.abbreviation)
                 guard ratio < best.ratio else { continue }
                 best = (difficulty, ratio, words[index...].joined().dropFirst(3).description)

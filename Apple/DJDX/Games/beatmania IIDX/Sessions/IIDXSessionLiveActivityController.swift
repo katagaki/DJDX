@@ -150,7 +150,6 @@ final class IIDXSessionLiveActivityController {
         let game = database.session(id: sessionID)?.game ?? .iidxArcade
         let plays = CapturedPlay.plays(forSession: sessionID, game: game)
         let last = plays.last.map(Self.result)
-        let isProcessing = plays.contains { !$0.state.isTerminal }
         return SessionActivityAttributes.ContentState(
             playCount: plays.count,
             lastSongTitle: plays.last?.songTitle,
@@ -158,13 +157,11 @@ final class IIDXSessionLiveActivityController {
             lastClearType: last?.clearType,
             lastScore: last?.score,
             lastResultSummary: last?.summary,
-            bestThisSession: Self.best(plays),
             heartRate: latestHeartRate,
             activeCalories: latestActiveCalories,
             isPaused: isPaused,
             pausedElapsed: pausedElapsed,
-            runningStart: runningStart,
-            isProcessing: isProcessing
+            runningStart: runningStart
         )
     }
 
@@ -199,18 +196,5 @@ final class IIDXSessionLiveActivityController {
                 score: play.score > 0 ? play.score : nil
             )
         }
-    }
-
-    private static func best(_ plays: [CapturedPlay]) -> String? {
-        let levels = plays.compactMap { play -> IIDXDJLevel? in
-            guard case .iidx(let play) = play else { return nil }
-            return IIDXDJLevel(rawValue: play.djLevel)
-        }.filter { $0 != .none }
-        if let best = levels.max(by: { $0 < $1 }) { return best.rawValue }
-        let scores = plays.compactMap { play -> Int? in
-            guard case .sdvx(let play) = play, play.score > 0 else { return nil }
-            return play.score
-        }
-        return scores.max().map { SDVXGrade.grade(forScore: $0).rawValue }
     }
 }

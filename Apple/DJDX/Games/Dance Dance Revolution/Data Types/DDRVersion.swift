@@ -45,12 +45,6 @@ enum DDRVersion: Int, Codable, CaseIterable {
             "music_data_single.html%3Foffset%3D0%26filter%3D0%26display%3Dscore")!
     }
 
-    func scorePageURL() -> URL {
-        URL(string: """
-https://p.eagate.573.jp/game/ddr/\(slug)/playdata/music_data_single.html?offset=0&filter=0&display=score
-""")!
-    }
-
     func profilePageURL() -> URL {
         URL(string: "https://p.eagate.573.jp/game/ddr/\(slug)/playdata/index.html")!
     }

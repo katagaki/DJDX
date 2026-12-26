@@ -2,7 +2,6 @@ import SwiftUI
 
 // Maps to the スコアグレード column in the SDVX CSV.
 enum SDVXGrade: String, Codable {
-    case all = "Shared.All"
     case s = "S"
     case aaaPlus = "AAA+"
     case aaa = "AAA"

@@ -52,10 +52,6 @@ enum TierListChartProvider {
         (Int(level.prefix { $0.isNumber }) ?? 0, level)
     }
 
-    static func sortedLevels(in charts: [TierListChart]) -> [String] {
-        Set(charts.map(\.level)).sorted { levelSortKey($0) < levelSortKey($1) }
-    }
-
     static func charts(
         for game: Game,
         playType: TierListPlayType,

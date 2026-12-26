@@ -58,17 +58,6 @@ enum PolarisChordAnalyticsCard: String, Codable, Hashable, CaseIterable {
 
     var transitionID: String { "PolarisChord.\(rawValue)" }
 
-    var systemImage: String {
-        switch self {
-        case .clearBreakdown, .gradeBreakdown: return "chart.bar"
-        case .newHighScores: return "trophy"
-        case .newClearSuccess: return "checkmark.circle"
-        case .newClearFullCombo: return "star.circle"
-        case .newClearAllPerfect: return "star.circle.fill"
-        case .newGradeSSSPlus, .newGradeSSS, .newGradeSS, .newGradeS: return "crown"
-        }
-    }
-
     var iconColor: Color {
         // NEW RECORD uses the primary color (white/black per appearance).
         if self == .newHighScores { return .primary }

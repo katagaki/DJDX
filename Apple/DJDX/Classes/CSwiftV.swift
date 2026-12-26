@@ -15,8 +15,6 @@ extension String {
 // MARK: Parser
 public class CSwiftV {
 
-    /// The number of columns in the data
-    private let columnCount: Int
     /// The headers from the data, an Array of String
     public let headers: [String]
     /// An array of Dictionaries with the values of each row keyed to the header
@@ -38,7 +36,6 @@ public class CSwiftV {
             self.headers = []
         }
         rows = parsedLines
-        columnCount = self.headers.count
 
         let tempHeaders = self.headers
         keyedRows = rows.map { field -> [String: String] in
@@ -51,14 +48,6 @@ public class CSwiftV {
             }
             return row
         }
-    }
-
-    /// Creates an instance containing the data extracted from the `with` String
-    /// - Parameter with: The string obtained from reading the csv file.
-    /// - Parameter headers: The array of headers from the file. I f not included, it will be populated with the ones from the first line
-    /// - Attention: In this conveniennce initializer, we assume that the separator between fields is ","
-    public convenience init(with string: String, headers: [String]?) {
-        self.init(with: string, separator: ",", headers: headers)
     }
 
     /// Analizes a row and tries to obtain the different cells contained as an Array of String

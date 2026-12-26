@@ -1,7 +1,6 @@
 import SwiftUI
 
 enum PolarisChordGrade: String, Codable {
-    case all = "Shared.All"
     case sssPlusPlus = "SSS++"
     case sssPlus = "SSS+"
     case sss = "SSS"

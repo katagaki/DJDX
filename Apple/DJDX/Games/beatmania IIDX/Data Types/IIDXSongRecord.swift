@@ -104,16 +104,6 @@ final class IIDXSongRecord: Equatable, Hashable, @unchecked Sendable {
         }
     }
 
-    func level(for level: IIDXLevel, or difficulty: IIDXDifficulty) -> IIDXLevel {
-        if level != .all {
-            return level
-        } else if difficulty != .all {
-            return score(for: difficulty)?.level ?? .unknown
-        } else {
-            return .unknown
-        }
-    }
-
     func titleCompact() -> String {
         return cachedTitleCompact
     }
@@ -127,12 +117,6 @@ final class IIDXSongRecord: Equatable, Hashable, @unchecked Sendable {
         lhs.anotherScore == rhs.anotherScore &&
         lhs.leggendariaScore == rhs.leggendariaScore &&
         lhs.playType == rhs.playType
-    }
-
-    static func == (lhs: IIDXSongRecord, rhs: IIDXSong) -> Bool {
-        let lhsTitle = lhs.titleCompact()
-        let rhsTitle = rhs.titleCompact()
-        return lhsTitle == rhsTitle
     }
 
     func hash(into hasher: inout Hasher) {

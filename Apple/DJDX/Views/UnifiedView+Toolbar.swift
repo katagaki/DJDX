@@ -7,7 +7,7 @@ extension UnifiedView {
         Menu {
             Section {
                 Picker("Game", selection: $selectedGame) {
-                    ForEach(Game.allCases.filter { $0.isAvailable }) { game in
+                    ForEach(Game.allCases) { game in
                         if let iconResource = game.iconResource {
                             Label {
                                 Text(game.displayName)

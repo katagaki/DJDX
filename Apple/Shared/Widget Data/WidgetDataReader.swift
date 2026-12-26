@@ -12,9 +12,7 @@ final class WidgetDataReader: Sendable {
         let aggregate = aggregate(versionRaw: versionRaw, playTypeRaw: playTypeRaw)
         return WidgetClearTypeSnapshot(
             dataPerDifficulty: aggregate.clearTypeData,
-            trendData: aggregate.clearTypeTrends,
-            playType: playTypeRaw,
-            lastUpdated: .now
+            trendData: aggregate.clearTypeTrends
         )
     }
 
@@ -22,9 +20,7 @@ final class WidgetDataReader: Sendable {
         let aggregate = aggregate(versionRaw: versionRaw, playTypeRaw: playTypeRaw)
         return WidgetDJLevelSnapshot(
             dataPerDifficulty: aggregate.djLevelData,
-            trendData: aggregate.djLevelTrends,
-            playType: playTypeRaw,
-            lastUpdated: .now
+            trendData: aggregate.djLevelTrends
         )
     }
 
@@ -81,8 +77,7 @@ final class WidgetDataReader: Sendable {
         return WidgetTowerSnapshot(
             totalKeyCount: totalKeys,
             totalScratchCount: totalScratch,
-            latestEntries: latestEntries,
-            lastUpdated: .now
+            latestEntries: latestEntries
         )
     }
 
@@ -114,7 +109,7 @@ final class WidgetDataReader: Sendable {
             )
         }
 
-        return WidgetRadarSnapshot(spData: spData, dpData: dpData, lastUpdated: .now)
+        return WidgetRadarSnapshot(spData: spData, dpData: dpData)
     }
 
     // MARK: - Queries

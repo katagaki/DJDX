@@ -1,7 +1,5 @@
-import Charts
 import OrderedCollections
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct SDVXAnalyticsView: View {
 
@@ -214,10 +212,6 @@ struct SDVXAnalyticsView: View {
         CountTile(count: count, title: cardType.titleText, railColor: cardType.iconColor)
     }
 
-    var cardCornerRadius: CGFloat {
-        return 20.0
-    }
-
     func lastPlayCount(for cardType: SDVXAnalyticsCard) -> Int {
         if cardType == .newHighScores { return model.newHighScores.count }
         if let clearType = cardType.clearType { return model.newClears[clearType]?.count ?? 0 }
@@ -344,7 +338,6 @@ struct SDVXSuggestionsSection: View {
     @EnvironmentObject var navigationManager: NavigationManager
 
     @Bindable var model: SDVXAnalyticsModel
-    var analyticsNamespace: Namespace.ID
 
     @State var isShowingShareCard: Bool = false
 
@@ -358,7 +351,7 @@ struct SDVXSuggestionsSection: View {
             AnalyticsSuggestionPreviewRows(items: model.volforceSuggestions) { suggestion in
                 navigationManager.push(SDVXScoresPath.scoreViewer(songRecord: suggestion.record))
             } row: { suggestion in
-                SDVXVolforceSuggestionRow(namespace: analyticsNamespace, suggestion: suggestion)
+                SDVXVolforceSuggestionRow(suggestion: suggestion)
             }
         }
         .sheet(isPresented: $isShowingShareCard) {

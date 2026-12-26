@@ -30,7 +30,7 @@ extension IIDXScoresView {
         let id = UUID()
         requestID = id
         Task {
-            let (unified, songCompactTitles, noteCounts, clearRates) = await Self.fetchDisplayData(
+            let (unified, songCompactTitles, clearRates) = await Self.fetchDisplayData(
                 actor: actor, version: version, filters: filters, sortOptions: sortOptions
             )
             guard requestID == id else { return }
@@ -39,7 +39,6 @@ extension IIDXScoresView {
                 self.songRecordClearRates = clearRates
                 self.songRecords = unified.records
                 self.songCompactTitles = songCompactTitles
-                self.songNoteCounts = noteCounts
                 filterSongRecords()
                 dataState = .presenting
             }
@@ -49,7 +48,7 @@ extension IIDXScoresView {
     nonisolated private static func fetchDisplayData(
         actor: IIDXReader, version: IIDXVersion, filters: FilterOptions, sortOptions: SortOptions
     ) async -> (
-        IIDXUnifiedScores, [String: IIDXSong], [String: IIDXNoteCount], [IIDXSongRecord: [IIDXLevel: Float]]
+        IIDXUnifiedScores, [String: IIDXSong], [IIDXSongRecord: [IIDXLevel: Float]]
     ) {
         let includesSessions = version.includesSessions
         var query = filters
@@ -105,15 +104,11 @@ extension IIDXScoresView {
             }
             clearRates[songRecord] = scoreRates
         }
-        return (unified, songCompactTitles, noteCounts, clearRates)
+        return (unified, songCompactTitles, clearRates)
     }
 
     func refreshDisplayedEntries() {
         displayedEntries = levelEntries(from: searchResults ?? songRecords ?? [])
-    }
-
-    private var noteCounts: [String: IIDXNoteCount] {
-        songCompactTitles.compactMapValues { $0.spNoteCount }
     }
 
     func filterSongRecords() {

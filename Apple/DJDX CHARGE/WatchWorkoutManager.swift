@@ -657,7 +657,7 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
         ])
     }
 
-    fileprivate func handleCommand(_ command: String, sessionID: String, start: Double?) {
+    fileprivate func handleCommand(_ command: String, sessionID: String) {
         switch command {
         case "start": requestSessionSync()
         case "end": handleEndCommand(sessionID: sessionID)
@@ -796,8 +796,7 @@ extension WatchWorkoutManager: WCSessionDelegate {
                 Task { @MainActor in manager.setPaused(paused, sessionID: sessionID, clock: clock) }
                 return
             }
-            let start = message["start"] as? Double
-            Task { @MainActor in manager.handleCommand(command, sessionID: sessionID, start: start) }
+            Task { @MainActor in manager.handleCommand(command, sessionID: sessionID) }
             return
         }
         if message["sessionInfo"] != nil {

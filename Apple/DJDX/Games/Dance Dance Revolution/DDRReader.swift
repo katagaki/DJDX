@@ -47,14 +47,6 @@ actor DDRReader {
         return closestID
     }
 
-    func allImportDates() -> [Date] {
-        guard let database = try? DB.shared.getReadConnection() else { return [] }
-        let query = DB.importGroupTable.order(DB.igImportDate.desc)
-        return (try? database.prepare(query).map {
-            Date(timeIntervalSince1970: $0[DB.igImportDate])
-        }) ?? []
-    }
-
     func allImportGroups() -> [DDRImportGroupInfo] {
         guard let database = try? DB.shared.getReadConnection() else { return [] }
         let query = DB.importGroupTable.order(DB.igImportDate.desc)
@@ -108,11 +100,6 @@ actor DDRReader {
         guard let database = try? DDRMetadataDatabase.shared.getReadConnection(),
               let rows = try? database.prepare(DDRMetadataDatabase.songMetaTable) else { return [] }
         return rows.map { DDRMetadataImporter.meta(from: $0) }
-    }
-
-    func latestSongRecords() -> [DDRSongRecord] {
-        guard let importGroupID = latestImportGroupID() else { return [] }
-        return songRecords(for: importGroupID)
     }
 
     func latestSongRecords(for version: DDRVersion, includeUnplayedCatalog: Bool = false) -> [DDRSongRecord] {
@@ -170,11 +157,6 @@ actor DDRReader {
             }
         }
         return unplayed
-    }
-
-    func songRecords(on date: Date) -> [DDRSongRecord] {
-        guard let importGroupID = importGroupID(for: date) else { return [] }
-        return songRecords(for: importGroupID)
     }
 
     // MARK: History

@@ -31,11 +31,6 @@ struct DDRAnalyticsView: View {
     @State var isOverviewCollapsed: Bool = false
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.overviewKey) var isOverviewVisible: Bool
 
-    let cardColumns = [
-        GridItem(.flexible(), spacing: DesignMetrics.gap),
-        GridItem(.flexible(), spacing: DesignMetrics.gap)
-    ]
-
     var body: some View {
         VStack(spacing: DesignMetrics.sectionGap) {
             if isOverviewVisible {

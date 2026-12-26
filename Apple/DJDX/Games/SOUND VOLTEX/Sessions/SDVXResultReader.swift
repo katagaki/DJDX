@@ -192,7 +192,6 @@ enum SDVXResultReader {
 
     private struct StackedBand {
         let label: String
-        let image: CGImage
         let normalizedRect: CGRect
         let splitMinY: CGFloat
         let splitMaxY: CGFloat
@@ -236,7 +235,7 @@ enum SDVXResultReader {
             let splitMaxY = index == crops.count - 1 ? 1.0 : (CGFloat(y + crop.height) + CGFloat(pad) * 0.5) / totalH
             let normRect = CGRect(x: CGFloat(pad) / totalW, y: minY,
                                   width: CGFloat(crop.width) / totalW, height: maxY - minY)
-            bands.append(StackedBand(label: label, image: crop, normalizedRect: normRect,
+            bands.append(StackedBand(label: label, normalizedRect: normRect,
                                      splitMinY: splitMinY, splitMaxY: splitMaxY))
             y += crop.height + pad
         }

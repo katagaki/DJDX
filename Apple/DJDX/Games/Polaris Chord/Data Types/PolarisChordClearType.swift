@@ -1,7 +1,6 @@
 import SwiftUI
 
 enum PolarisChordClearType: String, Codable {
-    case all = "Shared.All"
     case allPerfect = "ALL PERFECT"
     case fullCombo = "FULL COMBO"
     case success = "SUCCESS"
@@ -35,7 +34,6 @@ enum PolarisChordClearType: String, Codable {
 
     var abbreviation: String {
         switch self {
-        case .all: return "ALL"
         case .allPerfect: return "AP"
         case .fullCombo: return "FC"
         case .success: return "CLEAR"

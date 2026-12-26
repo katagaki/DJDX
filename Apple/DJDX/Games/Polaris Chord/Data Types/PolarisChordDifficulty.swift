@@ -2,7 +2,6 @@ import SwiftUI
 import UIKit
 
 enum PolarisChordDifficulty: String, Codable, CaseIterable {
-    case all = "Shared.All"
     case easy = "EASY"
     case normal = "NORMAL"
     case hard = "HARD"
@@ -27,7 +26,6 @@ enum PolarisChordDifficulty: String, Codable, CaseIterable {
 
     var abbreviation: String {
         switch self {
-        case .all: return "ALL"
         case .easy: return "ESY"
         case .normal: return "NOR"
         case .hard: return "HRD"

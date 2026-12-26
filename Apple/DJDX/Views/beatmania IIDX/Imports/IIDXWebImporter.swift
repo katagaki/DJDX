@@ -59,7 +59,6 @@ struct WebViewForImporter: UIViewRepresentable, @preconcurrency UpdateScoreDataD
     @Binding var didImportSucceed: Bool
     @Binding var didWebImportSucceed: Bool
     @Binding var autoImportFailedReason: ImportFailedReason?
-    @State var observers = [NSKeyValueObservation]()
 
     let loadingState: WebImporterLoadingState
 
@@ -178,7 +177,6 @@ class CoordinatorForImporter: NSObject, WKNavigationDelegate {
     var hasStartedExtraction: Bool = false
     var hasResolved: Bool = false
     var watchdog: Task<Void, Never>?
-    weak var activeWebView: WKWebView?
     var pendingScoreCSV: String?
 
     init(
@@ -218,7 +216,6 @@ class CoordinatorForImporter: NSObject, WKNavigationDelegate {
             if urlString.starts(with: self.source.downloadPageURL().absoluteString) {
                 webView.layer.opacity = 0.0
                 webView.isUserInteractionEnabled = false
-                self.activeWebView = webView
                 if !self.hasStartedExtraction {
                     self.hasStartedExtraction = true
                     self.startExtractionWatchdog()
@@ -256,9 +253,6 @@ class CoordinatorForImporter: NSObject, WKNavigationDelegate {
                         await self.delegate.importTowerData(using: towerCSV)
                         self.resolveSuccess(with: self.pendingScoreCSV ?? towerCSV)
                     }
-                } else if self.importMode == .tower {
-                    self.resolveFailure(with: Self.failureReason(forSentinel:
-                        (value?.hasPrefix("ERR:") ?? false) ? String(value!.dropFirst(4)) : "empty"))
                 } else {
                     self.resolveSuccess(with: self.pendingScoreCSV ?? "")
                 }

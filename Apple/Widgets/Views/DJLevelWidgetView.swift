@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 import WidgetKit
 
@@ -19,7 +18,6 @@ struct DJLevelWidget: Widget {
 }
 
 struct DJLevelWidgetView: View {
-    @Environment(\.widgetFamily) var family
     let entry: DJLevelEntry
 
     var selectedLevel: Int {

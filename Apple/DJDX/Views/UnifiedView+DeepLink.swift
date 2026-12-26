@@ -26,7 +26,7 @@ extension UnifiedView {
             isPresentingImport = false
             let type = value(for: "type")?.lowercased()
             let game = value(for: "game")?.lowercased()
-            guard let game, let target = Self.game(named: game), target.isAvailable else { return }
+            guard let game, let target = Self.game(named: game) else { return }
             if type == "detail" {
                 guard let songName = value(for: "songName"), !songName.isEmpty else { return }
                 let reference = ChartReference(game: target,

@@ -146,7 +146,6 @@ struct RewindAnalyzer: Sendable {
             activeMonths: Set(groupsInYear.map { calendar.component(.month, from: $0.date) }),
             firstImportDate: firstGroup.date,
             lastImportDate: lastGroup.date,
-            hasBaseline: preYearGroup != nil,
             lampUpgradeCount: lampUpgrades.count,
             newClearCount: newClearCount,
             lampsByType: Self.counts(of: lampUpgrades.map(\.chart), by: \.lamp, rank: \.lampRank),
@@ -225,8 +224,7 @@ struct RewindAnalyzer: Sendable {
             keys: entries.reduce(0) { $0 + $1.keyCount },
             scratches: entries.reduce(0) { $0 + $1.scratchCount },
             activeDays: notesPerDay.count,
-            busiestDay: busiest?.key,
-            busiestDayNotes: busiest?.value ?? 0
+            busiestDay: busiest?.key
         )
     }
 

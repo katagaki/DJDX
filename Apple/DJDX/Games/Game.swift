@@ -57,12 +57,6 @@ enum Game: Int, Codable, CaseIterable, Identifiable {
         return colorScheme == .dark ? colors.reversed() : colors
     }
 
-    var isAvailable: Bool {
-        switch self {
-        case .iidxArcade, .iidxInfinitas, .soundVoltex, .polarisChord, .danceDanceRevolution: true
-        }
-    }
-
     // IIDX AC and INFINITAS share the same data structure (SP/DP, 5 difficulties, EX score).
     var isIIDXFamily: Bool {
         switch self {
@@ -102,15 +96,5 @@ enum Game: Int, Codable, CaseIterable, Identifiable {
     // The qpro + notes radar profile section is IIDX-AC-only for now.
     var supportsProfile: Bool {
         self == .iidxArcade
-    }
-
-    var databaseFileName: String {
-        switch self {
-        case .iidxArcade: "PlayData.db"
-        case .soundVoltex: "PlayDataSDVX.db"
-        case .iidxInfinitas: "PlayDataInfinitas.db"
-        case .polarisChord: "PlayDataPolarisChord.db"
-        case .danceDanceRevolution: "PlayDataDDR.db"
-        }
     }
 }

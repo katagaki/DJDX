@@ -1,11 +1,10 @@
 import SwiftUI
 
 struct SDVXVolforceSuggestionRow: View {
-    var namespace: Namespace.ID
     let suggestion: SDVXVolforceSuggestion
 
     var body: some View {
-        var row = SDVXScoreRow(namespace: namespace, record: suggestion.record) {
+        var row = SDVXScoreRow(record: suggestion.record) {
             AnalyticsSuggestionTarget {
                 Text(verbatim: suggestion.targetGrade)
                     .fontWidth(.expanded)

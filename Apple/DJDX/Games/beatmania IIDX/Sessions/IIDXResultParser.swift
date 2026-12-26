@@ -810,14 +810,6 @@ enum IIDXResultParser {
         guard mapped.allSatisfy({ $0.isNumber }), let value = Int(mapped) else { return nil }
         return (1...12).contains(value) ? value : nil
     }
-
-    private static func normalize(_ text: String) -> String {
-        text.uppercased()
-            .replacingOccurrences(of: " ", with: "")
-            .replacingOccurrences(of: "-", with: "")
-            .replacingOccurrences(of: ":", with: "")
-            .replacingOccurrences(of: "\n", with: "")
-    }
 }
 
 extension IIDXResultParser {

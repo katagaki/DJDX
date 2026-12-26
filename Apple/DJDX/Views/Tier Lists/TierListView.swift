@@ -144,7 +144,7 @@ struct TierListView: View {
         ToolbarItem(placement: .bottomBar) {
             Menu {
                 Picker("TierList.Game", selection: $game) {
-                    ForEach(Game.allCases.filter(\.isAvailable)) { game in
+                    ForEach(Game.allCases) { game in
                         if let iconResource = game.iconResource {
                             Label {
                                 Text(game.shortName)

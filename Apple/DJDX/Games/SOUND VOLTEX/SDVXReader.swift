@@ -51,14 +51,6 @@ actor SDVXReader {
         return closestID
     }
 
-    func allImportDates() -> [Date] {
-        guard let database = try? DB.shared.getReadConnection() else { return [] }
-        let query = DB.importGroupTable.order(DB.igImportDate.desc)
-        return (try? database.prepare(query).map {
-            Date(timeIntervalSince1970: $0[DB.igImportDate])
-        }) ?? []
-    }
-
     func allImportGroups() -> [SDVXImportGroupInfo] {
         guard let database = try? DB.shared.getReadConnection() else { return [] }
         let query = DB.importGroupTable.order(DB.igImportDate.desc)
@@ -84,11 +76,6 @@ actor SDVXReader {
             .filter(DB.srImportGroupID == importGroupID)
             .order(DB.srTitle.asc)
         return (try? database.prepare(query).map { Self.songRecord(from: $0) }) ?? []
-    }
-
-    func latestSongRecords() -> [SDVXSongRecord] {
-        guard let importGroupID = latestImportGroupID() else { return [] }
-        return songRecords(for: importGroupID)
     }
 
     func latestSongRecords(for version: SDVXVersion, includeUnplayedCatalog: Bool = false) -> [SDVXSongRecord] {

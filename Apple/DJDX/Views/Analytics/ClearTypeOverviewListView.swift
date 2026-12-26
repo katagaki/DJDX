@@ -17,8 +17,7 @@ struct ClearTypeOverviewListView: View {
         List {
             Section {
                 OverviewClearTypeOverallGraph(
-                    graphData: $graphData,
-                    isInteractive: true
+                    graphData: $graphData
                 )
                 .chartLegend(.hidden)
                 .frame(height: 280.0)

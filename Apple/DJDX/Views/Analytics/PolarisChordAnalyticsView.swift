@@ -40,11 +40,6 @@ struct PolarisChordAnalyticsView: View {
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.overviewKey) var isOverviewVisible: Bool
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.lastPlayKey) var isLastPlayVisible: Bool
 
-    let cardColumns = [
-        GridItem(.flexible(), spacing: DesignMetrics.gap),
-        GridItem(.flexible(), spacing: DesignMetrics.gap)
-    ]
-
     var body: some View {
         VStack(spacing: DesignMetrics.sectionGap) {
             if isOverviewVisible {
@@ -212,10 +207,6 @@ struct PolarisChordAnalyticsView: View {
     func lastPlayCountCard(for cardType: PolarisChordAnalyticsCard) -> some View {
         let count = lastPlayCount(for: cardType)
         CountTile(count: count, title: cardType.titleText, railColor: cardType.iconColor)
-    }
-
-    var cardCornerRadius: CGFloat {
-        return 20.0
     }
 
     func lastPlayCount(for cardType: PolarisChordAnalyticsCard) -> Int {

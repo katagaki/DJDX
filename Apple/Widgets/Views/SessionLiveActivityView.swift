@@ -146,15 +146,13 @@ struct SessionResultLabel: View {
     var clearType: String?
     var score: Int?
     var isSoundVoltex: Bool = false
-    var alignment: HorizontalAlignment = .leading
     var detailLayout: SessionResultDetailLayout = .inline
     var titleSpacing: CGFloat = 3.0
     var titleSize: CGFloat = 17.0
-    var rankSize: CGFloat = 15.0
     var detailSize: CGFloat = 12.0
 
     var body: some View {
-        VStack(alignment: alignment, spacing: titleSpacing) {
+        VStack(alignment: .leading, spacing: titleSpacing) {
             Text(verbatim: title)
                 .font(.system(size: titleSize, weight: isSoundVoltex ? .bold : .heavy))
                 .fontWidth(isSoundVoltex ? .standard : .compressed)
@@ -170,9 +168,6 @@ struct SessionResultLabel: View {
 
     private var inlineDetails: some View {
         HStack(spacing: 6.0) {
-            if let rank {
-                RankText(rank: rank, isSoundVoltex: isSoundVoltex, size: rankSize)
-            }
             if let clearType {
                 Text(verbatim: clearTypeAbbreviation(clearType))
                     .font(.playline(size: detailSize, weight: .bold, width: .expanded))

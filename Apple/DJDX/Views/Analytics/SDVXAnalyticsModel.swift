@@ -12,9 +12,6 @@ final class SDVXAnalyticsModel {
     // Counts per integer level (4...20)
     var clearTypePerLevel: [Int: OrderedDictionary<String, Int>] = [:]
 
-    var totalCharts: Int = 0
-    var totalPlays: Int = 0
-    var volforce: Double = 0.0
     var volforceSuggestions: [SDVXVolforceSuggestion] = []
     var volforceHistory: [TrendPoint] = []
 
@@ -57,7 +54,6 @@ final class SDVXAnalyticsModel {
         var clearByDiff: [SDVXDifficulty: OrderedDictionary<String, Int>] = [:]
         var gradeByDiff: [SDVXDifficulty: OrderedDictionary<String, Int>] = [:]
         var clearByLevel: [Int: OrderedDictionary<String, Int>] = [:]
-        var plays = 0
 
         let clearKeys = SDVXClearType.sortedStringsWithoutNoPlay
         let gradeKeys = SDVXGrade.sortedStrings
@@ -70,7 +66,6 @@ final class SDVXAnalyticsModel {
         }
 
         for record in records {
-            plays += record.playCount
             let difficulty = record.difficultyEnum
             // Group all infinite-tier charts under .infinite for the per-category view
             let category: SDVXDifficulty = difficulty.isInfiniteTier ? .infinite : difficulty
@@ -94,7 +89,6 @@ final class SDVXAnalyticsModel {
             }
         }
 
-        let computedVolforce = SDVXVolforce.total(allRecords)
         let computedVolforceHistory = await fetcher.volforceHistory(for: version)
 
         let lastPlay = await computeLastPlay(version: version, filters: filters)
@@ -103,9 +97,6 @@ final class SDVXAnalyticsModel {
             self.clearTypePerDifficulty = clearByDiff
             self.gradePerDifficulty = gradeByDiff
             self.clearTypePerLevel = clearByLevel
-            self.totalCharts = records.count
-            self.totalPlays = plays
-            self.volforce = computedVolforce
             self.volforceSuggestions = SDVXVolforce.suggestions(allRecords: allRecords, candidates: records)
             self.volforceHistory = computedVolforceHistory
             self.newClears = lastPlay.clears

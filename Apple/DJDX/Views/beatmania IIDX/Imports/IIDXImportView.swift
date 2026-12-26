@@ -5,8 +5,6 @@ struct IIDXImportView: View {
 
     @Environment(\.openURL) var openURL
     @Environment(\.colorScheme) var colorScheme: ColorScheme
-    @Environment(\.verticalSizeClass) var verticalSizeClass: UserInterfaceSizeClass?
-    @Environment(\.horizontalSizeClass) var horizontalSizeClass: UserInterfaceSizeClass?
 
     @Environment(\.dismiss) var dismiss
 
@@ -245,14 +243,10 @@ struct IIDXImportView: View {
                         Button("Importer.CSV.Backup.Button", systemImage: "folder.badge.gearshape") {
                             let documentsUrl = FileManager.default.urls(for: .documentDirectory,
                                                                         in: .userDomainMask).first!
-#if targetEnvironment(macCatalyst)
-                            UIApplication.shared.open(documentsUrl)
-#else
                             if let sharedUrl = URL(string: "shareddocuments://\(documentsUrl.path)"),
                                UIApplication.shared.canOpenURL(sharedUrl) {
                                 UIApplication.shared.open(sharedUrl)
                             }
-#endif
                         }
                     } header: {
                         Text("Importer.CSV.Backup.Description")

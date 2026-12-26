@@ -2,7 +2,6 @@ import SwiftUI
 
 // Maps to the クリアランク column in the SDVX CSV.
 enum SDVXClearType: String, Codable {
-    case all = "Shared.All"
     case played = "PLAYED"
     case complete = "COMPLETE"
     case excessive = "EXCESSIVE COMPLETE"
@@ -45,7 +44,6 @@ enum SDVXClearType: String, Codable {
 
     var abbreviation: String {
         switch self {
-        case .all: return "ALL"
         case .played: return "PLAY"
         case .complete: return "COMP"
         case .excessive: return "EXC"

@@ -1269,40 +1269,6 @@
     " " : {
       "shouldTranslate" : false
     },
-    "[%@](https://bemaniwiki.com)" : {
-      "shouldTranslate" : false
-    },
-    "[%@](https://bm2dx.com/IIDX/notes_radar/)" : {
-      "shouldTranslate" : false
-    },
-    "[%@](https://sdvx.in)" : {
-      "shouldTranslate" : false
-    },
-    "[%@](https://textage-chart-viewer.vercel.app)" : {
-      "shouldTranslate" : false
-    },
-    "[%@](https://textage.cc)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[%@](https://textage.cc)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[%@](https://textage.cc)"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[%@](https://textage.cc)"
-          }
-        }
-      }
-    },
     "%lld" : {
       "shouldTranslate" : false
     },

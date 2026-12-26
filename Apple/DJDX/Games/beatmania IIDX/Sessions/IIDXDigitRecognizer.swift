@@ -20,8 +20,6 @@ enum IIDXDigitRecognizer {
         return try? VNCoreMLModel(for: model)
     }()
 
-    static var isAvailable: Bool { vnModel != nil }
-
     static func recognize(cgImage: CGImage) async -> Int? {
         guard let vnModel else { return nil }
         let candidates = ((try? await run(vnModel: vnModel, image: cgImage)) ?? [])

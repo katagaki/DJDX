@@ -69,10 +69,6 @@ actor IIDXReader {
         return groups.last(where: { $0.importDate <= selectedDate })
     }
 
-    func importGroupID(for selectedDate: Date) -> String? {
-        importGroup(for: selectedDate)?.id
-    }
-
     func allImportGroups() -> [ImportGroup] {
         guard let database = try? IIDXPlayDataDatabase.current.getReadConnection() else { return [] }
         let query = IIDXPlayDataDatabase.importGroupTable.order(IIDXPlayDataDatabase.igImportDate.asc)
@@ -698,28 +694,6 @@ actor IIDXReader {
         )
     }
 
-    func fetchAllChartRadarData() -> [ChartRadarData] {
-        guard let database = try? BM2DXDatabase.shared.getReadConnection() else { return [] }
-        let col = BM2DXDatabase.self
-        let query = col.notesRadarTable.filter(Self.hasRadarValues).order(col.nrTitle.asc)
-        return (try? database.prepare(query).map { row in
-            ChartRadarData(
-                title: row[col.nrTitle],
-                playType: row[col.nrPlayType],
-                difficulty: row[col.nrDifficulty],
-                noteCount: row[col.nrNoteCount],
-                radarData: RadarData(
-                    notes: row[col.nrNotes],
-                    chord: row[col.nrChord],
-                    peak: row[col.nrPeak],
-                    charge: row[col.nrCharge],
-                    scratch: row[col.nrScratch],
-                    soflan: row[col.nrSoflan]
-                )
-            )
-        }) ?? []
-    }
-
     func hasSessionSongNames() -> Bool {
         if bemaniWikiSongCount() > 0 { return true }
         guard let database = try? IIDXPlayDataDatabase.shared.getReadConnection() else { return false }
@@ -767,11 +741,6 @@ actor IIDXReader {
             dpAnother: row[col.chartDPAnother],
             dpLeggendaria: row[col.chartDPLeggendaria]
         )
-    }
-
-    func textageChartViewerChartCount() -> Int {
-        guard let database = try? TextageChartViewerDatabase.shared.getReadConnection() else { return 0 }
-        return (try? database.scalar(TextageChartViewerDatabase.chartTable.count)) ?? 0
     }
 
     func textageChartViewerChart(title: String) -> TextageChartViewerChart? {

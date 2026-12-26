@@ -93,10 +93,6 @@ final class IIDXSong: Equatable, @unchecked Sendable {
     static func == (lhs: IIDXSong, rhs: IIDXSong) -> Bool {
         return lhs.title == rhs.title
     }
-
-    static func == (lhs: IIDXSong, rhs: IIDXSongRecord) -> Bool {
-        return lhs.title == rhs.title
-    }
 }
 
 struct IIDXSongLevels: Sendable {

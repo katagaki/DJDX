@@ -3,18 +3,16 @@ import SwiftUI
 
 struct ChartScoreSnippet: View {
 
-    @Namespace var namespace
-
     let entry: ChartEntry
 
     var body: some View {
         Group {
             switch entry.record {
             case .iidx(let record, let level):
-                IIDXScoreRow(namespace: namespace, songRecord: record, level: level,
+                IIDXScoreRow(songRecord: record, level: level,
                              score: record.score(for: level) ?? IIDXLevelScore())
             case .sdvx(let record):
-                SDVXScoreRow(namespace: namespace, record: record)
+                SDVXScoreRow(record: record)
             case .ddr(let record):
                 DDRScoreRow(record: record)
             case .polarisChord(let record):

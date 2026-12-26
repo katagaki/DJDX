@@ -39,10 +39,6 @@ struct CardReorderDropDelegate: DropDelegate {
             )
         }
     }
-
-    func dropExited(info _: DropInfo) {
-        // No cleanup needed when a drag leaves this target
-    }
 }
 
 struct PerLevelCardID: Codable, Hashable {
@@ -101,9 +97,5 @@ struct PerLevelCardReorderDropDelegate: DropDelegate {
                 toOffset: toIndex > fromIndex ? toIndex + 1 : toIndex
             )
         }
-    }
-
-    func dropExited(info _: DropInfo) {
-        // No cleanup needed when a drag leaves this target
     }
 }

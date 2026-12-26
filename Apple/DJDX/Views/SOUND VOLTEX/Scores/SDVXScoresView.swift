@@ -245,7 +245,7 @@ struct SDVXScoresView<Header: View>: View {
 
     func scoreRow(_ record: SDVXSongRecord) -> some View {
         let baseline = provisional[SDVXUnifiedScores.key(for: record)]
-        return SDVXScoreRow(namespace: sdvxNamespace, record: record) {
+        return SDVXScoreRow(record: record) {
             if let baseline {
                 HStack(spacing: 4.0) {
                     Image(systemName: "camera.fill")

@@ -26,7 +26,6 @@ struct IIDXScoresView<Header: View>: View {
     @State var songRecordClearRates: [IIDXSongRecord: [IIDXLevel: Float]] = [:]
 
     @State var songCompactTitles: [String: IIDXSong] = [:]
-    @State var songNoteCounts: [String: IIDXNoteCount] = [:]
 
     @State var searchTerm: String = ""
     @State var searchResults: [IIDXSongRecord]?
@@ -270,7 +269,6 @@ struct IIDXScoresView<Header: View>: View {
     func scoreRow(_ entry: SongLevelEntry) -> some View {
         let baseline = provisional[entry.songRecord.titleCompact()]?[entry.level]
         var row = IIDXScoreRow(
-            namespace: scoresNamespace,
             songRecord: entry.songRecord,
             level: entry.level,
             score: entry.score,

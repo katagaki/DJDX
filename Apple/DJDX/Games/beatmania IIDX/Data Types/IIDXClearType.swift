@@ -1,7 +1,6 @@
 import SwiftUI
 
 enum IIDXClearType: String, Codable {
-    case all = "Shared.All"
     case fullComboClear = "FULLCOMBO CLEAR"
     case clear = "CLEAR"
     case easyClear = "EASY CLEAR"
@@ -81,10 +80,6 @@ enum IIDXClearType: String, Codable {
 
     static var chartColorDomain: [String] {
         sortedStrings
-    }
-
-    static var chartColorRange: [Color] {
-        sortedStrings.map { color(for: $0) }
     }
 
     static func chartColorRange(phase: Double) -> [Color] {

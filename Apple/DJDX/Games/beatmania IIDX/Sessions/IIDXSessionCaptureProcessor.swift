@@ -74,7 +74,6 @@ actor IIDXSessionCaptureProcessor {
                 }
                 regions = try await IIDXResultReader.detect(imageData: imageData)
             }
-            IIDXSessionImageStore.shared.writeRecognizedText(recognizedText(from: regions), id: playID)
             let parse = IIDXResultParser.heal(IIDXResultParser.parse(regions: regions, songs: await songs))
             play.apply(parse)
             play.processedAt = .now
@@ -106,22 +105,6 @@ actor IIDXSessionCaptureProcessor {
         }
         database.updatePlay(play)
         notify(play.id)
-    }
-
-    private static let titleRegionLabels: Set<String> = ["song_title", "song_artist"]
-
-    private func recognizedText(from regions: [DetectedRegion]) -> RecognizedTextResult {
-        func box(_ region: DetectedRegion) -> RecognizedTextBox {
-            RecognizedTextBox(
-                text: region.text.replacingOccurrences(of: "\n", with: " "),
-                originX: region.box.minX, originY: region.box.minY,
-                width: region.box.width, height: region.box.height
-            )
-        }
-        return RecognizedTextResult(
-            numeric: regions.filter { !Self.titleRegionLabels.contains($0.label) }.map(box),
-            title: regions.filter { Self.titleRegionLabels.contains($0.label) }.map(box)
-        )
     }
 
     private func currentSongCandidates() async -> [IIDXSongCandidate] {

@@ -351,7 +351,7 @@ struct AnalyticsView: View {
             }
         case .suggestion(let cardID):
             if !isEditing {
-                IIDXSuggestionsSection(model: model, cardID: cardID, analyticsNamespace: analyticsNamespace)
+                IIDXSuggestionsSection(model: model, cardID: cardID)
             }
         }
     }

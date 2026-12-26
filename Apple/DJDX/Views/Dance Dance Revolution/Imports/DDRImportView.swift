@@ -1,4 +1,3 @@
-import Komponents
 import SwiftUI
 
 struct DDRImportView: View {
@@ -6,8 +5,6 @@ struct DDRImportView: View {
     @Environment(\.dismiss) var dismiss
 
     @State var importProgress = ProgressReporter()
-
-    @AppStorage(wrappedValue: DDRVersion.world, "Global.DDR.Version") var ddrVersion: DDRVersion
 
     @State var importPath = NavigationPath()
     @State var importToDate: Date = .now

@@ -5,7 +5,6 @@ struct IIDXSuggestionsSection: View {
 
     @Bindable var model: AnalyticsModel
     let cardID: AnalyticsSuggestionCardID
-    var analyticsNamespace: Namespace.ID
 
     @AppStorage(wrappedValue: .single, "ScoresView.PlayTypeFilter") var playTypeToShow: IIDXPlayType
     @AppStorage(wrappedValue: IIDXVersion.zinrai, "Global.IIDX.Version") var iidxVersion: IIDXVersion
@@ -83,8 +82,7 @@ struct IIDXSuggestionsSection: View {
                     ScoresPath.scoreViewer(songRecord: suggestion.songRecord, initialLevel: suggestion.level)
                 )
             } row: { suggestion in
-                IIDXClearLampSuggestionRow(namespace: analyticsNamespace, suggestion: suggestion,
-                                           targetClearType: target)
+                IIDXClearLampSuggestionRow(suggestion: suggestion)
             }
         } else {
             switch cardID {
@@ -94,7 +92,7 @@ struct IIDXSuggestionsSection: View {
                         ScoresPath.scoreViewer(songRecord: suggestion.songRecord, initialLevel: suggestion.level)
                     )
                 } row: { suggestion in
-                    IIDXDJLevelSuggestionRow(namespace: analyticsNamespace, suggestion: suggestion)
+                    IIDXDJLevelSuggestionRow(suggestion: suggestion)
                 }
             case .iidxNotPlayedRecently:
                 AnalyticsSuggestionPreviewRows(items: model.longUnplayedSuggestions) { suggestion in
@@ -102,7 +100,7 @@ struct IIDXSuggestionsSection: View {
                         ScoresPath.scoreViewer(songRecord: suggestion.songRecord, initialLevel: suggestion.level)
                     )
                 } row: { suggestion in
-                    IIDXUnplayedSuggestionRow(namespace: analyticsNamespace, suggestion: suggestion)
+                    IIDXUnplayedSuggestionRow(suggestion: suggestion)
                 }
             default:
                 EmptyView()
@@ -114,11 +112,10 @@ struct IIDXSuggestionsSection: View {
 // MARK: - Rows
 
 struct IIDXDJLevelSuggestionRow: View {
-    var namespace: Namespace.ID
     let suggestion: IIDXDJLevelSuggestion
 
     var body: some View {
-        var row = IIDXScoreRow(namespace: namespace, songRecord: suggestion.songRecord, level: suggestion.level,
+        var row = IIDXScoreRow(songRecord: suggestion.songRecord, level: suggestion.level,
                                score: suggestion.score, scoreRate: suggestion.scoreRate) {
             AnalyticsSuggestionTarget(isInline: true) {
                 IIDXMetallicText.djLevel(suggestion.targetDJLevel)
@@ -136,14 +133,11 @@ struct IIDXDJLevelSuggestionRow: View {
 }
 
 struct IIDXClearLampSuggestionRow: View {
-    var namespace: Namespace.ID
     let suggestion: IIDXChartSuggestion
-    let targetClearType: IIDXClearType
 
     var body: some View {
-        var row = IIDXScoreRow(namespace: namespace, songRecord: suggestion.songRecord, level: suggestion.level,
-                               score: suggestion.score, scoreRate: suggestion.scoreRate) {
-        }
+        var row = IIDXScoreRow(songRecord: suggestion.songRecord, level: suggestion.level,
+                               score: suggestion.score, scoreRate: suggestion.scoreRate)
         row.showsGenre = false
         row.showsMetadata = false
         row.verticalPadding = 5.0
@@ -152,11 +146,10 @@ struct IIDXClearLampSuggestionRow: View {
 }
 
 struct IIDXUnplayedSuggestionRow: View {
-    var namespace: Namespace.ID
     let suggestion: IIDXChartSuggestion
 
     var body: some View {
-        var row = IIDXScoreRow(namespace: namespace, songRecord: suggestion.songRecord, level: suggestion.level,
+        var row = IIDXScoreRow(songRecord: suggestion.songRecord, level: suggestion.level,
                                score: suggestion.score, scoreRate: suggestion.scoreRate)
         row.showsGenre = false
         row.showsScore = false

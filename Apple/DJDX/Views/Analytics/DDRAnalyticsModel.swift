@@ -10,7 +10,6 @@ final class DDRAnalyticsModel {
     var clearTypePerLevel: [Int: OrderedDictionary<String, Int>] = [:]
     var rankPerLevel: [Int: OrderedDictionary<String, Int>] = [:]
 
-    var totalCharts: Int = 0
     var flareSkillSuggestions: [DDRFlareSkillSuggestion] = []
     var flareSkillHistory: [TrendPoint] = []
 
@@ -71,7 +70,6 @@ final class DDRAnalyticsModel {
             }
         }
 
-        let chartCount = records.count
         let suggestions = DDRFlareSkill.suggestions(allRecords: styleRecords, candidates: records)
         let computedFlareSkillHistory = await fetcher.flareSkillHistory(for: version, style: style)
 
@@ -80,7 +78,6 @@ final class DDRAnalyticsModel {
             self.rankPerDifficulty = rankByDiff
             self.clearTypePerLevel = clearByLevel
             self.rankPerLevel = rankByLevel
-            self.totalCharts = chartCount
             self.flareSkillSuggestions = suggestions
             self.flareSkillHistory = computedFlareSkillHistory
             self.dataState = .presenting

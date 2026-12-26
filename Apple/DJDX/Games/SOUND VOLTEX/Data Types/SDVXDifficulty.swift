@@ -3,7 +3,6 @@ import UIKit
 
 // Maps to the 難易度 column in the SDVX CSV.
 enum SDVXDifficulty: String, Codable, CaseIterable {
-    case all = "Shared.All"
     case novice = "NOVICE"
     case advanced = "ADVANCED"
     case exhaust = "EXHAUST"
@@ -24,7 +23,6 @@ enum SDVXDifficulty: String, Codable, CaseIterable {
 
     var abbreviation: String {
         switch self {
-        case .all: return "ALL"
         case .novice: return "NOV"
         case .advanced: return "ADV"
         case .exhaust: return "EXH"

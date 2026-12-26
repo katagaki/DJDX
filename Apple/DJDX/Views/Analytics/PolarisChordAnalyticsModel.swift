@@ -12,8 +12,6 @@ final class PolarisChordAnalyticsModel {
     // Counts per integer level
     var clearTypePerLevel: [Int: OrderedDictionary<String, Int>] = [:]
 
-    var totalCharts: Int = 0
-
     // "前回のプレー" (Last Play): improvements between the latest two import groups.
     var newHighScores: [PolarisChordNewHighScoreEntry] = []
     var newClears: [String: [PolarisChordNewClearEntry]] = [:]   // key = PolarisChordClearType.rawValue
@@ -86,7 +84,6 @@ final class PolarisChordAnalyticsModel {
             self.clearTypePerDifficulty = clearByDiff
             self.gradePerDifficulty = gradeByDiff
             self.clearTypePerLevel = clearByLevel
-            self.totalCharts = records.count
             self.newClears = lastPlay.clears
             self.newHighScores = lastPlay.highScores
             self.newGrades = lastPlay.grades

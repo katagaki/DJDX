@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 import WidgetKit
 
@@ -19,7 +18,6 @@ struct ClearTypeWidget: Widget {
 }
 
 struct ClearTypeWidgetView: View {
-    @Environment(\.widgetFamily) var family
     let entry: ClearTypeEntry
 
     var selectedLevel: Int {

@@ -15,8 +15,6 @@ enum IIDXRankRecognizer {
         return try? VNCoreMLModel(for: model)
     }()
 
-    static var isAvailable: Bool { vnModel != nil }
-
     static func classify(cgImage: CGImage) async -> String? {
         guard let vnModel else { return nil }
         guard let prediction = try? await run(vnModel: vnModel, image: cgImage),

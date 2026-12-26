@@ -3,19 +3,6 @@ import ImageIO
 import UIKit
 import UniformTypeIdentifiers
 
-struct RecognizedTextBox: Codable, Sendable {
-    let text: String
-    let originX: Double
-    let originY: Double
-    let width: Double
-    let height: Double
-}
-
-struct RecognizedTextResult: Codable, Sendable {
-    var numeric: [RecognizedTextBox]
-    var title: [RecognizedTextBox]
-}
-
 final class IIDXSessionImageStore: @unchecked Sendable {
     static let shared = IIDXSessionImageStore()
 
@@ -140,19 +127,6 @@ final class IIDXSessionImageStore: @unchecked Sendable {
         let fallback = inFlightImages[filename]
         lock.unlock()
         return fallback
-    }
-
-    func writeRecognizedText(_ result: RecognizedTextResult, id: String) {
-        guard let data = try? JSONEncoder().encode(result) else { return }
-        try? data.write(to: ocrJSONURL(id: id), options: .atomic)
-    }
-
-    func recognizedText(id: String) -> RecognizedTextResult? {
-        guard let data = try? Data(contentsOf: ocrJSONURL(id: id)),
-              let result = try? JSONDecoder().decode(RecognizedTextResult.self, from: data) else {
-            return nil
-        }
-        return result
     }
 
     func delete(filename: String) {

@@ -13,8 +13,6 @@ struct IIDXScoreRow<Accessory: View>: View {
     @AppStorage(wrappedValue: false, "ScoresView.LastPlayDateVisible") var isLastPlayDateVisible: Bool
     @AppStorage(wrappedValue: IIDXVersion.zinrai, "Global.IIDX.Version") var iidxVersion: IIDXVersion
 
-    var namespace: Namespace.ID
-
     var songRecord: IIDXSongRecord
     var level: IIDXLevel
     var score: IIDXLevelScore
@@ -28,9 +26,8 @@ struct IIDXScoreRow<Accessory: View>: View {
     var isAccessoryInline: Bool = false
     var verticalPadding: CGFloat = 8.0
 
-    init(namespace: Namespace.ID, songRecord: IIDXSongRecord, level: IIDXLevel, score: IIDXLevelScore,
+    init(songRecord: IIDXSongRecord, level: IIDXLevel, score: IIDXLevelScore,
          scoreRate: Float? = nil, scoreDelta: Int? = nil, @ViewBuilder accessory: () -> Accessory) {
-        self.namespace = namespace
         self.songRecord = songRecord
         self.level = level
         self.score = score
@@ -159,9 +156,9 @@ struct IIDXScoreRow<Accessory: View>: View {
 }
 
 extension IIDXScoreRow where Accessory == EmptyView {
-    init(namespace: Namespace.ID, songRecord: IIDXSongRecord, level: IIDXLevel, score: IIDXLevelScore,
+    init(songRecord: IIDXSongRecord, level: IIDXLevel, score: IIDXLevelScore,
          scoreRate: Float? = nil, scoreDelta: Int? = nil) {
-        self.init(namespace: namespace, songRecord: songRecord, level: level, score: score,
+        self.init(songRecord: songRecord, level: level, score: score,
                   scoreRate: scoreRate, scoreDelta: scoreDelta) { EmptyView() }
     }
 }

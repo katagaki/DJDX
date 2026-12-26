@@ -78,19 +78,6 @@ enum SDVXAnalyticsCard: String, Codable, Hashable, CaseIterable {
 
     var transitionID: String { "SDVX.\(rawValue)" }
 
-    var systemImage: String {
-        switch self {
-        case .clearBreakdown: return "chart.bar"
-        case .gradeBreakdown: return "chart.bar"
-        case .volforceTrend: return "chart.line.uptrend.xyaxis"
-        case .newHighScores: return "trophy"
-        case .newClearComplete, .newClearExcessive, .newClearMaxxive,
-             .newClearUltimateChain, .newClearPerfectUC: return "checkmark.circle"
-        case .newGradeS, .newGradeAAAPlus, .newGradeAAA,
-             .newGradeAAPlus, .newGradeAA, .newGradeAPlus, .newGradeA: return "crown"
-        }
-    }
-
     var iconColor: Color {
         // NEW RECORD uses the primary color (white/black per appearance).
         if self == .newHighScores { return .primary }
@@ -168,9 +155,5 @@ struct SDVXCardReorderDropDelegate: DropDelegate {
                 toOffset: toIndex > fromIndex ? toIndex + 1 : toIndex
             )
         }
-    }
-
-    func dropExited(info _: DropInfo) {
-        // No cleanup needed when a drag leaves this target
     }
 }

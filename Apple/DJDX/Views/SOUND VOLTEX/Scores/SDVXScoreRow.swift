@@ -2,14 +2,11 @@ import SwiftUI
 
 struct SDVXScoreRow<Accessory: View>: View {
 
-    var namespace: Namespace.ID
-
     var record: SDVXSongRecord
     var accessory: Accessory
     var verticalPadding: CGFloat = 8.0
 
-    init(namespace: Namespace.ID, record: SDVXSongRecord, @ViewBuilder accessory: () -> Accessory) {
-        self.namespace = namespace
+    init(record: SDVXSongRecord, @ViewBuilder accessory: () -> Accessory) {
         self.record = record
         self.accessory = accessory()
     }
@@ -71,7 +68,7 @@ struct SDVXScoreRow<Accessory: View>: View {
 }
 
 extension SDVXScoreRow where Accessory == EmptyView {
-    init(namespace: Namespace.ID, record: SDVXSongRecord) {
-        self.init(namespace: namespace, record: record) { EmptyView() }
+    init(record: SDVXSongRecord) {
+        self.init(record: record) { EmptyView() }
     }
 }

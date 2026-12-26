@@ -3,7 +3,6 @@ import SwiftUI
 
 struct OnboardingBeforePreview: View {
 
-    @Namespace private var namespace
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignMetrics.sectionGap) {
@@ -11,7 +10,7 @@ struct OnboardingBeforePreview: View {
             AnalyticsGoalCard(progress: OnboardingSample.goal)
             OnboardingPreviewHeader(title: "Analytics.Suggestions.NextDJLevel")
             OnboardingPreviewRows(items: OnboardingSample.suggestions) { sample in
-                var row = IIDXScoreRow(namespace: namespace, songRecord: sample.record, level: sample.level,
+                var row = IIDXScoreRow(songRecord: sample.record, level: sample.level,
                                        score: sample.score, scoreRate: sample.scoreRate) {
                     AnalyticsSuggestionTarget(isInline: true) {
                         IIDXMetallicText.djLevel(sample.target)

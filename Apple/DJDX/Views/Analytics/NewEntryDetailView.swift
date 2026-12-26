@@ -16,7 +16,6 @@ struct NewEntryDetailView<Entry: IIDXNewEntry>: View {
     @AppStorage var sortOrder: SortOrder
     @AppStorage(wrappedValue: true, "ScoresView.BeginnerLevelHidden") var isBeginnerLevelHidden: Bool
 
-    @Namespace private var namespace
 
     @State private var songCompactTitles: [String: IIDXSong] = [:]
     @State private var isLoaded: Bool = false
@@ -129,7 +128,6 @@ struct NewEntryDetailView<Entry: IIDXNewEntry>: View {
                             NavigationLink(value: ScoresPath.scoreViewer(songRecord: entry.songRecord,
                                                                          initialLevel: entry.level)) {
                                 IIDXScoreRow(
-                                    namespace: namespace,
                                     songRecord: entry.songRecord,
                                     level: entry.level,
                                     score: entry.score,
