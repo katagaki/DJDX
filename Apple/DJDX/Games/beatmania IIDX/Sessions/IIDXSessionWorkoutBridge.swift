@@ -297,6 +297,12 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
 
     func endWorkout(session: IIDXPlaySession) {
         let wasTracking = activeSessionID == session.id
+        cancelQueuedTransfers(sessionID: session.id)
+        send(["command": "end", "sessionID": session.id])
+        resolveWorkoutRecord(
+            for: session,
+            watchConfirmed: wasTracking && watchWorkoutConfirmed
+        )
         rearmedSessionIDs.remove(session.id)
         guard wasTracking else { return }
         startTimeout?.cancel()
