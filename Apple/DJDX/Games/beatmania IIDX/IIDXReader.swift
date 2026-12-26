@@ -85,6 +85,23 @@ actor IIDXReader {
         return (try? database.prepare(query).map { Self.importGroup(from: $0) }) ?? []
     }
 
+    func hasAnyImportGroup() -> Bool {
+        [IIDXPlayDataDatabase.shared, .infinitas].contains { playDataDatabase in
+            guard let database = try? playDataDatabase.getReadConnection() else { return false }
+            return ((try? database.scalar(IIDXPlayDataDatabase.importGroupTable.count)) ?? 0) > 0
+        }
+    }
+
+    func importGroupIDs(containing playType: IIDXPlayType) -> Set<String> {
+        let col = IIDXPlayDataDatabase.self
+        let query = col.songRecordTable
+            .select(distinct: col.srImportGroupID)
+            .filter(col.srPlayType == playType.rawValue)
+        guard let database = try? col.current.getReadConnection(),
+              let rows = try? database.prepare(query) else { return [] }
+        return Set(rows.map { $0[col.srImportGroupID] })
+    }
+
     // MARK: Notes Radar
 
     func notesRadar(for importGroupID: String, playType: IIDXPlayType) -> RadarData? {
