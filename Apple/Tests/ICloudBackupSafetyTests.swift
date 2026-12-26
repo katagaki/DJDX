@@ -127,6 +127,7 @@ struct ICloudBackupSafetyTests {
         try zipEntryFileNamesReadsCentralDirectoryDirectly()
         try await restoreDataArchiveFailureLeavesOriginalFilesAndManifestIntact()
         try await restoreContinuesWhenSomePhotosFailToDownloadAndKeepsLocalCopies()
+        try await restoreRetriesMissedPhotosUntilDeadline()
         try await restoreContinuesWhenPhotoCopyFails()
         try await restoreContinuesWhenAllPhotosFailToDownload()
         try await restoreContinuesWhenLegacyImagesArchiveFails()
@@ -416,6 +417,71 @@ struct ICloudBackupSafetyTests {
         expect((observedTimeouts["img2.jpg"] ?? 9999.0) <= 45.0, "Per-image download timeout must be bounded")
         let savedManifest = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: manifestURL))
         expect(Set(savedManifest.keys) == ["img1.jpg"], "Manifest must only record photos downloaded from backup")
+    }
+
+    private static func restoreRetriesMissedPhotosUntilDeadline() async throws {
+        let fm = FileManager.default
+        let root = try makeTempDir("restore-retry-photos")
+        defer { try? fm.removeItem(at: root) }
+
+        let container = root.appendingPathComponent("Container", isDirectory: true)
+        let localImages = container.appendingPathComponent("Sessions/Images", isDirectory: true)
+        try fm.createDirectory(at: localImages, withIntermediateDirectories: true)
+        try Data("original-db".utf8).write(to: container.appendingPathComponent("PlayData.db"))
+        try Data("local-stuck".utf8).write(to: localImages.appendingPathComponent("p03.jpg"))
+
+        let backupDataSource = root.appendingPathComponent("BackupDataSource", isDirectory: true)
+        try fm.createDirectory(at: backupDataSource, withIntermediateDirectories: true)
+        try Data("restored-db".utf8).write(to: backupDataSource.appendingPathComponent("PlayData.db"))
+
+        let backupFolder = root.appendingPathComponent("Backup", isDirectory: true)
+        let remoteImages = backupFolder.appendingPathComponent("Images", isDirectory: true)
+        try fm.createDirectory(at: remoteImages, withIntermediateDirectories: true)
+        try ZipArchive.zip(
+            directoryAt: backupDataSource,
+            to: backupFolder.appendingPathComponent(ICloudBackupManager.dataArchiveName),
+            rootName: ICloudBackupManager.archiveRootName
+        ) { _ in true }
+        try Data("remote-p01".utf8).write(to: remoteImages.appendingPathComponent("p01.jpg"))
+        try Data("remote-p02".utf8).write(to: remoteImages.appendingPathComponent("p02.jpg"))
+        try Data("remote-p03".utf8).write(to: remoteImages.appendingPathComponent("p03.jpg"))
+
+        let lock = NSLock()
+        nonisolated(unsafe) var attempts: [String: Int] = [:]
+        let manifestURL = root.appendingPathComponent("manifest.json")
+        let result = try await ICloudBackupManager.restore(
+            from: backupFolder,
+            to: container,
+            manifestURL: manifestURL,
+            using: fm,
+            ensureDownloaded: { url, _ in
+                let name = url.lastPathComponent
+                if name == ICloudBackupManager.dataArchiveName { return true }
+                let count: Int = lock.withLock {
+                    let next = (attempts[name] ?? 0) + 1
+                    attempts[name] = next
+                    return next
+                }
+                if name == "p01.jpg" { return count >= 2 }
+                if name == "p02.jpg" { return true }
+                return false
+            },
+            perImageTimeout: 60.0,
+            imagesTimeout: 300.0
+        )
+
+        expect(result == ICloudBackupManager.RestoreResult(missingImageCount: 1, failedLegacyImagesArchive: false), "Only photos still missing after retries must be counted")
+        expect(try String(contentsOf: localImages.appendingPathComponent("p01.jpg"), encoding: .utf8) == "remote-p01", "Photo that arrives on a later pass must be restored")
+        expect(try String(contentsOf: localImages.appendingPathComponent("p02.jpg"), encoding: .utf8) == "remote-p02", "Photo that arrives on pass 1 must be restored")
+        expect(try String(contentsOf: localImages.appendingPathComponent("p03.jpg"), encoding: .utf8) == "local-stuck", "Local copy of permanently missing photo must be preserved")
+        let p01Attempts = lock.withLock { attempts["p01.jpg"] ?? 0 }
+        let p02Attempts = lock.withLock { attempts["p02.jpg"] ?? 0 }
+        let p03Attempts = lock.withLock { attempts["p03.jpg"] ?? 0 }
+        expect(p01Attempts == 2, "p01.jpg must be retried until it downloads (attempts: \(p01Attempts))")
+        expect(p02Attempts == 1, "Already-restored photo must not be retried (attempts: \(p02Attempts))")
+        expect(p03Attempts >= 3, "Missing photo must be retried until timeout budget is exhausted (attempts: \(p03Attempts))")
+        let savedManifest = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: manifestURL))
+        expect(Set(savedManifest.keys) == ["p01.jpg", "p02.jpg"], "Manifest must include photos recovered on retry passes")
     }
 
     private static func restoreContinuesWhenPhotoCopyFails() async throws {

@@ -157,49 +157,65 @@ extension ICloudBackupManager {
         }
 
         if !remoteNames.isEmpty {
-            for name in remoteNames {
-                try? fileManager.startDownloadingUbiquitousItem(at: folder.appendingPathComponent(name))
-            }
             let deadline = Date.now.addingTimeInterval(imagesTimeout)
-            for name in remoteNames {
-                try Task.checkCancellation()
-                let source = folder.appendingPathComponent(name)
-                let target = destination.appendingPathComponent(name)
-                let remaining = max(0.0, deadline.timeIntervalSinceNow)
-                let timeout = min(perImageTimeout, remaining)
-                let downloaded = await ensureDownloaded(source, timeout)
-                try Task.checkCancellation()
-                guard downloaded else {
-                    missingImageCount += 1
-                    try preserveLocalCopyIfNeeded(
-                        named: name,
-                        from: existingImagesURL,
-                        to: destination,
-                        using: fileManager
-                    )
-                    continue
+            var virtualRemaining = imagesTimeout
+            func remainingBudget() -> TimeInterval {
+                min(max(0.0, deadline.timeIntervalSinceNow), max(0.0, virtualRemaining))
+            }
+
+            var pendingNames = remoteNames
+            var copyFailedNames: [String] = []
+            var isFirstPass = true
+
+            while !pendingNames.isEmpty && (isFirstPass || remainingBudget() > 0) {
+                isFirstPass = false
+                for name in pendingNames {
+                    try? fileManager.startDownloadingUbiquitousItem(at: folder.appendingPathComponent(name))
                 }
-                let tempTarget = destination.appendingPathComponent(".\(name).tmp-\(UUID().uuidString)")
-                do {
-                    try fileManager.copyItem(at: source, to: tempTarget)
-                    if fileManager.fileExists(atPath: target.path) {
-                        try fileManager.removeItem(at: target)
+                var missedNames: [String] = []
+                for name in pendingNames {
+                    try Task.checkCancellation()
+                    let source = folder.appendingPathComponent(name)
+                    let target = destination.appendingPathComponent(name)
+                    let timeout = min(perImageTimeout, remainingBudget())
+                    let attemptStart = Date.now
+                    let downloaded = await ensureDownloaded(source, timeout)
+                    let elapsed = max(0.0, Date.now.timeIntervalSince(attemptStart))
+                    try Task.checkCancellation()
+                    guard downloaded else {
+                        virtualRemaining = max(0.0, virtualRemaining - max(elapsed, timeout))
+                        missedNames.append(name)
+                        continue
                     }
-                    try fileManager.moveItem(at: tempTarget, to: target)
-                    restoredFromBackup.insert(name)
-                } catch is CancellationError {
-                    try? fileManager.removeItem(at: tempTarget)
-                    throw CancellationError()
-                } catch {
-                    try? fileManager.removeItem(at: tempTarget)
-                    missingImageCount += 1
-                    try preserveLocalCopyIfNeeded(
-                        named: name,
-                        from: existingImagesURL,
-                        to: destination,
-                        using: fileManager
-                    )
+                    virtualRemaining = max(0.0, virtualRemaining - elapsed)
+                    let tempTarget = destination.appendingPathComponent(".\(name).tmp-\(UUID().uuidString)")
+                    do {
+                        try fileManager.copyItem(at: source, to: tempTarget)
+                        if fileManager.fileExists(atPath: target.path) {
+                            try fileManager.removeItem(at: target)
+                        }
+                        try fileManager.moveItem(at: tempTarget, to: target)
+                        restoredFromBackup.insert(name)
+                    } catch is CancellationError {
+                        try? fileManager.removeItem(at: tempTarget)
+                        throw CancellationError()
+                    } catch {
+                        try? fileManager.removeItem(at: tempTarget)
+                        copyFailedNames.append(name)
+                    }
                 }
+                pendingNames = missedNames
+            }
+
+            let stillMissing = copyFailedNames + pendingNames
+            missingImageCount = stillMissing.count
+            for name in stillMissing {
+                try preserveLocalCopyIfNeeded(
+                    named: name,
+                    from: existingImagesURL,
+                    to: destination,
+                    using: fileManager
+                )
             }
         }
 
