@@ -15,12 +15,14 @@ enum ScorelineFont {
         case expanded = "Expanded"
     }
 
-    private static let registered: Void = {
+    private static let registered: Void = register(prefix: "Scoreline-")
+
+    static func register(prefix: String) {
         let urls = Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? []
-        for url in urls where url.lastPathComponent.hasPrefix("Scoreline-") {
+        for url in urls where url.lastPathComponent.hasPrefix(prefix) {
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
-    }()
+    }
 
     static func name(weight: Weight, width: Width) -> String {
         _ = registered

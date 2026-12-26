@@ -51,14 +51,7 @@ struct TowerWidgetView: View {
                 )
             }
         } else {
-            VStack(spacing: 8.0) {
-                Image(systemName: "chart.bar.xaxis")
-                    .font(.largeTitle)
-                    .foregroundStyle(.secondary)
-                Text("Shared.IIDX.NoData")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            WidgetNoDataView(systemImage: "chart.bar.xaxis")
         }
     }
 

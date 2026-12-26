@@ -85,14 +85,6 @@ struct SessionStartComplicationView: View {
     }
 
     private static let radarLabels = ["NOTES", "CHORD", "PEAK", "CHARGE", "SCRATCH", "SOF-LAN"]
-    private static let radarColors: [Color] = [
-        .init(red: 1.0, green: 64 / 255, blue: 235 / 255),
-        .init(red: 133 / 255, green: 225 / 255, blue: 0 / 255),
-        .init(red: 1.0, green: 108 / 255, blue: 0 / 255),
-        .init(red: 137 / 255, green: 87 / 255, blue: 221 / 255),
-        .init(red: 221 / 255, green: 0 / 255, blue: 0 / 255),
-        .init(red: 0 / 255, green: 134 / 255, blue: 229 / 255)
-    ]
 
     private func radarContent(_ values: [Double]) -> some View {
         HStack(spacing: 6.0) {
@@ -103,7 +95,7 @@ struct SessionStartComplicationView: View {
                     HStack(spacing: 2.0) {
                         Text(verbatim: label)
                             .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(Self.radarColors[index])
+                            .foregroundStyle(radarSpokeColors[index])
                         Spacer(minLength: 2.0)
                         Text(verbatim: String(format: "%.2f", index < values.count ? values[index] : 0))
                             .font(.system(size: 9, weight: .semibold).monospacedDigit())

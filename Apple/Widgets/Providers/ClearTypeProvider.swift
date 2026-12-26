@@ -26,16 +26,8 @@ struct ClearTypeProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: ClearTypeWidgetIntent,
-                  in _: Context) async -> Timeline<ClearTypeEntry> {
-        let snapshot = WidgetDataReader.shared.clearType(
-            versionRaw: WidgetConfig.iidxVersionRaw,
-            playTypeRaw: WidgetConfig.playTypeRaw
-        )
-        let entry = ClearTypeEntry(
-            date: .now, configuration: configuration,
-            dataPerDifficulty: snapshot.dataPerDifficulty,
-            trendData: snapshot.trendData
-        )
+                  in context: Context) async -> Timeline<ClearTypeEntry> {
+        let entry = await snapshot(for: configuration, in: context)
         let nextUpdate = Calendar.current.date(byAdding: .hour, value: 4, to: .now)!
         return Timeline(entries: [entry], policy: .after(nextUpdate))
     }

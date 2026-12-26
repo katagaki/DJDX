@@ -53,14 +53,7 @@ struct NotesRadarWidgetView: View {
                 WidgetRadarChartView(data: data)
             }
         } else {
-            VStack(spacing: 8.0) {
-                Image(systemName: "chart.dots.scatter")
-                    .font(.largeTitle)
-                    .foregroundStyle(.secondary)
-                Text("Shared.IIDX.NoData")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            WidgetNoDataView(systemImage: "chart.dots.scatter")
         }
     }
 

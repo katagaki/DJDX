@@ -9,7 +9,7 @@ private let radarLayout: [(index: Int, angle: Double)] = [
     (2, -.pi / 6)      // PEAK
 ]
 
-private let radarSpokeColors: [Color] = [
+let radarSpokeColors: [Color] = [
     .init(red: 1.0, green: 64 / 255, blue: 235 / 255),      // NOTES
     .init(red: 133 / 255, green: 225 / 255, blue: 0 / 255), // CHORD
     .init(red: 1.0, green: 108 / 255, blue: 0 / 255),       // PEAK

@@ -49,16 +49,7 @@ struct ClearTypeWidgetView: View {
         }
     }
 
-    private var noDataView: some View {
-        VStack(spacing: 8.0) {
-            Image(systemName: "chart.bar")
-                .font(.largeTitle)
-                .foregroundStyle(.secondary)
-            Text("Shared.IIDX.NoData")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
+    private var noDataView: some View { WidgetNoDataView(systemImage: "chart.bar") }
 
     private func dataForSelectedLevel(_ data: [Int: [String: Int]]) -> [String: Int]? {
         guard let levelData = data[selectedLevel], !levelData.isEmpty else {
