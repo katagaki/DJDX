@@ -13,11 +13,17 @@ final class IIDXSessionImageStore: @unchecked Sendable {
     private let lock = NSLock()
     private var inFlightImages: [String: UIImage] = [:]
 
-    private init() {
-        directory = SharedContainer.containerURL
-            .appendingPathComponent("Sessions", isDirectory: true)
-            .appendingPathComponent("Images", isDirectory: true)
+    init(directory: URL) {
+        self.directory = directory
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+
+    private convenience init() {
+        self.init(
+            directory: SharedContainer.containerURL
+                .appendingPathComponent("Sessions", isDirectory: true)
+                .appendingPathComponent("Images", isDirectory: true)
+        )
     }
 
     static func filename(for id: String) -> String {

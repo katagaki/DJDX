@@ -1,3 +1,4 @@
+import CoreGraphics
 import Darwin
 import Foundation
 
@@ -22,6 +23,10 @@ enum DataMigration {
 
 enum CapturedPlay {
     static func referencedImageFilenames() -> [String]? { nil }
+}
+
+enum IIDXResultReader {
+    static func uprightCGImage(from _: Data, maxDimension _: CGFloat) -> CGImage? { nil }
 }
 
 actor IIDXSessionCaptureProcessor {
@@ -165,6 +170,7 @@ struct ICloudBackupSafetyTests {
         try killAfterCommitBeforeManifestSavePreservesMissingRemotePhotos()
         try await restoreMergesLegacyAndPerFileSessionImages()
         try await restoreWithoutPhotosKeepsLocalPhotosAndEnsuresDirectoryExists()
+        try sessionImageStoreRecreatesMissingDirectoryOnWrite()
         print("iCloud backup safety tests passed")
     }
 
@@ -826,15 +832,14 @@ struct ICloudBackupSafetyTests {
         defer { try? fm.removeItem(at: root) }
         let (container, staged) = try seedSwapFixture(in: root)
 
-        let lock = NSLock()
-        nonisolated(unsafe) var broken = false
         let failingFM = CountingFileManager { kind, src, _ in
-            lock.withLock {
-                if kind == "move", src.lastPathComponent == "b.db", src.path.contains("/Staged/") {
-                    broken = true
-                }
-                return broken
+            if kind == "move", src.lastPathComponent == "b.db", src.path.contains("/Staged/") {
+                return true
             }
+            if kind == "move", src.path.contains("/Originals/") {
+                return true
+            }
+            return false
         }
 
         var didThrow = false
@@ -1161,6 +1166,49 @@ struct ICloudBackupSafetyTests {
             fm.fileExists(atPath: freshImages.path, isDirectory: &isDir) && isDir.boolValue,
             "Sessions/Images directory must be created even when neither device nor backup had photos"
         )
+    }
+
+    private static func sessionImageStoreRecreatesMissingDirectoryOnWrite() throws {
+        let fm = FileManager.default
+        let root = try makeTempDir("image-store-recreate")
+        defer { try? fm.removeItem(at: root) }
+
+        let sessionsDir = root.appendingPathComponent("Sessions", isDirectory: true)
+        let imagesDir = sessionsDir.appendingPathComponent("Images", isDirectory: true)
+        let store = IIDXSessionImageStore(directory: imagesDir)
+
+        try fm.removeItem(at: sessionsDir)
+        expect(!fm.fileExists(atPath: imagesDir.path), "Precondition: Sessions/Images must be missing")
+
+        let dataFilename = store.write(Data("raw-photo".utf8), id: "from-data")
+        expect(dataFilename == "from-data.heic", "write(Data) must succeed after Sessions/Images is deleted")
+        expect(
+            try String(contentsOf: imagesDir.appendingPathComponent("from-data.heic"), encoding: .utf8) == "raw-photo",
+            "write(Data) must recreate Sessions/Images and save the photo"
+        )
+
+        try fm.removeItem(at: sessionsDir)
+        expect(!fm.fileExists(atPath: imagesDir.path), "Precondition: Sessions/Images must be missing before CGImage write")
+
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        var pixel: [UInt8] = [255, 0, 0, 255]
+        let cgImage = pixel.withUnsafeMutableBytes { ptr -> CGImage in
+            let context = CGContext(
+                data: ptr.baseAddress,
+                width: 1,
+                height: 1,
+                bitsPerComponent: 8,
+                bytesPerRow: 4,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )!
+            return context.makeImage()!
+        }
+
+        let imageFilename = store.write(cgImage, id: "from-cgimage")
+        expect(imageFilename == "from-cgimage.heic", "write(CGImage) must succeed after Sessions/Images is deleted")
+        let savedData = try Data(contentsOf: imagesDir.appendingPathComponent("from-cgimage.heic"))
+        expect(!savedData.isEmpty, "write(CGImage) must recreate Sessions/Images and save encoded data")
     }
 
     private static func expect(_ condition: Bool, _ message: String) {

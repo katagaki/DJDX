@@ -15,6 +15,7 @@ swiftc -swift-version 6 -parse-as-library \
     DJDX/Classes/ICloudBackupManager.swift \
     DJDX/Classes/ICloudBackupManager+Defaults.swift \
     DJDX/Classes/ICloudBackupManager+SessionImages.swift \
+    "DJDX/Games/beatmania IIDX/Sessions/IIDXSessionImageStore.swift" \
     Tests/ICloudBackupSafetyTests.swift \
     -o "$OUT/tests"
 "$OUT/tests"
