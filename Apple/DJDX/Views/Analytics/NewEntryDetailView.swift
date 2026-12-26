@@ -229,6 +229,6 @@ struct NewEntryDetailView<Entry: IIDXNewEntry>: View {
         default: keyPath = nil
         }
         guard let keyPath, let song = songCompactTitles[songRecord.titleCompact()] else { return nil }
-        return song.spNoteCount?[keyPath: keyPath]
+        return (songRecord.playType == .single ? song.spNoteCount : song.dpNoteCount)?[keyPath: keyPath]
     }
 }
