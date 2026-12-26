@@ -1,5 +1,6 @@
 package com.tsubuzaki.djdxgo.ui.share
 
+import com.tsubuzaki.djdxgo.data.sessions.SessionBitmaps
 import com.tsubuzaki.djdxgo.ui.iidx.rememberSetting
 import com.tsubuzaki.djdxgo.data.setSetting
 import com.tsubuzaki.djdxgo.data.SettingsKeys
@@ -17,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -413,14 +413,8 @@ private fun Swatch(isSelected: Boolean, onClick: () -> Unit, content: @Composabl
 }
 
 private fun decodeSampledBitmap(context: Context, uri: Uri, maxDimension: Int = 2048): Bitmap? = runCatching {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-    var sampleSize = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= maxDimension) {
-        sampleSize *= 2
-    }
-    val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        ?.let { SessionBitmaps.decodeUpright(it, maxDimension) }
 }.getOrNull()
 
 private val hueColors = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
