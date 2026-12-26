@@ -26,8 +26,6 @@ cat <<'EOF'
 Setup complete.
 
 Run commands via uv (no manual activate needed):
-    uv run python scripts/utilities/auto_label.py
-    uv run python scripts/utilities/labeler.py
     uv run python scripts/prepare_dataset.py
     uv run python scripts/train_detector.py
     uv run python scripts/train_rank_classifier.py --target rank
