@@ -14,6 +14,12 @@ struct SDVXVolforceSuggestion: Identifiable {
 
 extension SDVXVolforce {
 
+    static let gradeThresholds: [(grade: SDVXGrade, score: Int)] = [
+        (.c, 6_500_000), (.b, 7_500_000), (.a, 8_700_000), (.aPlus, 9_000_000),
+        (.aa, 9_300_000), (.aaPlus, 9_500_000), (.aaa, 9_700_000), (.aaaPlus, 9_800_000),
+        (.s, 9_900_000)
+    ]
+
     static func gainText(_ gain: Int) -> String {
         String(format: "+%.3f", Double(gain) / 1000.0)
     }

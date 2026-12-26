@@ -91,7 +91,7 @@ struct AnalyticsView: View {
         switch cardType {
         case .clearTypeOverall:
             Button {
-                if !isEditingCards && model.clearTypePerDifficulty.count > 0 {
+                if !isEditing && model.clearTypePerDifficulty.count > 0 {
                     navigationManager.push(AnalyticsPath.clearTypeOverviewGraph)
                 }
             } label: {
@@ -109,7 +109,7 @@ struct AnalyticsView: View {
             .matchedTransitionSource(id: "ClearType.Overall", in: analyticsNamespace)
         case .gradeBreakdown:
             Button {
-                if !isEditingCards && !model.djLevelPerDifficulty.isEmpty {
+                if !isEditing && !model.djLevelPerDifficulty.isEmpty {
                     navigationManager.push(AnalyticsPath.gradeBreakdownDetail)
                 }
             } label: {
@@ -150,7 +150,7 @@ struct AnalyticsView: View {
             let caption: LocalizedStringKey = cardType == .towerRecent
                 ? "Tower.ChartMode.Recent" : "Shared.IIDX.Tower"
             Button {
-                if !isEditingCards {
+                if !isEditing {
                     navigationManager.push(cardType == .towerRecent ? TowerPath.recent : TowerPath.totals)
                 }
             } label: {

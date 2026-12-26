@@ -280,9 +280,6 @@ struct IIDXImportView: View {
         importGroups = await fetcher.allImportGroupsSortedByDateDescending()
     }
 
-        case .scoresAlreadyImported:
-            return NSLocalizedString("Alert.Import.Error.Subtitle.ScoresAlreadyImported", comment: "")
-
     func deleteImport(_ indexSet: IndexSet) {
         var importGroupsToDelete: [ImportGroup] = []
         indexSet.forEach { index in

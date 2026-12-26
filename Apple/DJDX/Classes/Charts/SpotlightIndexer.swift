@@ -75,5 +75,6 @@ actor SpotlightIndexer {
 
     @MainActor
     private static func thumbnailData(for game: Game) -> Data? {
+        UIImage(resource: game.iconResource).pngData()
     }
 }

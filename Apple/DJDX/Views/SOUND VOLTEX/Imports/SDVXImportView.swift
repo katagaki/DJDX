@@ -283,7 +283,4 @@ struct SDVXImportView: View {
             isAutoImportFailed = true
         }
     }
-
-        case .scoresAlreadyImported:
-            return NSLocalizedString("Alert.Import.Error.Subtitle.ScoresAlreadyImported", comment: "")
 }

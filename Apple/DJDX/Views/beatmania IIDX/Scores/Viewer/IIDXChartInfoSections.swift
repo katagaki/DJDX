@@ -111,8 +111,6 @@ struct IIDXChartInfoSections: View {
         }
     }
 
-    @ViewBuilder
-
     func openYouTube() {
         let searchQuery = "IIDX \(playType.displayName())\(level.code()) \(songTitle)"
             .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!

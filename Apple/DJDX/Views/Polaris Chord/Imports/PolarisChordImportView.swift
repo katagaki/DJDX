@@ -110,8 +110,6 @@ struct PolarisChordImportView: View {
         .progressOverlay(importProgress)
     }
 
-    @ViewBuilder
-
     func reloadImportGroups() async {
         importGroups = await fetcher.allImportGroups()
     }
@@ -126,7 +124,4 @@ struct PolarisChordImportView: View {
             NotificationCenter.default.post(name: .dataImported, object: nil)
         }
     }
-
-        case .scoresAlreadyImported:
-            return NSLocalizedString("Alert.Import.Error.Subtitle.ScoresAlreadyImported", comment: "")
 }

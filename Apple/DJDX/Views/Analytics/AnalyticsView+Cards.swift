@@ -61,7 +61,7 @@ extension AnalyticsView {
 
     func progressCard(_ kind: IIDXProgressKind) -> some View {
         Button {
-            if !isEditingCards && !model.progressPerImportGroup.isEmpty {
+            if !isEditing && !model.progressPerImportGroup.isEmpty {
                 navigationManager.push(AnalyticsPath.progressDetail(kind: kind))
             }
         } label: {
@@ -90,7 +90,7 @@ extension AnalyticsView {
         _ cardType: AnalyticsCardType, opens path: AnalyticsPath, transitionID: String
     ) -> some View {
         Button {
-            if !isEditingCards {
+            if !isEditing {
                 navigationManager.push(path)
             }
         } label: {
@@ -149,7 +149,7 @@ extension AnalyticsView {
 
     func clearTypeForLevelCard(difficulty: Int) -> some View {
         Button {
-            if !isEditingCards && model.clearTypePerDifficulty[difficulty] != nil {
+            if !isEditing && model.clearTypePerDifficulty[difficulty] != nil {
                 navigationManager.push(AnalyticsPath.clearTypeForLevel(difficulty: difficulty))
             }
         } label: {
@@ -167,7 +167,7 @@ extension AnalyticsView {
 
     func clearTypeTrendsForLevelCard(difficulty: Int) -> some View {
         Button {
-            if !isEditingCards && model.clearTypePerImportGroup.count > 0 {
+            if !isEditing && model.clearTypePerImportGroup.count > 0 {
                 navigationManager.push(AnalyticsPath.clearTypeTrendsForLevel(difficulty: difficulty))
             }
         } label: {
@@ -192,7 +192,7 @@ extension AnalyticsView {
 
     func djLevelForLevelCard(difficulty: Int) -> some View {
         Button {
-            if !isEditingCards && model.djLevelPerDifficulty[difficulty] != nil {
+            if !isEditing && model.djLevelPerDifficulty[difficulty] != nil {
                 navigationManager.push(AnalyticsPath.djLevelForLevel(difficulty: difficulty))
             }
         } label: {
@@ -210,7 +210,7 @@ extension AnalyticsView {
 
     func djLevelTrendsForLevelCard(difficulty: Int) -> some View {
         Button {
-            if !isEditingCards && model.djLevelPerImportGroup.count > 0 {
+            if !isEditing && model.djLevelPerImportGroup.count > 0 {
 
                 navigationManager.push(AnalyticsPath.djLevelTrendsForLevel(difficulty: difficulty))
             }

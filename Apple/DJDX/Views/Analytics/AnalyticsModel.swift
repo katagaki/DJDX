@@ -269,7 +269,8 @@ final class AnalyticsModel {
                 let previousClearType = previousScore?.clearType ?? "NO PLAY"
 
                 let clearType = latestScore.clearType
-                if computedClears.keys.contains(clearType),
+                if computedClears.keys.contains(clearType), previousClearType != clearType {
+                    computedClears[clearType]!.append(NewClearEntry(
                         songRecord: latestRecord,
                         level: level,
                         score: latestScore,
@@ -288,7 +289,8 @@ final class AnalyticsModel {
 
                 let previousDJLevel = previousScore?.djLevel ?? "---"
                 let djLevel = latestScore.djLevel
-                if computedDJLevels.keys.contains(djLevel),
+                if computedDJLevels.keys.contains(djLevel), previousDJLevel != djLevel {
+                    computedDJLevels[djLevel]!.append(NewDJLevelEntry(
                         songRecord: latestRecord,
                         level: level,
                         score: latestScore
