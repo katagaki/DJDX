@@ -147,7 +147,7 @@ struct MoreMenu: View {
         .alert("Alert.FreeUpSpace.Title", isPresented: $isPresentingFreeUpSpace) {
             Button("Alert.FreeUpSpace.CleanUp") {
                 freeUpSpace(title: "Alert.FreeUpSpace.CleaningUp") {
-                    _ = await StoragePruner.prune()
+                    await ICloudBackupManager.pruneStorage()
                 }
             }
             Button("Alert.FreeUpSpace.CompressPhotos") {

@@ -3,16 +3,21 @@ import Foundation
 
 actor BackupOperationCoordinator {
 
-    func backUp() async throws {
-        try await ICloudBackupManager.createBackup()
-    }
+    private var lastOperation: Task<Void, Never>?
 
-    func exportArchive() async throws -> URL {
-        try await ICloudBackupManager.createExportArchive()
-    }
-
-    func pruneStorage() async -> StorageReport {
-        await StoragePruner.prune()
+    func run<Value: Sendable>(_ operation: @escaping @Sendable () async throws -> Value) async throws -> Value {
+        let previous = lastOperation
+        let task = Task {
+            await previous?.value
+            try Task.checkCancellation()
+            return try await operation()
+        }
+        lastOperation = Task { _ = try? await task.value }
+        return try await withTaskCancellationHandler {
+            try await task.value
+        } onCancel: {
+            task.cancel()
+        }
     }
 }
 

@@ -9,7 +9,7 @@ enum PostBackupPruneBackgroundTask {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: nil) { task in
             let completion = BackgroundTaskCompletion(task: task)
             let work = Task {
-                _ = await ICloudBackupManager.pruneAfterBackup()
+                await ICloudBackupManager.pruneStorage()
                 completion.finish(success: !Task.isCancelled)
             }
             task.expirationHandler = {

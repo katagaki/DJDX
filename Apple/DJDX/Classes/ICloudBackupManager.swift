@@ -123,11 +123,11 @@ enum ICloudBackupManager {
 
     static func backUp() async throws {
         defer { PostBackupPruneBackgroundTask.schedule() }
-        try await operationCoordinator.backUp()
+        try await operationCoordinator.run { try await createBackup() }
     }
 
-    static func pruneAfterBackup() async -> StorageReport {
-        await operationCoordinator.pruneStorage()
+    static func pruneStorage() async {
+        _ = try? await operationCoordinator.run { await StoragePruner.prune() }
     }
 
     static func createBackup() async throws {
@@ -175,7 +175,7 @@ enum ICloudBackupManager {
     static func exportArchive() async -> URL? {
         await Task.detached(priority: .userInitiated) { () -> URL? in
             do {
-                return try await operationCoordinator.exportArchive()
+                return try await operationCoordinator.run { try await createExportArchive() }
             } catch {
                 return nil
             }
@@ -201,7 +201,7 @@ enum ICloudBackupManager {
     }
 
     static func restore(onProgress: @escaping @Sendable (Int) -> Void) async throws {
-        try await Task.detached(priority: .userInitiated) {
+        try await operationCoordinator.run {
             let fileManager = FileManager.default
             let backupFolder = try backupFolderURL(in: fileManager)
             let archiveURL = backupFolder.appendingPathComponent(dataArchiveName)
@@ -237,7 +237,7 @@ enum ICloudBackupManager {
             await IIDXSessionCaptureProcessor.shared.invalidateSongCandidates()
             await SDVXSessionCaptureProcessor.shared.invalidateSongCandidates()
             onProgress(100)
-        }.value
+        }
     }
 
 }
