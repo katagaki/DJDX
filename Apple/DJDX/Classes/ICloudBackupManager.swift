@@ -20,6 +20,7 @@ enum ICloudBackupManager {
 
     private static let restoreOriginalsFolderName = "Originals"
     private static let restoreJournalFileName = "journal.json"
+    private static let restorePendingManifestFileName = "pending-manifest.json"
     private static let restoreCommittedFileName = "committed"
 
     private struct RestoreRollbackJournal: Codable {
@@ -160,6 +161,7 @@ enum ICloudBackupManager {
         let fileManager = FileManager.default
         removeStaleWorkingFiles(using: fileManager)
         let containerURL = SharedContainer.containerURL
+        try recoverIncompleteRestoreIfNeeded(in: containerURL, using: fileManager)
         let backupFolder = try backupFolderURL(in: fileManager)
         try fileManager.createDirectory(at: backupFolder, withIntermediateDirectories: true)
 
@@ -294,6 +296,8 @@ enum ICloudBackupManager {
         try replaceContainerContents(
             from: restoreRootURL,
             to: containerURL,
+            pendingImagesManifest: stagedImages.manifest,
+            manifestURL: manifestURL,
             using: fileManager
         )
         try fileManager.createDirectory(
@@ -302,7 +306,6 @@ enum ICloudBackupManager {
                 .appendingPathComponent(imagesFolderName, isDirectory: true),
             withIntermediateDirectories: true
         )
-        saveImagesManifest(stagedImages.manifest, to: manifestURL)
         return RestoreResult(
             missingImageCount: stagedImages.missingImageCount,
             failedLegacyImagesArchive: stagedImages.failedLegacyImagesArchive
@@ -312,10 +315,16 @@ enum ICloudBackupManager {
     static func replaceContainerContents(
         from restoreRootURL: URL,
         to containerURL: URL,
+        pendingImagesManifest: [String: String]? = nil,
+        manifestURL: URL? = imagesManifestURL,
         using fileManager: FileManager
     ) throws {
         try fileManager.createDirectory(at: containerURL, withIntermediateDirectories: true)
-        try recoverIncompleteRestoreIfNeeded(in: containerURL, using: fileManager)
+        try recoverIncompleteRestoreIfNeeded(
+            in: containerURL,
+            manifestURL: manifestURL,
+            using: fileManager
+        )
 
         let stagedItems = try fileManager.contentsOfDirectory(
             at: restoreRootURL, includingPropertiesForKeys: nil, options: .skipsHiddenFiles
@@ -348,6 +357,7 @@ enum ICloudBackupManager {
             movedOriginalNames: originalNamesToMove
         )
         let journalData = try JSONEncoder().encode(journal)
+        let pendingManifestData = try pendingImagesManifest.map { try JSONEncoder().encode($0) }
 
         do {
             try writeAtomically(
@@ -355,6 +365,13 @@ enum ICloudBackupManager {
                 to: rollbackURL.appendingPathComponent(restoreJournalFileName),
                 using: fileManager
             )
+            if let pendingManifestData, manifestURL != nil {
+                try writeAtomically(
+                    pendingManifestData,
+                    to: rollbackURL.appendingPathComponent(restorePendingManifestFileName),
+                    using: fileManager
+                )
+            }
 
             for name in originalNamesToMove {
                 try fileManager.moveItem(
@@ -376,16 +393,26 @@ enum ICloudBackupManager {
                 using: fileManager
             )
         } catch {
-            _ = try? recoverIncompleteRestoreIfNeeded(in: containerURL, using: fileManager)
+            _ = try? recoverIncompleteRestoreIfNeeded(
+                in: containerURL,
+                manifestURL: manifestURL,
+                using: fileManager
+            )
             throw error
         }
 
-        _ = try? cleanupCommittedRollback(at: rollbackURL, using: fileManager)
+        _ = try? cleanupCommittedRollback(
+            at: rollbackURL,
+            containerURL: containerURL,
+            manifestURL: manifestURL,
+            using: fileManager
+        )
     }
 
     @discardableResult
     static func recoverIncompleteRestoreIfNeeded(
         in containerURL: URL = SharedContainer.containerURL,
+        manifestURL: URL? = imagesManifestURL,
         using fileManager: FileManager = .default
     ) throws -> Bool {
         let rollbackURL = restoreRollbackURL(in: containerURL)
@@ -393,7 +420,12 @@ enum ICloudBackupManager {
 
         let committedURL = rollbackURL.appendingPathComponent(restoreCommittedFileName)
         if fileManager.fileExists(atPath: committedURL.path) {
-            try cleanupCommittedRollback(at: rollbackURL, using: fileManager)
+            try cleanupCommittedRollback(
+                at: rollbackURL,
+                containerURL: containerURL,
+                manifestURL: manifestURL,
+                using: fileManager
+            )
             return true
         }
 
@@ -448,8 +480,41 @@ enum ICloudBackupManager {
         return true
     }
 
-    private static func cleanupCommittedRollback(at rollbackURL: URL, using fileManager: FileManager) throws {
+    private static func cleanupCommittedRollback(
+        at rollbackURL: URL,
+        containerURL: URL,
+        manifestURL: URL?,
+        using fileManager: FileManager
+    ) throws {
         var firstError: Error?
+        let pendingManifestURL = rollbackURL.appendingPathComponent(restorePendingManifestFileName)
+        if fileManager.fileExists(atPath: pendingManifestURL.path) {
+            if let manifestURL {
+                do {
+                    let manifestData = try Data(contentsOf: pendingManifestURL)
+                    try fileManager.createDirectory(
+                        at: manifestURL.deletingLastPathComponent(),
+                        withIntermediateDirectories: true
+                    )
+                    try writeAtomically(manifestData, to: manifestURL, using: fileManager)
+                    try fileManager.removeItem(at: pendingManifestURL)
+                } catch {
+                    if firstError == nil { firstError = error }
+                }
+            } else {
+                do {
+                    try fileManager.removeItem(at: pendingManifestURL)
+                } catch {
+                    if firstError == nil { firstError = error }
+                }
+            }
+        }
+        let imagesURL = containerURL
+            .appendingPathComponent("Sessions", isDirectory: true)
+            .appendingPathComponent(imagesFolderName, isDirectory: true)
+        if !fileManager.fileExists(atPath: imagesURL.path) {
+            try? fileManager.createDirectory(at: imagesURL, withIntermediateDirectories: true)
+        }
         let originalsURL = rollbackURL.appendingPathComponent(restoreOriginalsFolderName, isDirectory: true)
         if fileManager.fileExists(atPath: originalsURL.path) {
             do {

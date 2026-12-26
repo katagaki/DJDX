@@ -40,6 +40,7 @@ private final class CountingFileManager: FileManager, @unchecked Sendable {
     let failAtOp: Int?
     let killAtOp: Int?
     let failPredicate: (@Sendable (String, URL, URL?) -> Bool)?
+    let killAfterPredicate: (@Sendable (String, URL, URL?) -> Bool)?
 
     var operationCount: Int {
         lock.lock()
@@ -50,11 +51,13 @@ private final class CountingFileManager: FileManager, @unchecked Sendable {
     init(
         failAtOp: Int? = nil,
         killAtOp: Int? = nil,
-        failPredicate: (@Sendable (String, URL, URL?) -> Bool)? = nil
+        failPredicate: (@Sendable (String, URL, URL?) -> Bool)? = nil,
+        killAfterPredicate: (@Sendable (String, URL, URL?) -> Bool)? = nil
     ) {
         self.failAtOp = failAtOp
         self.killAtOp = killAtOp
         self.failPredicate = failPredicate
+        self.killAfterPredicate = killAfterPredicate
         super.init()
     }
 
@@ -77,6 +80,9 @@ private final class CountingFileManager: FileManager, @unchecked Sendable {
     override func moveItem(at srcURL: URL, to dstURL: URL) throws {
         try recordOp("move", src: srcURL, dst: dstURL)
         try super.moveItem(at: srcURL, to: dstURL)
+        if let killAfterPredicate, killAfterPredicate("move", srcURL, dstURL) {
+            _exit(42)
+        }
     }
 
     override func removeItem(at URL: URL) throws {
@@ -120,6 +126,24 @@ struct ICloudBackupSafetyTests {
             try ICloudBackupManager.recoverIncompleteRestoreIfNeeded(in: container, using: fm)
             return
         }
+        if args.count == 5, args[1] == "--kill-after-commit" {
+            let backup = URL(fileURLWithPath: args[2], isDirectory: true)
+            let container = URL(fileURLWithPath: args[3], isDirectory: true)
+            let manifest = URL(fileURLWithPath: args[4])
+            let fm = CountingFileManager(killAfterPredicate: { kind, _, dst in
+                kind == "move" && dst?.lastPathComponent == "committed"
+            })
+            _ = try await ICloudBackupManager.restore(
+                from: backup,
+                to: container,
+                manifestURL: manifest,
+                using: fm,
+                ensureDownloaded: { url, _ in url.lastPathComponent != "b.heic" },
+                perImageTimeout: 60.0,
+                imagesTimeout: 120.0
+            )
+            return
+        }
 
         try syncAbortsOnLocalEnumerationErrorWithoutDeletingRemote()
         try syncRetainsLegacyArchiveUntilAllEntriesAreMigrated()
@@ -138,6 +162,7 @@ struct ICloudBackupSafetyTests {
         try committedCleanupFailureDoesNotRollBackNextLaunch()
         try killAtEverySwapStepRecoversCleanlyAndIdempotently()
         try killAtEveryRecoveryStepRecoversCleanlyAndIdempotently()
+        try killAfterCommitBeforeManifestSavePreservesMissingRemotePhotos()
         try await restoreMergesLegacyAndPerFileSessionImages()
         try await restoreWithoutPhotosKeepsLocalPhotosAndEnsuresDirectoryExists()
         print("iCloud backup safety tests passed")
@@ -954,6 +979,75 @@ struct ICloudBackupSafetyTests {
             expect(!second, "Second follow-up recovery must be a no-op")
             expect(isAllOriginal(in: container), "Originals must remain intact after second follow-up recovery")
         }
+    }
+
+    private static func killAfterCommitBeforeManifestSavePreservesMissingRemotePhotos() throws {
+        let fm = FileManager.default
+        let root = try makeTempDir("kill-after-commit-manifest")
+        defer { try? fm.removeItem(at: root) }
+
+        let container = root.appendingPathComponent("Container", isDirectory: true)
+        try fm.createDirectory(at: container, withIntermediateDirectories: true)
+        try Data("old-db".utf8).write(to: container.appendingPathComponent("PlayData.db"))
+
+        let manifestURL = root.appendingPathComponent("manifest.json")
+        ICloudBackupManager.saveImagesManifest(
+            ["a.heic": "10:1", "b.heic": "10:1", "c.heic": "10:1"],
+            to: manifestURL
+        )
+
+        let backupDataSource = root.appendingPathComponent("BackupDataSource", isDirectory: true)
+        try fm.createDirectory(at: backupDataSource, withIntermediateDirectories: true)
+        try Data("restored-db".utf8).write(to: backupDataSource.appendingPathComponent("PlayData.db"))
+
+        let backupFolder = root.appendingPathComponent("Backup", isDirectory: true)
+        let remoteImages = backupFolder.appendingPathComponent("Images", isDirectory: true)
+        try fm.createDirectory(at: remoteImages, withIntermediateDirectories: true)
+        try ZipArchive.zip(
+            directoryAt: backupDataSource,
+            to: backupFolder.appendingPathComponent(ICloudBackupManager.dataArchiveName),
+            rootName: ICloudBackupManager.archiveRootName
+        ) { _ in true }
+        try Data("remote-a".utf8).write(to: remoteImages.appendingPathComponent("a.heic"))
+        try Data("remote-b".utf8).write(to: remoteImages.appendingPathComponent("b.heic"))
+        try Data("remote-c".utf8).write(to: remoteImages.appendingPathComponent("c.heic"))
+
+        let exitCode = try runChild([
+            CommandLine.arguments[0], "--kill-after-commit", backupFolder.path, container.path, manifestURL.path
+        ])
+        expect(exitCode == 42, "Child must be killed right after commit before manifest save (got \(exitCode))")
+
+        let rollbackURL = ICloudBackupManager.restoreRollbackURL(in: container)
+        expect(
+            fm.fileExists(atPath: rollbackURL.appendingPathComponent("committed").path),
+            "Committed marker must exist at kill point"
+        )
+        let staleManifest = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: manifestURL))
+        expect(staleManifest["b.heic"] != nil, "Pre-kill stale manifest must still reference b.heic")
+
+        let recovered = try ICloudBackupManager.recoverIncompleteRestoreIfNeeded(
+            in: container,
+            manifestURL: manifestURL,
+            using: fm
+        )
+        expect(recovered, "Launch recovery must finalize committed manifest update")
+        expect(!fm.fileExists(atPath: rollbackURL.path), "Rollback folder must be cleaned up after launch recovery")
+
+        let recoveredManifest = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: manifestURL))
+        expect(Set(recoveredManifest.keys) == ["a.heic", "c.heic"], "Recovered manifest must exclude missing photo b.heic")
+
+        let localImages = container.appendingPathComponent("Sessions/Images", isDirectory: true)
+        _ = try ICloudBackupManager.syncSessionImages(
+            to: backupFolder,
+            using: fm,
+            sourceURL: localImages,
+            manifestURL: manifestURL,
+            referencedImageNames: ["a.heic", "b.heic", "c.heic"]
+        )
+        expect(
+            try String(contentsOf: remoteImages.appendingPathComponent("b.heic"), encoding: .utf8) == "remote-b",
+            "Next backup after post-commit kill must not delete missing photo b.heic from iCloud"
+        )
     }
 
     private static func restoreMergesLegacyAndPerFileSessionImages() async throws {
