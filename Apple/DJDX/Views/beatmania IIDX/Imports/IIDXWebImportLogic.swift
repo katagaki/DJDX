@@ -108,4 +108,148 @@ enum IIDXWebImportLogic {
         }
         return .serverError
     }
+
+    @MainActor
+    final class Session {
+        enum StepResult: Equatable, Sendable {
+            case loadTower
+            case finished(ImportOutcome)
+            case ignored
+        }
+
+        private let supportsTower: Bool
+        private let importMain: @Sendable (String) async throws -> Int
+        private let importTower: @Sendable (String) async throws -> Int
+        private let onSavedScoresAfterLeave: @MainActor () -> Void
+
+        private(set) var savedScoreCount: Int?
+        private(set) var isSaving: Bool = false
+        private(set) var hasResolved: Bool = false
+        private(set) var hasLeft: Bool = false
+
+        init(
+            supportsTower: Bool,
+            importMain: @escaping @Sendable (String) async throws -> Int,
+            importTower: @escaping @Sendable (String) async throws -> Int,
+            onSavedScoresAfterLeave: @escaping @MainActor () -> Void = {}
+        ) {
+            self.supportsTower = supportsTower
+            self.importMain = importMain
+            self.importTower = importTower
+            self.onSavedScoresAfterLeave = onSavedScoresAfterLeave
+        }
+
+        func handleExtracted(value: String?, isTowerStyle: Bool) async -> StepResult {
+            guard !hasResolved, !hasLeft, !isSaving else { return .ignored }
+            if !isTowerStyle {
+                guard let value, !value.isEmpty else {
+                    hasResolved = true
+                    return .finished(.failed(.serverError))
+                }
+                if value.hasPrefix("ERR:") {
+                    hasResolved = true
+                    return .finished(.failed(IIDXWebImportLogic.failureReason(forSentinel: String(value.dropFirst(4)))))
+                }
+                isSaving = true
+                let committed: Int
+                do {
+                    committed = try await importMain(value)
+                } catch {
+                    isSaving = false
+                    hasResolved = true
+                    return hasLeft ? .ignored : .finished(.failed(.serverError))
+                }
+                isSaving = false
+                guard committed > 0 else {
+                    hasResolved = true
+                    return hasLeft ? .ignored : .finished(.failed(.noPlayData))
+                }
+                savedScoreCount = committed
+                if hasLeft {
+                    hasResolved = true
+                    onSavedScoresAfterLeave()
+                    return .ignored
+                }
+                if supportsTower {
+                    return .loadTower
+                }
+                hasResolved = true
+                return .finished(.succeeded(committed, towerFailed: false))
+            }
+
+            if let committed = savedScoreCount {
+                guard let value, !value.isEmpty else {
+                    hasResolved = true
+                    return .finished(.succeeded(committed, towerFailed: true))
+                }
+                if value.hasPrefix("ERR:") {
+                    hasResolved = true
+                    let sentinel = String(value.dropFirst(4))
+                    let isNoData = sentinel == "empty"
+                        || IIDXWebImportLogic.failureReason(forSentinel: sentinel) == .noPlayData
+                    return .finished(.succeeded(committed, towerFailed: !isNoData))
+                }
+                isSaving = true
+                var towerFailed = false
+                do {
+                    _ = try await importTower(value)
+                } catch {
+                    towerFailed = true
+                }
+                isSaving = false
+                hasResolved = true
+                if hasLeft {
+                    onSavedScoresAfterLeave()
+                    return .ignored
+                }
+                return .finished(.succeeded(committed, towerFailed: towerFailed))
+            }
+
+            guard let value, !value.isEmpty else {
+                hasResolved = true
+                return .finished(.failed(.serverError))
+            }
+            if value.hasPrefix("ERR:") {
+                hasResolved = true
+                return .finished(.failed(IIDXWebImportLogic.failureReason(forSentinel: String(value.dropFirst(4)))))
+            }
+            isSaving = true
+            do {
+                let committed = try await importMain(value)
+                isSaving = false
+                hasResolved = true
+                if hasLeft {
+                    if committed > 0 { onSavedScoresAfterLeave() }
+                    return .ignored
+                }
+                guard committed > 0 else {
+                    return .finished(.failed(.noPlayData))
+                }
+                return .finished(.succeeded(committed, towerFailed: false))
+            } catch {
+                isSaving = false
+                hasResolved = true
+                return hasLeft ? .ignored : .finished(.failed(.serverError))
+            }
+        }
+
+        func handleFailure(reason: ImportFailedReason) -> StepResult {
+            guard !hasResolved, !hasLeft, !isSaving else { return .ignored }
+            hasResolved = true
+            if let committed = savedScoreCount {
+                return .finished(.succeeded(committed, towerFailed: reason != .noPlayData))
+            }
+            return .finished(.failed(reason))
+        }
+
+        func leave() -> Bool {
+            guard !hasResolved, !hasLeft else { return false }
+            hasLeft = true
+            if savedScoreCount != nil {
+                hasResolved = true
+                return true
+            }
+            return false
+        }
+    }
 }

@@ -202,7 +202,11 @@ struct IIDXImportView: View {
                                 didImportSucceed: $didImportSucceed,
                                 didWebImportSucceed: $didWebImportSucceed,
                                 didTowerImportFail: $didTowerImportFail,
-                                autoImportFailedReason: $autoImportFailedReason)
+                                autoImportFailedReason: $autoImportFailedReason,
+                                onScoresSavedBeforeLeave: {
+                                    NotificationCenter.default.post(name: .dataImported, object: nil)
+                                    Task { await reloadImportGroups() }
+                                })
                 case .importerWebIIDXDouble:
                     IIDXWebImporter(importToDate: $importToDate,
                                 importMode: .double,
@@ -210,7 +214,11 @@ struct IIDXImportView: View {
                                 didImportSucceed: $didImportSucceed,
                                 didWebImportSucceed: $didWebImportSucceed,
                                 didTowerImportFail: $didTowerImportFail,
-                                autoImportFailedReason: $autoImportFailedReason)
+                                autoImportFailedReason: $autoImportFailedReason,
+                                onScoresSavedBeforeLeave: {
+                                    NotificationCenter.default.post(name: .dataImported, object: nil)
+                                    Task { await reloadImportGroups() }
+                                })
                 default: Color.clear
                 }
             }

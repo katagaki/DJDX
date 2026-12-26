@@ -13,6 +13,8 @@ struct IIDXWebImporterTests {
         await testTowerOnlyEmptyImportFails()
         await testScoresSavedFirstAndKeptWhenTowerFails()
         await testValidImportsSucceed()
+        await testLeavingDuringTowerKeepsSavedScores()
+        await testSessionSavesScoresOnceAcrossTowerOutcomes()
         print("IIDX web importer tests passed")
     }
 
@@ -198,6 +200,155 @@ struct IIDXWebImporterTests {
             importTower: { _ in 0 }
         )
         expect(towerOnlyOutcome == .succeeded(5, towerFailed: false), "Tower-only import saving rows must succeed")
+    }
+
+    @MainActor
+    private static func testLeavingDuringTowerKeepsSavedScores() async {
+        let lock = NSLock()
+        nonisolated(unsafe) var savedMain: [String] = []
+        nonisolated(unsafe) var savedTower: [String] = []
+
+        let session = IIDXWebImportLogic.Session(
+            supportsTower: true,
+            importMain: { csv in
+                lock.withLock { savedMain.append(csv) }
+                return 88
+            },
+            importTower: { csv in
+                lock.withLock { savedTower.append(csv) }
+                return 1
+            }
+        )
+
+        let step1 = await session.handleExtracted(value: "score-csv", isTowerStyle: false)
+        expect(step1 == .loadTower, "Arcade score import must save scores and then request Tower page")
+        expect(lock.withLock { savedMain } == ["score-csv"], "Scores must already be saved before loading the Tower page")
+
+        let hadSavedScores = session.leave()
+        expect(hadSavedScores, "Leaving during Tower must report that scores were already saved")
+        expect(session.leave() == false, "Duplicate leave must be ignored")
+
+        let lateTower = await session.handleExtracted(value: "tower-csv", isTowerStyle: true)
+        expect(lateTower == .ignored, "Late Tower response after leaving must be ignored")
+        let lateTimeout = session.handleFailure(reason: .serverError)
+        expect(lateTimeout == .ignored, "Late watchdog failure after leaving must be ignored")
+        expect(lock.withLock { savedMain } == ["score-csv"], "Saved scores must remain persisted once")
+        expect(lock.withLock { savedTower }.isEmpty, "Tower must not be saved after leaving")
+
+        var notifiedAfterLeave = false
+        nonisolated(unsafe) var inFlightSaved: [String] = []
+        nonisolated(unsafe) var resumeImport: CheckedContinuation<Int, Never>?
+        let inFlightSession = IIDXWebImportLogic.Session(
+            supportsTower: true,
+            importMain: { csv in
+                let count = await withCheckedContinuation { continuation in
+                    lock.withLock { resumeImport = continuation }
+                }
+                lock.withLock { inFlightSaved.append(csv) }
+                return count
+            },
+            importTower: { _ in 0 },
+            onSavedScoresAfterLeave: {
+                notifiedAfterLeave = true
+            }
+        )
+
+        let extractTask = Task { @MainActor in
+            await inFlightSession.handleExtracted(value: "in-flight-csv", isTowerStyle: false)
+        }
+        while lock.withLock({ resumeImport == nil }) {
+            await Task.yield()
+        }
+        expect(inFlightSession.leave() == false, "Leaving before save commits does not notify twice")
+        lock.withLock { resumeImport }?.resume(returning: 40)
+        let inFlightResult = await extractTask.value
+        expect(inFlightResult == .ignored, "Finishing score save after leave must not load Tower or trigger alerts")
+        expect(lock.withLock { inFlightSaved } == ["in-flight-csv"], "In-flight score save must finish even if user left")
+        expect(notifiedAfterLeave, "Leaving while scores save must notify parent once save finishes")
+    }
+
+    @MainActor
+    private static func testSessionSavesScoresOnceAcrossTowerOutcomes() async {
+        let lock = NSLock()
+        nonisolated(unsafe) var mainCount = 0
+        nonisolated(unsafe) var towerCount = 0
+
+        let successSession = IIDXWebImportLogic.Session(
+            supportsTower: true,
+            importMain: { _ in
+                lock.withLock { mainCount += 1 }
+                return 42
+            },
+            importTower: { _ in
+                lock.withLock { towerCount += 1 }
+                return 3
+            }
+        )
+        expect(await successSession.handleExtracted(value: "scores", isTowerStyle: false) == .loadTower, "Score phase must save scores and load Tower")
+        expect(
+            await successSession.handleExtracted(value: "tower", isTowerStyle: true)
+                == .finished(.succeeded(42, towerFailed: false)),
+            "Tower phase must complete with original score count"
+        )
+        expect(lock.withLock { mainCount } == 1, "Scores must only be saved once")
+        expect(lock.withLock { towerCount } == 1, "Tower must only be saved once")
+        expect(successSession.leave() == false, "Dismissing after normal completion must not trigger leave cleanup")
+        expect(successSession.handleFailure(reason: .serverError) == .ignored, "Duplicate failure after completion must be ignored")
+
+        nonisolated(unsafe) var timeoutMainCount = 0
+        let timeoutSession = IIDXWebImportLogic.Session(
+            supportsTower: true,
+            importMain: { _ in
+                lock.withLock { timeoutMainCount += 1 }
+                return 55
+            },
+            importTower: { _ in 0 }
+        )
+        expect(await timeoutSession.handleExtracted(value: "scores", isTowerStyle: false) == .loadTower, "Score phase must load Tower")
+        expect(
+            timeoutSession.handleFailure(reason: .serverError)
+                == .finished(.succeeded(55, towerFailed: true)),
+            "Watchdog timeout during Tower must succeed with towerFailed"
+        )
+        expect(lock.withLock { timeoutMainCount } == 1, "Timeout path must not re-save scores")
+
+        let writeFailSession = IIDXWebImportLogic.Session(
+            supportsTower: true,
+            importMain: { _ in 30 },
+            importTower: { _ in throw SampleError.writeFailed }
+        )
+        expect(await writeFailSession.handleExtracted(value: "scores", isTowerStyle: false) == .loadTower, "Score phase must load Tower")
+        expect(
+            await writeFailSession.handleExtracted(value: "tower", isTowerStyle: true)
+                == .finished(.succeeded(30, towerFailed: true)),
+            "Tower write failure must keep saved scores and flag towerFailed"
+        )
+
+        let emptyTowerSession = IIDXWebImportLogic.Session(
+            supportsTower: true,
+            importMain: { _ in 25 },
+            importTower: { _ in
+                expect(false, "importTower must not run on ERR:empty")
+                return 0
+            }
+        )
+        expect(await emptyTowerSession.handleExtracted(value: "scores", isTowerStyle: false) == .loadTower, "Score phase must load Tower")
+        expect(
+            await emptyTowerSession.handleExtracted(value: "ERR:empty", isTowerStyle: true)
+                == .finished(.succeeded(25, towerFailed: false)),
+            "Empty Tower must succeed without towerFailed"
+        )
+
+        let scoreFailSession = IIDXWebImportLogic.Session(
+            supportsTower: true,
+            importMain: { _ in throw SampleError.writeFailed },
+            importTower: { _ in 0 }
+        )
+        expect(
+            await scoreFailSession.handleExtracted(value: "scores", isTowerStyle: false)
+                == .finished(.failed(.serverError)),
+            "Score save error must fail immediately without loading Tower"
+        )
     }
 
     private static func expect(_ condition: Bool, _ message: String) {
