@@ -19,7 +19,7 @@ extension ICloudBackupManager {
 
         let local = imageSignatures(at: sourceURL, using: fileManager)
         var manifest = loadImagesManifest()
-        manifest = manifest.filter { local[$0.key] != nil }
+        let deletedNames = Set(manifest.keys).subtracting(local.keys)
         defer { saveImagesManifest(manifest) }
 
         var changes = 0
@@ -36,10 +36,11 @@ extension ICloudBackupManager {
             at: destination, includingPropertiesForKeys: nil
         )) ?? []
         for item in remoteItems {
-            guard let name = cloudItemName(item.lastPathComponent), local[name] == nil else { continue }
+            guard let name = cloudItemName(item.lastPathComponent), deletedNames.contains(name) else { continue }
             try? fileManager.removeItem(at: item)
             changes += 1
         }
+        manifest = manifest.filter { !deletedNames.contains($0.key) }
 
         let legacyArchiveURL = backupFolder.appendingPathComponent(imagesArchiveName)
         if fileManager.fileExists(atPath: legacyArchiveURL.path) {
@@ -57,6 +58,8 @@ extension ICloudBackupManager {
         let destination = containerURL
             .appendingPathComponent("Sessions", isDirectory: true)
             .appendingPathComponent("Images", isDirectory: true)
+        // An incomplete restore must not look like a local deletion to the next backup.
+        saveImagesManifest([:])
         let folder = backupFolder.appendingPathComponent(imagesFolderName, isDirectory: true)
         let names = ((try? fileManager.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: nil
