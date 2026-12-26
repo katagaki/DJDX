@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,10 +59,10 @@ fun PolarisChordScoresScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var selectedDateEpoch by rememberSaveable { mutableLongStateOf(Instant.now().epochSecond) }
     var records by remember { mutableStateOf(listOf<PolarisChordSongRecord>()) }
     var isLoaded by remember { mutableStateOf(false) }
     val dataVersion by container.dataVersion.collectAsState()
+    val selectedDateEpoch = remember(dataVersion) { Instant.now().epochSecond }
     LaunchedEffect(selectedDateEpoch, dataVersion) {
         records = withContext(Dispatchers.IO) {
             container.polarisChordRepository.songRecords(selectedDateEpoch)

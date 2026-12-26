@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -72,10 +71,10 @@ fun DDRScoresScreen(
     val scoreAvailableOnly by context.settingFlow(SettingsKeys.ddrScoreAvailableOnly, true)
         .collectAsState(true)
 
-    var selectedDateEpoch by rememberSaveable { mutableLongStateOf(Instant.now().epochSecond) }
     var records by remember { mutableStateOf(listOf<DDRSongRecord>()) }
     var isLoaded by remember { mutableStateOf(false) }
     val dataVersion by container.dataVersion.collectAsState()
+    val selectedDateEpoch = remember(dataVersion) { Instant.now().epochSecond }
     LaunchedEffect(selectedDateEpoch, playStyle, dataVersion, scoreAvailableOnly) {
         records = withContext(Dispatchers.IO) {
             container.ddrRepository.songRecords(
@@ -159,9 +158,9 @@ fun DDRScoresScreen(
                         HorizontalDivider()
                     }
                 }
-                items(displayed, key = { it.id }) { record ->
+                items(displayed, key = { if (it.id != 0L) it.id else "${it.title}|${it.difficulty}" }) { record ->
                     DDRScoreRow(record = record) {
-                        onOpenSong(record.songIndex, selectedDateEpoch, record.style, record.difficulty)
+                        onOpenSong(record.songIndex.ifEmpty { record.title }, selectedDateEpoch, record.style, record.difficulty)
                     }
                     HorizontalDivider()
                 }
@@ -177,7 +176,7 @@ fun DDRScoresScreen(
             searchResults = searchResults,
             searchResultContent = { record ->
                 DDRScoreRow(record = record) {
-                    onOpenSong(record.songIndex, selectedDateEpoch, record.style, record.difficulty)
+                    onOpenSong(record.songIndex.ifEmpty { record.title }, selectedDateEpoch, record.style, record.difficulty)
                 }
             },
             sortOptions = listOf(

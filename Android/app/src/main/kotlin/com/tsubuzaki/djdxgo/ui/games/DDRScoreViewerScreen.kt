@@ -56,7 +56,7 @@ fun DDRScoreViewerScreen(
     val record = records.getOrNull(selectedIndex.coerceIn(0, (records.size - 1).coerceAtLeast(0)))
 
     var history by remember { mutableStateOf(listOf<Int>()) }
-    LaunchedEffect(record?.id) {
+    LaunchedEffect(record) {
         history = record?.let { current ->
             withContext(Dispatchers.IO) {
                 container.database.ddrDao()

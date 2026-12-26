@@ -114,8 +114,15 @@ fun IIDXScoreViewerScreen(
 
     LaunchedEffect(title, playType, dateEpoch) {
         withContext(Dispatchers.IO) {
-            val loaded = container.iidxRepository.songRecords(dateEpoch, playTypeEnum)
-                .firstOrNull { it.title == title }
+            val playedRecords = container.iidxRepository.songRecords(dateEpoch, playTypeEnum)
+            val loaded = playedRecords.firstOrNull { it.title == title }
+                ?: unplayedIIDXCatalogRecords(
+                    playType = playTypeEnum,
+                    playedRecords = playedRecords,
+                    wikiSongs = container.externalDataDao.allIIDXSongs(),
+                    chartViewerCharts = container.externalDataDao.allTextageChartViewerCharts(),
+                    textageCharts = container.externalDataDao.allTextageCharts()
+                ).firstOrNull { it.title == title }
             val titleCompact = title.compact
             val loadedSong = container.externalDataDao.iidxSong(titleCompact)
             val loadedTextage = container.externalDataDao.textageChartViewerChart(titleCompact)

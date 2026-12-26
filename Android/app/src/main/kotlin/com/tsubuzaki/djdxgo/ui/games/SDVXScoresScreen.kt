@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -71,10 +70,10 @@ fun SDVXScoresScreen(
     val scoreAvailableOnly by context.settingFlow(SettingsKeys.sdvxScoreAvailableOnly, true)
         .collectAsState(true)
 
-    var selectedDateEpoch by rememberSaveable { mutableLongStateOf(Instant.now().epochSecond) }
     var records by remember { mutableStateOf(listOf<SDVXSongRecord>()) }
     var isLoaded by remember { mutableStateOf(false) }
     val dataVersion by container.dataVersion.collectAsState()
+    val selectedDateEpoch = remember(dataVersion) { Instant.now().epochSecond }
     LaunchedEffect(selectedDateEpoch, dataVersion, scoreAvailableOnly) {
         records = withContext(Dispatchers.IO) {
             val played = container.sdvxRepository.songRecords(selectedDateEpoch)
@@ -164,7 +163,7 @@ fun SDVXScoresScreen(
                         HorizontalDivider()
                     }
                 }
-                items(displayed, key = { it.id }) { record ->
+                items(displayed, key = { if (it.id != 0L) it.id else "${it.title}|${it.difficulty}" }) { record ->
                     SDVXScoreRow(record = record) {
                         onOpenSong(record.title, selectedDateEpoch, record.difficulty)
                     }
@@ -290,7 +289,7 @@ fun SDVXScoresScreen(
     }
 }
 
-private fun unplayedSDVXCatalogRecords(
+internal fun unplayedSDVXCatalogRecords(
     charts: List<com.tsubuzaki.djdxgo.data.external.SDVXInChart>,
     playedRecords: List<SDVXSongRecord>
 ): List<SDVXSongRecord> {

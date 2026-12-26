@@ -157,9 +157,16 @@ class DDRRepository(
     suspend fun songRecordsForSong(date: Long, songIndex: String, style: DDRPlayStyle): List<DDRSongRecord> {
         val group = importGroupFor(date) ?: return emptyList()
         val order = DDRDifficulty.entries
-        return applyMetadata(
+        val played = applyMetadata(
             dao.songRecordsForIndex(group.id, songIndex).filter { it.style == style.value }
-        ).sortedBy { DDRDifficulty.fromValue(it.difficulty)?.let(order::indexOf) ?: Int.MAX_VALUE }
+        )
+        // Songs without scores have no index and are opened by title instead.
+        val records = played.ifEmpty {
+            val titleKey = SongTitleMatcher.key(songIndex)
+            songRecords(date, style, includeUnplayedCatalog = true)
+                .filter { SongTitleMatcher.key(it.title) == titleKey }
+        }
+        return records.sortedBy { DDRDifficulty.fromValue(it.difficulty)?.let(order::indexOf) ?: Int.MAX_VALUE }
     }
 
     private suspend fun applyMetadata(records: List<DDRSongRecord>): List<DDRSongRecord> {

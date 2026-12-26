@@ -107,6 +107,9 @@ fun IIDXScoresScreen(
 
     val dataVersion by container.dataVersion.collectAsState()
 
+    LaunchedEffect(dataVersion) {
+        if (!isTimeTravelling) selectedDateEpoch = System.currentTimeMillis() / 1000L
+    }
     LaunchedEffect(selectedDateEpoch, playTypeValue, dataVersion, scoreAvailableOnly) {
         records = withContext(Dispatchers.IO) {
             val played = container.iidxRepository.songRecords(selectedDateEpoch, playType)
