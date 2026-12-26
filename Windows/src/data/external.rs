@@ -145,6 +145,13 @@ fn unique<T>(items: Vec<T>, key: impl Fn(&T) -> String) -> anyhow::Result<Vec<T>
     Ok(result)
 }
 
+fn require_complete(failure: Option<anyhow::Error>, source: Source) -> anyhow::Result<()> {
+    match failure {
+        Some(error) if db::table_count(source.table()) > 0 => Err(error),
+        _ => Ok(()),
+    }
+}
+
 // MARK: Textage
 
 fn strip_block_comments(line: &str) -> String {
@@ -301,9 +308,17 @@ fn download_sdvx_in() -> anyhow::Result<usize> {
         .filter(|count| *count > 0)
         .unwrap_or(7);
     let mut charts = Vec::new();
+    let mut failure = None;
     for number in 1..=file_count {
-        let Ok(text) = fetch_text(&format!("https://sdvx.in/sdvx/_/json/songs{number:02}.json")) else { continue };
-        let Ok(Value::Array(songs)) = serde_json::from_str::<Value>(&text) else { continue };
+        let page = fetch_text(&format!("https://sdvx.in/sdvx/_/json/songs{number:02}.json"))
+            .and_then(|text| Ok(serde_json::from_str::<Vec<Value>>(&text)?));
+        let songs = match page {
+            Ok(songs) => songs,
+            Err(error) => {
+                failure = Some(error);
+                continue;
+            }
+        };
         for song in songs {
             let digits: String = song["id"].as_str().unwrap_or("").chars().filter(char::is_ascii_digit).collect();
             let title = unescape(song["title"].as_str().unwrap_or("")).trim().to_string();
@@ -338,6 +353,7 @@ fn download_sdvx_in() -> anyhow::Result<usize> {
         }
     }
     let charts = unique(charts, |chart| format!("{}|{}", chart.title_compact, chart.slot))?;
+    require_complete(failure, Source::SdvxIn)?;
     db::replace_sdvx_in_charts(&charts)?;
     Ok(charts.len())
 }
@@ -387,7 +403,8 @@ fn wiki_body(html: &Html) -> Vec<ElementRef<'_>> {
 fn download_wiki_iidx() -> anyhow::Result<usize> {
     let mut songs = Vec::new();
     let mut levels: HashMap<String, ([i32; 5], [i32; 5])> = HashMap::new();
-    if let Ok(text) = fetch_text(IIDX_NEW_SONGS_URL) {
+    let mut failure = None;
+    if let Some(text) = fetch_text(IIDX_NEW_SONGS_URL).map_err(|error| failure = Some(error)).ok() {
         let html = Html::parse_document(&text);
         let children = wiki_body(&html);
         let header = children
@@ -411,7 +428,7 @@ fn download_wiki_iidx() -> anyhow::Result<usize> {
             levels.insert(compact(title), ([level(0), level(1), level(2), level(3), level(4)], [0, level(5), level(6), level(7), level(8)]));
         }
     }
-    if let Ok(text) = fetch_text(IIDX_OLD_SONGS_URL) {
+    if let Some(text) = fetch_text(IIDX_OLD_SONGS_URL).map_err(|error| failure = Some(error)).ok() {
         let html = Html::parse_document(&text);
         songs.extend(note_count_songs(wiki_rows(wiki_body(&html).into_iter())));
     }
@@ -422,6 +439,7 @@ fn download_wiki_iidx() -> anyhow::Result<usize> {
         }
     }
     let songs = unique(songs, |song| song.title_compact.clone())?;
+    require_complete(failure, Source::BemaniWiki)?;
     db::replace_iidx_songs(&songs)?;
     Ok(songs.len())
 }
@@ -467,13 +485,15 @@ fn ddr_songs(text: &str, base_version: Option<i32>) -> Vec<DdrSongMeta> {
 
 fn download_wiki_ddr() -> anyhow::Result<usize> {
     let mut metas = Vec::new();
-    if let Ok(text) = fetch_text(ddr::OLD_SONGS_URL) {
+    let mut failure = None;
+    if let Some(text) = fetch_text(ddr::OLD_SONGS_URL).map_err(|error| failure = Some(error)).ok() {
         metas.extend(ddr_songs(&text, None));
     }
-    if let Ok(text) = fetch_text(ddr::NEW_SONGS_URL) {
+    if let Some(text) = fetch_text(ddr::NEW_SONGS_URL).map_err(|error| failure = Some(error)).ok() {
         metas.extend(ddr_songs(&text, Some(ddr::WORLD_VERSION_NUMBER)));
     }
     let metas = unique(metas, |meta| meta.title_compact.clone())?;
+    require_complete(failure, Source::DdrMeta)?;
     db::replace_ddr_song_metas(&metas)?;
     Ok(metas.len())
 }
