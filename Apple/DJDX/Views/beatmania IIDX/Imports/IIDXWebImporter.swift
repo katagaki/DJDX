@@ -95,41 +95,42 @@ struct WebViewForImporter: UIViewRepresentable, @preconcurrency UpdateScoreDataD
             message: "Alert.Importing.Text"
         )
         let actor = IIDXImporter()
-        var didImportRecords = false
-        for await progress in await actor.importCSV(
-            csv: csvString,
-            to: importToDate,
-            for: importMode,
-            from: iidxVersion,
-            isLampEligible: true
-        ) {
-            if let currentFileProgress = progress.currentFileProgress,
-                let currentFileTotal = progress.currentFileTotal {
-                didImportRecords = true
-                let progress = (currentFileProgress * 100) / currentFileTotal
-                progressReporter.updateProgress(progress)
+        do {
+            let committed = try await actor.importCSV(
+                csv: csvString,
+                to: importToDate,
+                for: importMode,
+                from: iidxVersion,
+                isLampEligible: true
+            ) { progress in
+                if let currentFileProgress = progress.currentFileProgress,
+                   let currentFileTotal = progress.currentFileTotal,
+                   currentFileTotal > 0 {
+                    let percentage = (currentFileProgress * 100) / currentFileTotal
+                    Task { @MainActor in progressReporter.updateProgress(percentage) }
+                }
             }
+            guard committed > 0 || importMode.playType == nil else {
+                stopProcessing(with: .noPlayData)
+                return
+            }
+            dismiss()
+            progressReporter.hide()
+            didWebImportSucceed = true
+            didImportSucceed = true
+        } catch {
+            stopProcessing(with: .serverError)
         }
-        guard didImportRecords || importMode.playType == nil else {
-            stopProcessing(with: .noPlayData)
-            return
-        }
-        dismiss()
-        progressReporter.hide()
-        didWebImportSucceed = true
-        didImportSucceed = true
     }
 
     func importTowerData(using towerData: String) async {
         let actor = IIDXImporter()
-        for await _ in await actor.importCSV(
+        _ = try? await actor.importCSV(
             csv: towerData,
             to: importToDate,
             for: .tower,
             from: iidxVersion
-        ) {
-            // Drains the import progress stream; no per-update handling needed
-        }
+        )
     }
 
     func stopProcessing(with reason: ImportFailedReason) {

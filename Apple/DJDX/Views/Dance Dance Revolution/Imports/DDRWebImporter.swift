@@ -78,27 +78,29 @@ struct DDRWebViewForImporter: UIViewRepresentable, @preconcurrency DDRUpdateScor
 
     func importScoreData(using jsonString: String) async {
         let importer = DDRImporter()
-        var didImportRecords = false
-        for await progress in await importer.importJSON(
-            json: jsonString,
-            to: importToDate,
-            version: ddrVersion
-        ) {
-            if let currentFileProgress = progress.currentFileProgress,
-               let currentFileTotal = progress.currentFileTotal,
-               currentFileTotal > 0 {
-                didImportRecords = true
-                let percentage = 90 + (currentFileProgress * 10) / currentFileTotal
-                progressReporter.updateProgress(percentage)
+        do {
+            let committed = try await importer.importJSON(
+                json: jsonString,
+                to: importToDate,
+                version: ddrVersion
+            ) { progress in
+                if let currentFileProgress = progress.currentFileProgress,
+                   let currentFileTotal = progress.currentFileTotal,
+                   currentFileTotal > 0 {
+                    let percentage = 90 + (currentFileProgress * 10) / currentFileTotal
+                    Task { @MainActor in progressReporter.updateProgress(percentage) }
+                }
             }
+            guard committed > 0 else {
+                stopProcessing(with: .noPlayData)
+                return
+            }
+            dismiss()
+            progressReporter.hide()
+            didImportSucceed = true
+        } catch {
+            stopProcessing(with: .serverError)
         }
-        guard didImportRecords else {
-            stopProcessing(with: .noPlayData)
-            return
-        }
-        dismiss()
-        progressReporter.hide()
-        didImportSucceed = true
     }
 
     func stopProcessing(with reason: ImportFailedReason) {

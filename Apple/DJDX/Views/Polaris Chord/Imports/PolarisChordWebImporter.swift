@@ -71,27 +71,29 @@ struct PolarisChordWebViewForImporter: UIViewRepresentable,
             message: "Alert.Importing.Text"
         )
         let importer = PolarisChordImporter()
-        var didImportRecords = false
-        for await progress in await importer.importJSON(
-            json: jsonString,
-            to: importToDate,
-            version: polarisChordVersion
-        ) {
-            if let currentFileProgress = progress.currentFileProgress,
-               let currentFileTotal = progress.currentFileTotal,
-               currentFileTotal > 0 {
-                didImportRecords = true
-                let percentage = (currentFileProgress * 100) / currentFileTotal
-                progressReporter.updateProgress(percentage)
+        do {
+            let committed = try await importer.importJSON(
+                json: jsonString,
+                to: importToDate,
+                version: polarisChordVersion
+            ) { progress in
+                if let currentFileProgress = progress.currentFileProgress,
+                   let currentFileTotal = progress.currentFileTotal,
+                   currentFileTotal > 0 {
+                    let percentage = (currentFileProgress * 100) / currentFileTotal
+                    Task { @MainActor in progressReporter.updateProgress(percentage) }
+                }
             }
+            guard committed > 0 else {
+                stopProcessing(with: .noPlayData)
+                return
+            }
+            dismiss()
+            progressReporter.hide()
+            didImportSucceed = true
+        } catch {
+            stopProcessing(with: .serverError)
         }
-        guard didImportRecords else {
-            stopProcessing(with: .noPlayData)
-            return
-        }
-        dismiss()
-        progressReporter.hide()
-        didImportSucceed = true
     }
 
     func stopProcessing(with reason: ImportFailedReason) {

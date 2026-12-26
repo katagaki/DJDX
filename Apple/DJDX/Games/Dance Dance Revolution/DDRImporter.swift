@@ -1,19 +1,6 @@
 import Foundation
 import SQLite
 
-struct DDRScrapedRow: Decodable {
-    let songIndex: String
-    let title: String
-    let jacket: String
-    let style: String
-    let difficulty: String
-    let score: String
-    let rank: String
-    let clearKind: String
-    let flareSkill: String
-    let flareRank: String
-}
-
 actor DDRImporter {
 
     typealias DB = DDRPlayDataDatabase
@@ -21,34 +8,44 @@ actor DDRImporter {
     func importJSON(
         json jsonString: String,
         to importToDate: Date,
-        version: DDRVersion
-    ) -> AsyncStream<ImportProgress> {
-        let (stream, continuation) = AsyncStream.makeStream(of: ImportProgress.self)
+        version: DDRVersion,
+        onProgress: (@Sendable (ImportProgress) -> Void)? = nil
+    ) throws -> Int {
         guard let data = jsonString.data(using: .utf8),
               let rows = try? JSONDecoder().decode([DDRScrapedRow].self, from: data) else {
             debugPrint("[DDRImport] payload is not DDR JSON; aborting import")
-            continuation.finish()
-            return stream
+            return 0
         }
-        importRows(rows, to: importToDate, version: version, continuation: continuation)
-        continuation.finish()
-        return stream
+        return try importRows(rows, to: importToDate, version: version, onProgress: onProgress)
+    }
+
+    static func validRecords(from rows: [DDRScrapedRow]) -> [DDRSongRecord] {
+        ImportValidation.validDDRRecords(from: rows)
     }
 
     func importRows(
         _ rows: [DDRScrapedRow],
         to importToDate: Date,
         version: DDRVersion,
-        continuation: AsyncStream<ImportProgress>.Continuation
-    ) {
-        let records = rows
-            .map { Self.songRecord(from: $0) }
-            .filter { !$0.songIndex.isEmpty && !$0.title.isEmpty }
-        guard !records.isEmpty, let database = try? DB.shared.getWriteConnection() else { return }
+        onProgress: (@Sendable (ImportProgress) -> Void)? = nil
+    ) throws -> Int {
+        let records = Self.validRecords(from: rows)
+        guard !records.isEmpty else { return 0 }
+        let database = try DB.shared.getWriteConnection()
+        let committed = try Self.commitRecords(records, to: importToDate, version: version, in: database)
+        onProgress?(.init(nil, nil, committed, committed))
+        debugPrint("[DDRImport] inserted:", committed, "skipped:", rows.count - committed)
+        return committed
+    }
 
-        let total = records.count
-        var processed = 0
-        try? database.transaction {
+    static func commitRecords(
+        _ records: [DDRSongRecord],
+        to importToDate: Date,
+        version: DDRVersion,
+        in database: Connection
+    ) throws -> Int {
+        guard !records.isEmpty else { return 0 }
+        try database.transaction {
             let importGroupID = try Self.prepareImportGroup(
                 database: database,
                 importToDate: importToDate,
@@ -56,11 +53,9 @@ actor DDRImporter {
             )
             for record in records {
                 try Self.insertSongRecord(database: database, record: record, importGroupID: importGroupID)
-                processed += 1
-                continuation.yield(.init(nil, nil, processed, total))
             }
         }
-        debugPrint("[DDRImport] inserted:", processed, "skipped:", rows.count - total)
+        return records.count
     }
 
     static func songRecord(from row: DDRScrapedRow) -> DDRSongRecord {

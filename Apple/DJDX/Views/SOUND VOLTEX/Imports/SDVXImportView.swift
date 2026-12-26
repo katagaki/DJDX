@@ -232,16 +232,18 @@ struct SDVXImportView: View {
             isAutoImportFailed = true
             return
         }
-        var didImportRecords = false
-        for await progress in await importer.importSampleCSV(to: importToDate, version: sdvxVersion) {
-            if let current = progress.currentFileProgress,
-               let total = progress.currentFileTotal, total > 0 {
-                didImportRecords = true
-                let percentage = (current * 100) / total
-                importProgress.updateProgress(percentage)
+        do {
+            let committed = try await importer.importSampleCSV(to: importToDate, version: sdvxVersion) { progress in
+                if let current = progress.currentFileProgress,
+                   let total = progress.currentFileTotal, total > 0 {
+                    let percentage = (current * 100) / total
+                    Task { @MainActor in importProgress.updateProgress(percentage) }
+                }
             }
+            finishImport(succeeded: committed > 0)
+        } catch {
+            finishImport(failedReason: .serverError)
         }
-        finishImport(succeeded: didImportRecords)
     }
 
     func importCSVs(from urls: [URL]) {
@@ -253,34 +255,43 @@ struct SDVXImportView: View {
     }
 
     private func performCSVImport(from urls: [URL]) async {
-        var didImportRecords = false
+        var totalCommitted = 0
         for url in urls {
             let accessing = url.startAccessingSecurityScopedResource()
             defer { if accessing { url.stopAccessingSecurityScopedResource() } }
             guard let csvString = try? String(contentsOf: url, encoding: .utf8) else { continue }
-            for await progress in await importer.importCSV(
-                csv: csvString,
-                to: importToDate,
-                version: sdvxVersion
-            ) {
-                if let current = progress.currentFileProgress,
-                   let total = progress.currentFileTotal, total > 0 {
-                    didImportRecords = true
-                    let percentage = (current * 100) / total
-                    importProgress.updateProgress(percentage)
+            do {
+                totalCommitted += try await importer.importCSV(
+                    csv: csvString,
+                    to: importToDate,
+                    version: sdvxVersion
+                ) { progress in
+                    if let current = progress.currentFileProgress,
+                       let total = progress.currentFileTotal, total > 0 {
+                        let percentage = (current * 100) / total
+                        Task { @MainActor in importProgress.updateProgress(percentage) }
+                    }
                 }
+            } catch {
+                finishImport(failedReason: .serverError)
+                return
             }
         }
-        finishImport(succeeded: didImportRecords)
+        finishImport(succeeded: totalCommitted > 0)
     }
 
     private func finishImport(succeeded: Bool) {
-        importProgress.hide()
         if succeeded {
+            importProgress.hide()
             didImportSucceed = true
         } else {
-            autoImportFailedReason = .noPlayData
-            isAutoImportFailed = true
+            finishImport(failedReason: .noPlayData)
         }
+    }
+
+    private func finishImport(failedReason: ImportFailedReason) {
+        importProgress.hide()
+        autoImportFailedReason = failedReason
+        isAutoImportFailed = true
     }
 }

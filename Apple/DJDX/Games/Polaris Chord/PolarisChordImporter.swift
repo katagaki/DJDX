@@ -5,40 +5,54 @@ actor PolarisChordImporter {
 
     typealias DB = PolarisChordPlayDataDatabase
 
+    static func validRecords(from jsonRows: [[String: Any]]) -> [PolarisChordSongRecord] {
+        ImportValidation.validPolarisChordRecords(from: jsonRows)
+    }
+
     func importJSON(
         json jsonString: String,
         to importToDate: Date,
-        version: PolarisChordVersion
-    ) -> AsyncStream<ImportProgress> {
-        let (stream, continuation) = AsyncStream.makeStream(of: ImportProgress.self)
+        version: PolarisChordVersion,
+        onProgress: (@Sendable (ImportProgress) -> Void)? = nil
+    ) throws -> Int {
         guard let data = jsonString.data(using: .utf8),
               let parsed = try? JSONSerialization.jsonObject(with: data),
               let rows = parsed as? [[String: Any]] else {
             debugPrint("[PolarisChordImport] payload is not a JSON array; aborting import")
-            continuation.finish()
-            return stream
+            return 0
+        }
+        let records = Self.validRecords(from: rows)
+        guard !records.isEmpty else {
+            debugPrint("[PolarisChordImport] payload has no valid records; aborting import")
+            return 0
         }
         ImportFileArchive.save(jsonString, suffix: "-PolarisChord", type: .json)
-        debugPrint("[PolarisChordImport] parsed rows:", rows.count)
-        importRows(rows, to: importToDate, version: version, continuation: continuation)
-        continuation.finish()
-        return stream
+        debugPrint("[PolarisChordImport] parsed rows:", records.count)
+        return try importRecords(records, to: importToDate, version: version, onProgress: onProgress)
     }
 
-    func importRows(
-        _ jsonRows: [[String: Any]],
+    func importRecords(
+        _ records: [PolarisChordSongRecord],
         to importToDate: Date,
         version: PolarisChordVersion,
-        continuation: AsyncStream<ImportProgress>.Continuation
-    ) {
-        let records = jsonRows
-            .map { PolarisChordSongRecord(jsonRow: $0) }
-            .filter { !$0.title.isEmpty }
-        guard !records.isEmpty, let database = try? DB.shared.getWriteConnection() else { return }
+        onProgress: (@Sendable (ImportProgress) -> Void)? = nil
+    ) throws -> Int {
+        guard !records.isEmpty else { return 0 }
+        let database = try DB.shared.getWriteConnection()
+        let committed = try Self.commitRecords(records, to: importToDate, version: version, in: database)
+        onProgress?(.init(nil, nil, committed, committed))
+        debugPrint("[PolarisChordImport] inserted:", committed)
+        return committed
+    }
 
-        let total = records.count
-        var processed = 0
-        try? database.transaction {
+    static func commitRecords(
+        _ records: [PolarisChordSongRecord],
+        to importToDate: Date,
+        version: PolarisChordVersion,
+        in database: Connection
+    ) throws -> Int {
+        guard !records.isEmpty else { return 0 }
+        try database.transaction {
             let importGroupID = try Self.prepareImportGroup(
                 database: database,
                 importToDate: importToDate,
@@ -46,11 +60,9 @@ actor PolarisChordImporter {
             )
             for record in records {
                 try Self.insertSongRecord(database: database, record: record, importGroupID: importGroupID)
-                processed += 1
-                continuation.yield(.init(nil, nil, processed, total))
             }
         }
-        debugPrint("[PolarisChordImport] inserted:", processed, "skipped:", jsonRows.count - total)
+        return records.count
     }
 
     static func prepareImportGroup(

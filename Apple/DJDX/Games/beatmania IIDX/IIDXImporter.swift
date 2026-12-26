@@ -8,50 +8,59 @@ actor IIDXImporter {
     func importSampleCSV(
         to importToDate: Date,
         for playType: IIDXPlayType,
-        from version: IIDXVersion
-    ) async -> AsyncStream<ImportProgress> {
-        let (stream, continuation) = AsyncStream.makeStream(of: ImportProgress.self)
-        continuation.yield(.init(0, 1, 1, 1))
-        await importCSV(
-            url: Bundle.main.url(forResource: IIDXPlayDataDatabase.current.sampleDataResourceName, withExtension: "csv"),
+        from version: IIDXVersion,
+        onProgress: (@Sendable (ImportProgress) -> Void)? = nil
+    ) async throws -> Int {
+        guard let url = Bundle.main.url(
+            forResource: IIDXPlayDataDatabase.current.sampleDataResourceName,
+            withExtension: "csv"
+        ) else { return 0 }
+        return try await importCSV(
+            url: url,
             to: importToDate,
             for: playType,
             from: version,
-            continuation: continuation
+            onProgress: onProgress
         )
-        continuation.finish()
-        return stream
     }
 
     func importCSVs(
         urls: [URL],
         to importToDate: Date,
         for playType: IIDXPlayType,
-        from version: IIDXVersion
-    ) async -> AsyncStream<ImportProgress> {
-        let (stream, continuation) = AsyncStream.makeStream(of: ImportProgress.self)
+        from version: IIDXVersion,
+        onProgress: (@Sendable (ImportProgress) -> Void)? = nil
+    ) async throws -> Int {
         var processedCount = 0
+        var totalCommitted = 0
         let totalCount = urls.count
-        continuation.yield(.init(0, totalCount))
+        onProgress?(.init(0, totalCount))
 
         for url in urls {
             processedCount += 1
-            continuation.yield(.init(processedCount, totalCount))
+            onProgress?(.init(processedCount, totalCount))
 
             let isAccessSuccessful = url.startAccessingSecurityScopedResource()
+            defer { if isAccessSuccessful { url.stopAccessingSecurityScopedResource() } }
             if isAccessSuccessful {
-                await importCSV(
+                totalCommitted += try await importCSV(
                     url: url,
                     to: importToDate,
                     for: playType,
                     from: version,
-                    continuation: continuation
+                    onProgress: onProgress
                 )
             }
-            url.stopAccessingSecurityScopedResource()
         }
-        continuation.finish()
-        return stream
+        return totalCommitted
+    }
+
+    static func validRecords(from csvString: String) -> [IIDXSongRecord] {
+        ImportValidation.validIIDXRecords(from: csvString)
+    }
+
+    static func validTowerEntries(from csvString: String) -> [Double: IIDXTowerEntry] {
+        ImportValidation.validIIDXTowerEntries(from: csvString)
     }
 
     func importCSV(
@@ -59,30 +68,28 @@ actor IIDXImporter {
         to importToDate: Date,
         for playType: IIDXPlayType,
         from version: IIDXVersion,
-        continuation: AsyncStream<ImportProgress>.Continuation
-    ) async {
-        if let urlOfData: URL = url,
-            let stringFromData: String = try? String(contentsOf: urlOfData, encoding: .utf8) {
-            let parsedCSV = CSwiftV(with: stringFromData)
-            if let keyedRows = parsedCSV.keyedRows {
+        onProgress: (@Sendable (ImportProgress) -> Void)? = nil
+    ) async throws -> Int {
+        guard let urlOfData = url,
+              let stringFromData = try? String(contentsOf: urlOfData, encoding: .utf8) else { return 0 }
+        let records = Self.validRecords(from: stringFromData)
+        guard !records.isEmpty else { return 0 }
 
-                let fileNameWithoutExtension = urlOfData.deletingPathExtension().lastPathComponent
-                let dateFormatter = DateFormatter()
-                dateFormatter.dateFormat = ImportFileArchive.dateFormat
+        let fileNameWithoutExtension = urlOfData.deletingPathExtension().lastPathComponent
+        let dateFormatter = DateFormatter()
+        dateFormatter.dateFormat = ImportFileArchive.dateFormat
 
-                let dateInFileName = dateFormatter.date(from: fileNameWithoutExtension)
-                if dateInFileName == nil {
-                    ImportFileArchive.save(stringFromData)
-                }
-                await importCSV(
-                    keyedRows,
-                    to: dateInFileName ?? importToDate,
-                    for: playType,
-                    from: version,
-                    continuation: continuation
-                )
-            }
+        let dateInFileName = dateFormatter.date(from: fileNameWithoutExtension)
+        if dateInFileName == nil {
+            ImportFileArchive.save(stringFromData)
         }
+        return try await importRecords(
+            records,
+            to: dateInFileName ?? importToDate,
+            for: playType,
+            from: version,
+            onProgress: onProgress
+        )
     }
 
     func importCSV(
@@ -90,55 +97,67 @@ actor IIDXImporter {
         to importToDate: Date,
         for importMode: IIDXImportMode,
         from version: IIDXVersion,
-        isLampEligible: Bool = false
-    ) async -> AsyncStream<ImportProgress> {
-        let (stream, continuation) = AsyncStream.makeStream(of: ImportProgress.self)
-
+        isLampEligible: Bool = false,
+        onProgress: (@Sendable (ImportProgress) -> Void)? = nil
+    ) async throws -> Int {
         if let playType = importMode.playType {
+            let records = Self.validRecords(from: csvString)
+            guard !records.isEmpty else { return 0 }
             ImportFileArchive.save(csvString)
-            let parsedCSV = CSwiftV(with: csvString)
-            if let keyedRows = parsedCSV.keyedRows {
-                await importCSV(
-                    keyedRows,
-                    to: importToDate,
-                    for: playType,
-                    from: version,
-                    isLampEligible: isLampEligible,
-                    continuation: continuation
-                )
-            }
+            return try await importRecords(
+                records,
+                to: importToDate,
+                for: playType,
+                from: version,
+                isLampEligible: isLampEligible,
+                onProgress: onProgress
+            )
         } else {
+            let entries = Self.validTowerEntries(from: csvString)
+            guard !entries.isEmpty else { return 0 }
             ImportFileArchive.save(csvString, suffix: "-Tower")
-            let parsedCSV = CSwiftV(with: csvString)
-            if let keyedRows = parsedCSV.keyedRows {
-                importTowerCSV(keyedRows)
-            }
+            return try importTowerEntries(entries)
         }
-
-        continuation.finish()
-        return stream
     }
 
-    func importCSV(
-        _ keyedRows: [[String: String]],
+    func importRecords(
+        _ songRecords: [IIDXSongRecord],
         to importToDate: Date,
         for playType: IIDXPlayType,
         from version: IIDXVersion,
         isLampEligible: Bool = false,
-        continuation: AsyncStream<ImportProgress>.Continuation
-    ) async {
-        let songRecords = keyedRows
-            .map { IIDXSongRecord(csvRowData: $0) }
-            .filter { !$0.title.isEmpty }
-        guard !songRecords.isEmpty,
-              let database = try? IIDXPlayDataDatabase.current.getWriteConnection() else { return }
+        onProgress: (@Sendable (ImportProgress) -> Void)? = nil
+    ) async throws -> Int {
+        guard !songRecords.isEmpty else { return 0 }
+        let database = try IIDXPlayDataDatabase.current.getWriteConnection()
         let chartLookup = IIDXChartLookup.forCurrentDatabase()
+        let committed = try Self.commitRecords(
+            songRecords,
+            to: importToDate,
+            for: playType,
+            from: version,
+            isLampEligible: isLampEligible,
+            in: database,
+            chartLookup: chartLookup
+        )
+        onProgress?(.init(nil, nil, committed, committed))
+        await IIDXSessionCaptureProcessor.shared.invalidateSongCandidates()
+        return committed
+    }
 
-        let totalNumberOfKeyedRows = songRecords.count
-        var numberOfKeyedRowsProcessed = 0
+    static func commitRecords(
+        _ songRecords: [IIDXSongRecord],
+        to importToDate: Date,
+        for playType: IIDXPlayType,
+        from version: IIDXVersion,
+        isLampEligible: Bool = false,
+        in database: Connection,
+        chartLookup: IIDXChartLookup? = nil
+    ) throws -> Int {
+        guard !songRecords.isEmpty else { return 0 }
         let col = IIDXPlayDataDatabase.self
 
-        try? database.transaction {
+        try database.transaction {
             let importGroupID = try Self.prepareImportGroupForPartialImport(
                 database: database,
                 importToDate: importToDate,
@@ -149,8 +168,6 @@ actor IIDXImporter {
                 songRecord.playType = playType
                 chartLookup?.enrich(songRecord)
                 try Self.insertSongRecord(database: database, record: songRecord, importGroupID: importGroupID)
-                numberOfKeyedRowsProcessed += 1
-                continuation.yield(.init(nil, nil, numberOfKeyedRowsProcessed, totalNumberOfKeyedRows))
             }
             if isLampEligible {
                 try database.run(col.lampEligibleImportTable.insert(or: .replace,
@@ -163,7 +180,7 @@ actor IIDXImporter {
                     .delete())
             }
         }
-        await IIDXSessionCaptureProcessor.shared.invalidateSongCandidates()
+        return songRecords.count
     }
 
     // MARK: Other Import Stuff
@@ -280,9 +297,9 @@ actor IIDXImporter {
         ))
     }
 
-    static func insertSongToBEMANIWiki(database: Connection, song: IIDXSong) {
+    static func insertSongToBEMANIWiki(database: Connection, song: IIDXSong) throws {
         let col = BEMANIWikiDatabase.self
-        _ = try? database.run(col.songTable.insert(
+        try database.run(col.songTable.insert(
             col.songTitle <- song.title,
             col.songSPBeginnerNoteCount <- song.spNoteCount?.beginnerNoteCount,
             col.songSPNormalNoteCount <- song.spNoteCount?.normalNoteCount,
@@ -309,9 +326,9 @@ actor IIDXImporter {
         ))
     }
 
-    static func insertTowerEntry(database: Connection, entry: IIDXTowerEntry) {
+    static func insertTowerEntry(database: Connection, entry: IIDXTowerEntry) throws {
         let col = IIDXPlayDataDatabase.self
-        _ = try? database.run(col.towerEntryTable.insert(
+        try database.run(col.towerEntryTable.insert(
             col.tePlayDate <- entry.playDate.timeIntervalSince1970,
             col.teKeyCount <- entry.keyCount,
             col.teScratchCount <- entry.scratchCount
@@ -320,37 +337,19 @@ actor IIDXImporter {
 
     // MARK: Tower Import
 
-    func importTowerCSV(_ keyedRows: [[String: String]]) {
-        guard let database = try? IIDXPlayDataDatabase.current.getWriteConnection() else { return }
+    func importTowerEntries(_ entriesByDate: [Double: IIDXTowerEntry]) throws -> Int {
+        guard !entriesByDate.isEmpty else { return 0 }
+        let database = try IIDXPlayDataDatabase.current.getWriteConnection()
 
-        let dateFormatter = DateFormatter()
-        dateFormatter.locale = Locale(identifier: "en_US_POSIX")
-        dateFormatter.dateFormat = "yyyy/MM/dd"
-
-        var entriesByDate: [Double: IIDXTowerEntry] = [:]
-        for keyedRow in keyedRows {
-            guard let playDateString = keyedRow["プレー日"],
-                  let playDate = dateFormatter.date(from: playDateString),
-                  let keyCountString = keyedRow["鍵盤"],
-                  let keyCount = Int(keyCountString),
-                  let scratchCountString = keyedRow["スクラッチ"],
-                  let scratchCount = Int(scratchCountString) else {
-                continue
-            }
-            entriesByDate[playDate.timeIntervalSince1970] = IIDXTowerEntry(
-                playDate: playDate, keyCount: keyCount, scratchCount: scratchCount
-            )
-        }
-        guard !entriesByDate.isEmpty else { return }
-
-        try? database.transaction {
+        try database.transaction {
             try database.run(IIDXPlayDataDatabase.towerEntryTable
                 .filter(entriesByDate.keys.contains(IIDXPlayDataDatabase.tePlayDate))
                 .delete())
             for entry in entriesByDate.values {
-                Self.insertTowerEntry(database: database, entry: entry)
+                try Self.insertTowerEntry(database: database, entry: entry)
             }
         }
+        return entriesByDate.count
     }
 
     // MARK: Delete Helpers
@@ -361,13 +360,21 @@ actor IIDXImporter {
         await IIDXSessionCaptureProcessor.shared.invalidateSongCandidates()
     }
 
-    func replaceAllSongs(_ songs: [IIDXSong]) {
-        guard let database = try? BEMANIWikiDatabase.shared.getWriteConnection() else { return }
-        try? database.transaction {
-            try database.run(BEMANIWikiDatabase.songTable.delete())
-            for song in songs {
-                Self.insertSongToBEMANIWiki(database: database, song: song)
+    @discardableResult
+    func replaceAllSongs(_ songs: [IIDXSong]) -> Bool {
+        guard !songs.isEmpty,
+              let database = try? BEMANIWikiDatabase.shared.getWriteConnection() else { return false }
+        do {
+            try database.transaction {
+                try database.run(BEMANIWikiDatabase.songTable.delete())
+                for song in songs {
+                    try Self.insertSongToBEMANIWiki(database: database, song: song)
+                }
             }
+            return true
+        } catch {
+            debugPrint("Failed to replace BEMANIWiki songs: \(error)")
+            return false
         }
     }
 

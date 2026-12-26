@@ -1,6 +1,6 @@
 import Foundation
 
-struct ImportProgress {
+struct ImportProgress: Sendable {
     var filesProcessed: Int?
     var fileCount: Int?
     var currentFileProgress: Int?

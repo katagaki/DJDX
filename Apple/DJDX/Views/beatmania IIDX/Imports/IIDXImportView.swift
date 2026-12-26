@@ -314,20 +314,23 @@ struct IIDXImportView: View {
             isAutoImportFailed = true
             return
         }
-        var didImportRecords = false
-        for await progress in await actor.importSampleCSV(
-            to: importToDate,
-            for: .single,
-            from: iidxVersion
-        ) {
-            if let currentFileProgress = progress.currentFileProgress,
-                let currentFileTotal = progress.currentFileTotal {
-                didImportRecords = true
-                let progress = (currentFileProgress * 100) / currentFileTotal
-                importProgress.updateProgress(progress)
+        do {
+            let committed = try await actor.importSampleCSV(
+                to: importToDate,
+                for: .single,
+                from: iidxVersion
+            ) { progress in
+                if let currentFileProgress = progress.currentFileProgress,
+                   let currentFileTotal = progress.currentFileTotal,
+                   currentFileTotal > 0 {
+                    let percentage = (currentFileProgress * 100) / currentFileTotal
+                    Task { @MainActor in importProgress.updateProgress(percentage) }
+                }
             }
+            finishImport(succeeded: committed > 0)
+        } catch {
+            finishImport(failedReason: .serverError)
         }
-        finishImport(succeeded: didImportRecords)
     }
 
     func importCSVs(from urls: [URL]) {
@@ -339,36 +342,45 @@ struct IIDXImportView: View {
     }
 
     private func performCSVImport(from urls: [URL]) async {
-        var didImportRecords = false
-        for await progress in await actor.importCSVs(
-            urls: urls,
-            to: importToDate,
-            for: importPlayType,
-            from: iidxVersion
-        ) {
-            if let filesProcessed = progress.filesProcessed,
-               let fileCount = progress.fileCount {
-                importProgress.updateTitle("Alert.Importing.Title.\(filesProcessed).\(fileCount)")
+        do {
+            let committed = try await actor.importCSVs(
+                urls: urls,
+                to: importToDate,
+                for: importPlayType,
+                from: iidxVersion
+            ) { progress in
+                if let filesProcessed = progress.filesProcessed,
+                   let fileCount = progress.fileCount {
+                    Task { @MainActor in
+                        importProgress.updateTitle("Alert.Importing.Title.\(filesProcessed).\(fileCount)")
+                    }
+                }
+                if let currentFileProgress = progress.currentFileProgress,
+                   let currentFileTotal = progress.currentFileTotal,
+                   currentFileTotal > 0 {
+                    let percentage = (currentFileProgress * 100) / currentFileTotal
+                    Task { @MainActor in importProgress.updateProgress(percentage) }
+                }
             }
-            if let currentFileProgress = progress.currentFileProgress,
-                let currentFileTotal = progress.currentFileTotal,
-               currentFileTotal > 0 {
-                didImportRecords = true
-                let progress = (currentFileProgress * 100) / currentFileTotal
-                importProgress.updateProgress(progress)
-            }
+            finishImport(succeeded: committed > 0)
+        } catch {
+            finishImport(failedReason: .serverError)
         }
-        finishImport(succeeded: didImportRecords)
     }
 
     private func finishImport(succeeded: Bool) {
-        importProgress.hide()
         if succeeded {
+            importProgress.hide()
             didImportSucceed = true
         } else {
-            autoImportFailedReason = .noPlayData
-            isAutoImportFailed = true
+            finishImport(failedReason: .noPlayData)
         }
+    }
+
+    private func finishImport(failedReason: ImportFailedReason) {
+        importProgress.hide()
+        autoImportFailedReason = failedReason
+        isAutoImportFailed = true
     }
 
     private func handlePostWebImport(willShowSummary: Bool) {

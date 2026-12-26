@@ -5,65 +5,63 @@ actor SDVXImporter {
 
     typealias DB = SDVXPlayDataDatabase
 
-    func importSampleCSV(to importToDate: Date, version: SDVXVersion) async -> AsyncStream<ImportProgress> {
-        let (stream, continuation) = AsyncStream.makeStream(of: ImportProgress.self)
-        if let url = Bundle.main.url(forResource: "SampleDataSDVX", withExtension: "csv"),
-           let csvString = try? String(contentsOf: url, encoding: .utf8) {
-            let sanitized = csvString.hasPrefix("\u{FEFF}") ? String(csvString.dropFirst()) : csvString
-            let parsedCSV = CSwiftV(with: sanitized)
-            if let keyedRows = parsedCSV.keyedRows {
-                await importRows(keyedRows, to: importToDate, version: version, continuation: continuation)
-            }
-        } else {
+    static func validRecords(from csvString: String) -> [SDVXSongRecord] {
+        ImportValidation.validSDVXRecords(from: csvString)
+    }
+
+    func importSampleCSV(
+        to importToDate: Date,
+        version: SDVXVersion,
+        onProgress: (@Sendable (ImportProgress) -> Void)? = nil
+    ) async throws -> Int {
+        guard let url = Bundle.main.url(forResource: "SampleDataSDVX", withExtension: "csv"),
+              let csvString = try? String(contentsOf: url, encoding: .utf8) else {
             debugPrint("[SDVXImport] sample data CSV not found in bundle")
+            return 0
         }
-        continuation.finish()
-        return stream
+        let records = Self.validRecords(from: csvString)
+        return try await importRecords(records, to: importToDate, version: version, onProgress: onProgress)
     }
 
     func importCSV(
         csv csvString: String,
         to importToDate: Date,
-        version: SDVXVersion
-    ) async -> AsyncStream<ImportProgress> {
-        let (stream, continuation) = AsyncStream.makeStream(of: ImportProgress.self)
-        // Strip a leading UTF-8 BOM so the first CSV header (楽曲名) keys correctly.
+        version: SDVXVersion,
+        onProgress: (@Sendable (ImportProgress) -> Void)? = nil
+    ) async throws -> Int {
         let sanitized = csvString.hasPrefix("\u{FEFF}") ? String(csvString.dropFirst()) : csvString
-        guard sanitized.contains("楽曲名") else {
-            debugPrint("[SDVXImport] payload is not SDVX CSV; aborting import")
-            continuation.finish()
-            return stream
+        let records = Self.validRecords(from: sanitized)
+        guard !records.isEmpty else {
+            debugPrint("[SDVXImport] payload is not valid SDVX CSV; aborting import")
+            return 0
         }
         ImportFileArchive.save(sanitized, suffix: "-SDVX")
-        debugPrint("[SDVXImport] csv length:", sanitized.count,
-                   "first line:", sanitized.split(separator: "\n").first ?? "<none>")
-        let parsedCSV = CSwiftV(with: sanitized)
-        if let keyedRows = parsedCSV.keyedRows {
-            debugPrint("[SDVXImport] parsed headers:", parsedCSV.headers)
-            debugPrint("[SDVXImport] parsed rows:", keyedRows.count)
-            await importRows(keyedRows, to: importToDate, version: version, continuation: continuation)
-        } else {
-            debugPrint("[SDVXImport] CSwiftV produced no keyed rows")
-        }
-        continuation.finish()
-        return stream
+        return try await importRecords(records, to: importToDate, version: version, onProgress: onProgress)
     }
 
-    func importRows(
-        _ keyedRows: [[String: String]],
+    func importRecords(
+        _ records: [SDVXSongRecord],
         to importToDate: Date,
         version: SDVXVersion,
-        continuation: AsyncStream<ImportProgress>.Continuation
-    ) async {
-        let records = keyedRows
-            .map { SDVXSongRecord(csvRowData: $0) }
-            .filter { !$0.title.isEmpty }
-        guard !records.isEmpty, let database = try? DB.shared.getWriteConnection() else { return }
+        onProgress: (@Sendable (ImportProgress) -> Void)? = nil
+    ) async throws -> Int {
+        guard !records.isEmpty else { return 0 }
+        let database = try DB.shared.getWriteConnection()
+        let committed = try Self.commitRecords(records, to: importToDate, version: version, in: database)
+        onProgress?(.init(nil, nil, committed, committed))
+        await SDVXSessionCaptureProcessor.shared.invalidateSongCandidates()
+        debugPrint("[SDVXImport] inserted:", committed)
+        return committed
+    }
 
-        let total = records.count
-        var processed = 0
-
-        try? database.transaction {
+    static func commitRecords(
+        _ records: [SDVXSongRecord],
+        to importToDate: Date,
+        version: SDVXVersion,
+        in database: Connection
+    ) throws -> Int {
+        guard !records.isEmpty else { return 0 }
+        try database.transaction {
             let importGroupID = try Self.prepareImportGroup(
                 database: database,
                 importToDate: importToDate,
@@ -71,12 +69,9 @@ actor SDVXImporter {
             )
             for record in records {
                 try Self.insertSongRecord(database: database, record: record, importGroupID: importGroupID)
-                processed += 1
-                continuation.yield(.init(nil, nil, processed, total))
             }
         }
-        await SDVXSessionCaptureProcessor.shared.invalidateSongCandidates()
-        debugPrint("[SDVXImport] inserted:", processed, "skipped:", keyedRows.count - total)
+        return records.count
     }
 
     static func prepareImportGroup(
