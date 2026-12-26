@@ -1,13 +1,21 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub type Row = HashMap<String, String>;
 
-pub fn keyed_rows(csv: &str) -> Vec<Row> {
+pub struct ParsedCsv {
+    pub headers: HashSet<String>,
+    pub rows: Vec<Row>,
+}
+
+pub fn parse(csv: &str) -> ParsedCsv {
     let content = csv.trim_start_matches('\u{feff}').replace("\r\n", "\n");
     let lines = join_quoted_lines(content.split('\n'));
-    let Some(first) = lines.first() else { return Vec::new() };
-    let headers = parse_line(first);
-    lines
+    let Some(first) = lines.first() else {
+        return ParsedCsv { headers: HashSet::new(), rows: Vec::new() };
+    };
+    let headers: Vec<String> = parse_line(first).into_iter().map(|header| header.trim().to_string()).collect();
+    let header_set: HashSet<String> = headers.iter().filter(|header| !header.is_empty()).cloned().collect();
+    let rows = lines
         .iter()
         .skip(1)
         .filter(|line| !line.trim().is_empty())
@@ -18,13 +26,14 @@ pub fn keyed_rows(csv: &str) -> Vec<Row> {
                 if let Some(cell) = cells.get(index) {
                     let value = cell.trim();
                     if !value.is_empty() {
-                        row.insert(header.trim().to_string(), value.to_string());
+                        row.insert(header.clone(), value.to_string());
                     }
                 }
             }
             row
         })
-        .collect()
+        .collect();
+    ParsedCsv { headers: header_set, rows }
 }
 
 fn join_quoted_lines<'a>(raw: impl Iterator<Item = &'a str>) -> Vec<String> {
