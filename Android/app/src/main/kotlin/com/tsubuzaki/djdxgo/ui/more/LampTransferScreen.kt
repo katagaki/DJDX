@@ -94,6 +94,11 @@ fun LampTransferScreen(onBack: () -> Unit) {
     var mode by remember { mutableStateOf(TransferMode.OVERVIEW) }
     var received by remember { mutableStateOf<LampIdentity?>(null) }
     var isReceivedInvalid by remember { mutableStateOf(false) }
+    var isSaveFailed by remember { mutableStateOf(false) }
+
+    fun save(newIdentity: LampIdentity) {
+        if (LampKeyStore.save(context, newIdentity)) identity = newIdentity else isSaveFailed = true
+    }
 
     BackHandler(enabled = mode != TransferMode.OVERVIEW) { mode = TransferMode.OVERVIEW }
 
@@ -132,10 +137,7 @@ fun LampTransferScreen(onBack: () -> Unit) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 FilledTonalButton(
-                                    onClick = {
-                                        val newIdentity = LampIdentity.generate()
-                                        if (LampKeyStore.save(context, newIdentity)) identity = newIdentity
-                                    },
+                                    onClick = { save(LampIdentity.generate()) },
                                     modifier = Modifier.padding(top = 12.dp)
                                 ) { Text(stringResource(R.string.lamp_create_identity)) }
                             }
@@ -180,7 +182,7 @@ fun LampTransferScreen(onBack: () -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (LampKeyStore.save(context, newIdentity)) identity = newIdentity
+                    save(newIdentity)
                     received = null
                 }) {
                     Text(
@@ -190,6 +192,13 @@ fun LampTransferScreen(onBack: () -> Unit) {
                 }
             },
             dismissButton = { TextButton(onClick = { received = null }) { Text(stringResource(android.R.string.cancel)) } }
+        )
+    }
+    if (isSaveFailed) {
+        AlertDialog(
+            onDismissRequest = { isSaveFailed = false },
+            title = { Text(stringResource(R.string.lamp_save_failed)) },
+            confirmButton = { TextButton(onClick = { isSaveFailed = false }) { Text(stringResource(android.R.string.ok)) } }
         )
     }
     if (isReceivedInvalid) {
