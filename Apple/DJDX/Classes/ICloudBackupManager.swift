@@ -16,6 +16,20 @@ enum ICloudBackupManager {
     static let imagesArchiveName = "Images.zip"
     static let archiveRootName = "DJDX Backup"
     static let imagesManifestKey = "ICloudBackup.ImagesManifest"
+    static let restoreRollbackFolderName = ".DJDXRestoreRollback"
+
+    private static let restoreOriginalsFolderName = "Originals"
+    private static let restoreJournalFileName = "journal.json"
+    private static let restoreCommittedFileName = "committed"
+
+    private struct RestoreRollbackJournal: Codable {
+        let stagedNames: [String]
+        let movedOriginalNames: [String]
+    }
+
+    static func restoreRollbackURL(in containerURL: URL) -> URL {
+        containerURL.appendingPathComponent(restoreRollbackFolderName, isDirectory: true)
+    }
 
     static var sessionImagesURL: URL {
         SharedContainer.containerURL
@@ -278,65 +292,174 @@ enum ICloudBackupManager {
         using fileManager: FileManager
     ) throws {
         try fileManager.createDirectory(at: containerURL, withIntermediateDirectories: true)
+        try recoverIncompleteRestoreIfNeeded(in: containerURL, using: fileManager)
+
         let stagedItems = try fileManager.contentsOfDirectory(
             at: restoreRootURL, includingPropertiesForKeys: nil, options: .skipsHiddenFiles
-        )
-        let stagedNames = Set(stagedItems.map(\.lastPathComponent))
-        let rollbackURL = fileManager.temporaryDirectory
-            .appendingPathComponent("DJDXRestoreRollback-\(UUID().uuidString)", isDirectory: true)
-        try fileManager.createDirectory(at: rollbackURL, withIntermediateDirectories: true)
-        defer { try? fileManager.removeItem(at: rollbackURL) }
+        ).sorted { $0.lastPathComponent < $1.lastPathComponent }
+        let stagedNames = stagedItems.map(\.lastPathComponent)
+        let stagedNameSet = Set(stagedNames)
 
-        var movedOriginals: [String] = []
-        var installedNew: [String] = []
+        let rollbackURL = restoreRollbackURL(in: containerURL)
+        let originalsURL = rollbackURL.appendingPathComponent(restoreOriginalsFolderName, isDirectory: true)
+        try fileManager.createDirectory(at: originalsURL, withIntermediateDirectories: true)
 
         var sidecarsToHide: [String] = []
         for name in stagedNames where name.hasSuffix(".db") {
             for suffix in ["-wal", "-shm"] {
                 let sidecar = name + suffix
-                if !stagedNames.contains(sidecar),
+                if !stagedNameSet.contains(sidecar),
                    fileManager.fileExists(atPath: containerURL.appendingPathComponent(sidecar).path) {
                     sidecarsToHide.append(sidecar)
                 }
             }
         }
 
+        var originalNamesToMove = sidecarsToHide
+        for name in stagedNames where fileManager.fileExists(atPath: containerURL.appendingPathComponent(name).path) {
+            originalNamesToMove.append(name)
+        }
+
+        let journal = RestoreRollbackJournal(
+            stagedNames: stagedNames,
+            movedOriginalNames: originalNamesToMove
+        )
+        let journalData = try JSONEncoder().encode(journal)
+
         do {
-            for sidecar in sidecarsToHide {
+            try writeAtomically(
+                journalData,
+                to: rollbackURL.appendingPathComponent(restoreJournalFileName),
+                using: fileManager
+            )
+
+            for name in originalNamesToMove {
                 try fileManager.moveItem(
-                    at: containerURL.appendingPathComponent(sidecar),
-                    to: rollbackURL.appendingPathComponent(sidecar)
+                    at: containerURL.appendingPathComponent(name),
+                    to: originalsURL.appendingPathComponent(name)
                 )
-                movedOriginals.append(sidecar)
             }
 
             for item in stagedItems {
-                let name = item.lastPathComponent
-                let destinationURL = containerURL.appendingPathComponent(name)
-                if fileManager.fileExists(atPath: destinationURL.path) {
-                    try fileManager.moveItem(
-                        at: destinationURL,
-                        to: rollbackURL.appendingPathComponent(name)
-                    )
-                    movedOriginals.append(name)
-                }
-                try fileManager.moveItem(at: item, to: destinationURL)
-                installedNew.append(name)
-            }
-        } catch {
-            for name in installedNew.reversed() {
-                try? fileManager.removeItem(at: containerURL.appendingPathComponent(name))
-            }
-            for name in movedOriginals.reversed() {
-                let destinationURL = containerURL.appendingPathComponent(name)
-                if fileManager.fileExists(atPath: destinationURL.path) {
-                    try? fileManager.removeItem(at: destinationURL)
-                }
-                try? fileManager.moveItem(
-                    at: rollbackURL.appendingPathComponent(name),
-                    to: destinationURL
+                try fileManager.moveItem(
+                    at: item,
+                    to: containerURL.appendingPathComponent(item.lastPathComponent)
                 )
             }
+
+            try writeAtomically(
+                Data(),
+                to: rollbackURL.appendingPathComponent(restoreCommittedFileName),
+                using: fileManager
+            )
+        } catch {
+            _ = try? recoverIncompleteRestoreIfNeeded(in: containerURL, using: fileManager)
+            throw error
+        }
+
+        _ = try? cleanupCommittedRollback(at: rollbackURL, using: fileManager)
+    }
+
+    @discardableResult
+    static func recoverIncompleteRestoreIfNeeded(
+        in containerURL: URL = SharedContainer.containerURL,
+        using fileManager: FileManager = .default
+    ) throws -> Bool {
+        let rollbackURL = restoreRollbackURL(in: containerURL)
+        guard fileManager.fileExists(atPath: rollbackURL.path) else { return false }
+
+        let committedURL = rollbackURL.appendingPathComponent(restoreCommittedFileName)
+        if fileManager.fileExists(atPath: committedURL.path) {
+            try cleanupCommittedRollback(at: rollbackURL, using: fileManager)
+            return true
+        }
+
+        try fileManager.createDirectory(at: containerURL, withIntermediateDirectories: true)
+
+        let journalURL = rollbackURL.appendingPathComponent(restoreJournalFileName)
+        let journal = (try? Data(contentsOf: journalURL))
+            .flatMap { try? JSONDecoder().decode(RestoreRollbackJournal.self, from: $0) }
+
+        var firstError: Error?
+
+        if let journal {
+            let movedOriginalSet = Set(journal.movedOriginalNames)
+            for name in journal.stagedNames where !movedOriginalSet.contains(name) {
+                let destinationURL = containerURL.appendingPathComponent(name)
+                guard fileManager.fileExists(atPath: destinationURL.path) else { continue }
+                do {
+                    try fileManager.removeItem(at: destinationURL)
+                } catch {
+                    if firstError == nil { firstError = error }
+                }
+            }
+        }
+
+        let originalsURL = rollbackURL.appendingPathComponent(restoreOriginalsFolderName, isDirectory: true)
+        if fileManager.fileExists(atPath: originalsURL.path) {
+            do {
+                let originalItems = try fileManager.contentsOfDirectory(
+                    at: originalsURL, includingPropertiesForKeys: nil
+                ).sorted { $0.lastPathComponent < $1.lastPathComponent }
+                for originalItem in originalItems {
+                    let destinationURL = containerURL.appendingPathComponent(originalItem.lastPathComponent)
+                    do {
+                        if fileManager.fileExists(atPath: destinationURL.path) {
+                            try fileManager.removeItem(at: destinationURL)
+                        }
+                        try fileManager.moveItem(at: originalItem, to: destinationURL)
+                    } catch {
+                        if firstError == nil { firstError = error }
+                    }
+                }
+            } catch {
+                if firstError == nil { firstError = error }
+            }
+        }
+
+        if let firstError {
+            throw firstError
+        }
+
+        try fileManager.removeItem(at: rollbackURL)
+        return true
+    }
+
+    private static func cleanupCommittedRollback(at rollbackURL: URL, using fileManager: FileManager) throws {
+        var firstError: Error?
+        let originalsURL = rollbackURL.appendingPathComponent(restoreOriginalsFolderName, isDirectory: true)
+        if fileManager.fileExists(atPath: originalsURL.path) {
+            do {
+                try fileManager.removeItem(at: originalsURL)
+            } catch {
+                if firstError == nil { firstError = error }
+            }
+        }
+        let journalURL = rollbackURL.appendingPathComponent(restoreJournalFileName)
+        if fileManager.fileExists(atPath: journalURL.path) {
+            do {
+                try fileManager.removeItem(at: journalURL)
+            } catch {
+                if firstError == nil { firstError = error }
+            }
+        }
+        if let firstError {
+            throw firstError
+        }
+        try fileManager.removeItem(at: rollbackURL)
+    }
+
+    private static func writeAtomically(_ data: Data, to url: URL, using fileManager: FileManager) throws {
+        let tempURL = url.deletingLastPathComponent()
+            .appendingPathComponent(".\(url.lastPathComponent).tmp-\(UUID().uuidString)")
+        try data.write(to: tempURL)
+        do {
+            if fileManager.fileExists(atPath: url.path) {
+                try fileManager.removeItem(at: url)
+            }
+            try fileManager.moveItem(at: tempURL, to: url)
+        } catch {
+            try? fileManager.removeItem(at: tempURL)
             throw error
         }
     }
@@ -364,7 +487,7 @@ extension ICloudBackupManager {
     }
 
     static let workingFilePrefixes = [
-        "Export-", "DJDXStaging-", "DJDXBackup-", "DJDXRestore-", "DJDXRestoreRollback-"
+        "Export-", "DJDXStaging-", "DJDXBackup-", "DJDXRestore-"
     ]
 
     static func removeStaleWorkingFiles(using fileManager: FileManager) {
@@ -392,7 +515,7 @@ extension ICloudBackupManager {
         }
         let name = url.lastPathComponent
         // External-data databases can be downloaded again. WidgetData is derived from user data.
-        return !name.hasPrefix("ExD_") && name != "WidgetData"
+        return !name.hasPrefix("ExD_") && name != "WidgetData" && name != restoreRollbackFolderName
     }
 
     // MARK: iCloud

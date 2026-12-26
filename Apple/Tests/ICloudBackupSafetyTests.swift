@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 enum SharedContainer {
@@ -29,6 +30,57 @@ actor SDVXSessionCaptureProcessor {
     func invalidateSongCandidates() {}
 }
 
+private final class CountingFileManager: FileManager, @unchecked Sendable {
+    private let lock = NSLock()
+    private var opIndex = 0
+    let failAtOp: Int?
+    let killAtOp: Int?
+    let failPredicate: (@Sendable (String, URL, URL?) -> Bool)?
+
+    var operationCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return opIndex
+    }
+
+    init(
+        failAtOp: Int? = nil,
+        killAtOp: Int? = nil,
+        failPredicate: (@Sendable (String, URL, URL?) -> Bool)? = nil
+    ) {
+        self.failAtOp = failAtOp
+        self.killAtOp = killAtOp
+        self.failPredicate = failPredicate
+        super.init()
+    }
+
+    private func recordOp(_ kind: String, src: URL, dst: URL?) throws {
+        let current: Int = lock.withLock {
+            opIndex += 1
+            return opIndex
+        }
+        if let killAtOp, current == killAtOp {
+            _exit(42)
+        }
+        if let failAtOp, current == failAtOp {
+            throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError)
+        }
+        if let failPredicate, failPredicate(kind, src, dst) {
+            throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError)
+        }
+    }
+
+    override func moveItem(at srcURL: URL, to dstURL: URL) throws {
+        try recordOp("move", src: srcURL, dst: dstURL)
+        try super.moveItem(at: srcURL, to: dstURL)
+    }
+
+    override func removeItem(at URL: URL) throws {
+        try recordOp("remove", src: URL, dst: nil)
+        try super.removeItem(at: URL)
+    }
+}
+
 private final class FailingMoveFileManager: FileManager, @unchecked Sendable {
     let failingItemName: String
 
@@ -48,10 +100,32 @@ private final class FailingMoveFileManager: FileManager, @unchecked Sendable {
 @main
 struct ICloudBackupSafetyTests {
     static func main() async throws {
+        let args = CommandLine.arguments
+        if args.count == 5, args[1] == "--kill-swap" {
+            let staged = URL(fileURLWithPath: args[2], isDirectory: true)
+            let container = URL(fileURLWithPath: args[3], isDirectory: true)
+            let killOp = Int(args[4])!
+            let fm = CountingFileManager(killAtOp: killOp)
+            try ICloudBackupManager.replaceContainerContents(from: staged, to: container, using: fm)
+            return
+        }
+        if args.count == 4, args[1] == "--kill-recover" {
+            let container = URL(fileURLWithPath: args[2], isDirectory: true)
+            let killOp = Int(args[3])!
+            let fm = CountingFileManager(killAtOp: killOp)
+            try ICloudBackupManager.recoverIncompleteRestoreIfNeeded(in: container, using: fm)
+            return
+        }
+
         try syncAbortsOnLocalEnumerationErrorWithoutDeletingRemote()
         try syncRetainsLegacyArchiveUntilAllEntriesAreMigrated()
         try await restoreDownloadFailureLeavesOriginalFilesAndManifestIntact()
         try replaceContainerContentsRollsBackOnMidCommitFailure()
+        try replaceContainerContentsHandlesFailureAtEveryStep()
+        try failedRollbackPreservesRollbackFolderUntilLaunchRecoverySucceeds()
+        try committedCleanupFailureDoesNotRollBackNextLaunch()
+        try killAtEverySwapStepRecoversCleanlyAndIdempotently()
+        try killAtEveryRecoveryStepRecoversCleanlyAndIdempotently()
         try await restoreMergesLegacyAndPerFileSessionImages()
         print("iCloud backup safety tests passed")
     }
@@ -216,6 +290,258 @@ struct ICloudBackupSafetyTests {
         expect(try String(contentsOf: container.appendingPathComponent("a.db"), encoding: .utf8) == "old-a", "a.db must roll back")
         expect(try String(contentsOf: container.appendingPathComponent("a.db-wal"), encoding: .utf8) == "old-a-wal", "a.db-wal must roll back")
         expect(try String(contentsOf: container.appendingPathComponent("b.db"), encoding: .utf8) == "old-b", "b.db must roll back")
+        expect(!fm.fileExists(atPath: ICloudBackupManager.restoreRollbackURL(in: container).path), "Rollback folder must be removed after complete rollback")
+    }
+
+    private static func seedSwapFixture(in root: URL) throws -> (container: URL, staged: URL) {
+        let fm = FileManager.default
+        let container = root.appendingPathComponent("Container", isDirectory: true)
+        let staged = root.appendingPathComponent("Staged", isDirectory: true)
+        let oldImages = container.appendingPathComponent("Sessions/Images", isDirectory: true)
+        let newImages = staged.appendingPathComponent("Sessions/Images", isDirectory: true)
+        try fm.createDirectory(at: oldImages, withIntermediateDirectories: true)
+        try fm.createDirectory(at: newImages, withIntermediateDirectories: true)
+
+        try Data("old-a".utf8).write(to: container.appendingPathComponent("a.db"))
+        try Data("old-a-wal".utf8).write(to: container.appendingPathComponent("a.db-wal"))
+        try Data("old-b".utf8).write(to: container.appendingPathComponent("b.db"))
+        try Data("old-photo".utf8).write(to: oldImages.appendingPathComponent("p1.heic"))
+
+        try Data("new-a".utf8).write(to: staged.appendingPathComponent("a.db"))
+        try Data("new-b".utf8).write(to: staged.appendingPathComponent("b.db"))
+        try Data("new-c".utf8).write(to: staged.appendingPathComponent("c.db"))
+        try Data("new-photo".utf8).write(to: newImages.appendingPathComponent("p2.heic"))
+        return (container, staged)
+    }
+
+    private static func isAllOriginal(in container: URL) -> Bool {
+        let fm = FileManager.default
+        let a = try? String(contentsOf: container.appendingPathComponent("a.db"), encoding: .utf8)
+        let wal = try? String(contentsOf: container.appendingPathComponent("a.db-wal"), encoding: .utf8)
+        let b = try? String(contentsOf: container.appendingPathComponent("b.db"), encoding: .utf8)
+        let p1 = try? String(contentsOf: container.appendingPathComponent("Sessions/Images/p1.heic"), encoding: .utf8)
+        let cExists = fm.fileExists(atPath: container.appendingPathComponent("c.db").path)
+        let p2Exists = fm.fileExists(atPath: container.appendingPathComponent("Sessions/Images/p2.heic").path)
+        return a == "old-a" && wal == "old-a-wal" && b == "old-b" && p1 == "old-photo" && !cExists && !p2Exists
+    }
+
+    private static func isAllRestored(in container: URL) -> Bool {
+        let fm = FileManager.default
+        let a = try? String(contentsOf: container.appendingPathComponent("a.db"), encoding: .utf8)
+        let walExists = fm.fileExists(atPath: container.appendingPathComponent("a.db-wal").path)
+        let b = try? String(contentsOf: container.appendingPathComponent("b.db"), encoding: .utf8)
+        let c = try? String(contentsOf: container.appendingPathComponent("c.db"), encoding: .utf8)
+        let p2 = try? String(contentsOf: container.appendingPathComponent("Sessions/Images/p2.heic"), encoding: .utf8)
+        let p1Exists = fm.fileExists(atPath: container.appendingPathComponent("Sessions/Images/p1.heic").path)
+        return a == "new-a" && !walExists && b == "new-b" && c == "new-c" && p2 == "new-photo" && !p1Exists
+    }
+
+    private static func runChild(_ arguments: [String]) throws -> Int32 {
+        var pid: pid_t = 0
+        var cArgs = arguments.map { strdup($0) }
+        cArgs.append(nil)
+        defer {
+            for ptr in cArgs {
+                if let ptr { free(ptr) }
+            }
+        }
+        let status = posix_spawn(&pid, arguments[0], nil, nil, &cArgs, environ)
+        expect(status == 0, "posix_spawn must succeed (status \(status))")
+        var waitStatus: Int32 = 0
+        waitpid(pid, &waitStatus, 0)
+        return (waitStatus >> 8) & 0xFF
+    }
+
+    private static func replaceContainerContentsHandlesFailureAtEveryStep() throws {
+        let fm = FileManager.default
+        let probeRoot = try makeTempDir("swap-probe")
+        defer { try? fm.removeItem(at: probeRoot) }
+        let (probeContainer, probeStaged) = try seedSwapFixture(in: probeRoot)
+        let probeFM = CountingFileManager()
+        try ICloudBackupManager.replaceContainerContents(from: probeStaged, to: probeContainer, using: probeFM)
+        let totalOps = probeFM.operationCount
+        expect(totalOps >= 10, "Swap should perform at least 10 file operations (got \(totalOps))")
+        expect(isAllRestored(in: probeContainer), "Probe swap must restore all files")
+
+        for failOp in 1...totalOps {
+            let root = try makeTempDir("swap-fail-\(failOp)")
+            defer { try? fm.removeItem(at: root) }
+            let (container, staged) = try seedSwapFixture(in: root)
+            let failingFM = CountingFileManager(failAtOp: failOp)
+            do {
+                try ICloudBackupManager.replaceContainerContents(from: staged, to: container, using: failingFM)
+            } catch {}
+            let rollbackURL = ICloudBackupManager.restoreRollbackURL(in: container)
+            if fm.fileExists(atPath: rollbackURL.path) {
+                try ICloudBackupManager.recoverIncompleteRestoreIfNeeded(in: container, using: fm)
+            }
+            expect(
+                isAllOriginal(in: container) || isAllRestored(in: container),
+                "Container must be completely original or completely restored when op \(failOp) fails"
+            )
+            expect(!fm.fileExists(atPath: rollbackURL.path), "Rollback folder must be cleaned up after recovery for op \(failOp)")
+        }
+    }
+
+    private static func failedRollbackPreservesRollbackFolderUntilLaunchRecoverySucceeds() throws {
+        let fm = FileManager.default
+        let root = try makeTempDir("failed-rollback")
+        defer { try? fm.removeItem(at: root) }
+        let (container, staged) = try seedSwapFixture(in: root)
+
+        let lock = NSLock()
+        nonisolated(unsafe) var broken = false
+        let failingFM = CountingFileManager { kind, src, _ in
+            lock.withLock {
+                if kind == "move", src.lastPathComponent == "b.db", src.path.contains("/Staged/") {
+                    broken = true
+                }
+                return broken
+            }
+        }
+
+        var didThrow = false
+        do {
+            try ICloudBackupManager.replaceContainerContents(from: staged, to: container, using: failingFM)
+        } catch {
+            didThrow = true
+        }
+        expect(didThrow, "Swap must throw when b.db move fails")
+
+        let rollbackURL = ICloudBackupManager.restoreRollbackURL(in: container)
+        expect(fm.fileExists(atPath: rollbackURL.path), "Rollback folder must NOT be deleted when rollback moves fail")
+
+        ICloudBackupManager.removeStaleWorkingFiles(using: fm)
+        expect(fm.fileExists(atPath: rollbackURL.path), "Launch cleanup must NOT delete the rollback folder")
+
+        let recoveredFirst = try ICloudBackupManager.recoverIncompleteRestoreIfNeeded(in: container, using: fm)
+        expect(recoveredFirst, "Launch recovery must recover from leftover rollback folder")
+        expect(isAllOriginal(in: container), "All original scores, sidecars, and photos must be back after launch recovery")
+        expect(!fm.fileExists(atPath: rollbackURL.path), "Rollback folder must be deleted once every original is back")
+
+        let recoveredSecond = try ICloudBackupManager.recoverIncompleteRestoreIfNeeded(in: container, using: fm)
+        expect(!recoveredSecond, "Second recovery must be a harmless no-op")
+        expect(isAllOriginal(in: container), "All originals must remain intact after second recovery")
+    }
+
+    private static func committedCleanupFailureDoesNotRollBackNextLaunch() throws {
+        let fm = FileManager.default
+        let root = try makeTempDir("committed-cleanup-fail")
+        defer { try? fm.removeItem(at: root) }
+        let (container, staged) = try seedSwapFixture(in: root)
+
+        let failingCleanupFM = CountingFileManager { kind, src, _ in
+            kind == "remove" && src.lastPathComponent == "Originals"
+        }
+        try ICloudBackupManager.replaceContainerContents(from: staged, to: container, using: failingCleanupFM)
+        let rollbackURL = ICloudBackupManager.restoreRollbackURL(in: container)
+        expect(fm.fileExists(atPath: rollbackURL.path), "Rollback folder remains when Originals cleanup fails")
+        expect(
+            fm.fileExists(atPath: rollbackURL.appendingPathComponent("committed").path),
+            "Committed marker must remain when Originals cleanup fails"
+        )
+
+        let recovered = try ICloudBackupManager.recoverIncompleteRestoreIfNeeded(in: container, using: fm)
+        expect(recovered, "Launch recovery must finish cleaning up committed rollback")
+        expect(isAllRestored(in: container), "Committed restore must stay restored on launch recovery")
+        expect(!fm.fileExists(atPath: rollbackURL.path), "Rollback folder must be removed after committed cleanup")
+    }
+
+    private static func killAtEverySwapStepRecoversCleanlyAndIdempotently() throws {
+        let fm = FileManager.default
+        let probeRoot = try makeTempDir("kill-swap-probe")
+        defer { try? fm.removeItem(at: probeRoot) }
+        let (probeContainer, probeStaged) = try seedSwapFixture(in: probeRoot)
+        let probeFM = CountingFileManager()
+        try ICloudBackupManager.replaceContainerContents(from: probeStaged, to: probeContainer, using: probeFM)
+        let totalOps = probeFM.operationCount
+
+        var sawOriginalOutcome = false
+        var sawRestoredOutcome = false
+        for killOp in 1...totalOps {
+            let root = try makeTempDir("kill-swap-\(killOp)")
+            defer { try? fm.removeItem(at: root) }
+            let (container, staged) = try seedSwapFixture(in: root)
+
+            let exitCode = try runChild([
+                CommandLine.arguments[0], "--kill-swap", staged.path, container.path, "\(killOp)"
+            ])
+            expect(exitCode == 42, "Child process must terminate at op \(killOp) (got \(exitCode))")
+
+            ICloudBackupManager.removeStaleWorkingFiles(using: fm)
+            _ = try ICloudBackupManager.recoverIncompleteRestoreIfNeeded(in: container, using: fm)
+            let originalAfterFirst = isAllOriginal(in: container)
+            let restoredAfterFirst = isAllRestored(in: container)
+            expect(
+                originalAfterFirst || restoredAfterFirst,
+                "Kill at swap op \(killOp) must recover cleanly without losing scores or photos"
+            )
+            if originalAfterFirst { sawOriginalOutcome = true }
+            if restoredAfterFirst { sawRestoredOutcome = true }
+            expect(
+                !fm.fileExists(atPath: ICloudBackupManager.restoreRollbackURL(in: container).path),
+                "Rollback folder must be gone after recovery for kill op \(killOp)"
+            )
+
+            let second = try ICloudBackupManager.recoverIncompleteRestoreIfNeeded(in: container, using: fm)
+            expect(!second, "Second recovery after kill op \(killOp) must be a no-op")
+            expect(
+                originalAfterFirst ? isAllOriginal(in: container) : isAllRestored(in: container),
+                "Second recovery must preserve exact state for kill op \(killOp)"
+            )
+        }
+        expect(sawOriginalOutcome && sawRestoredOutcome, "Kill sweep must cover both pre-commit rollback and post-commit completion")
+    }
+
+    private static func killAtEveryRecoveryStepRecoversCleanlyAndIdempotently() throws {
+        let fm = FileManager.default
+        let probeRoot = try makeTempDir("kill-recover-probe")
+        defer { try? fm.removeItem(at: probeRoot) }
+        let (probeContainer, probeStaged) = try seedSwapFixture(in: probeRoot)
+
+        let swapProbeRoot = try makeTempDir("kill-recover-count")
+        defer { try? fm.removeItem(at: swapProbeRoot) }
+        let (countContainer, countStaged) = try seedSwapFixture(in: swapProbeRoot)
+        let countFM = CountingFileManager()
+        try ICloudBackupManager.replaceContainerContents(from: countStaged, to: countContainer, using: countFM)
+        let killBeforeCommitOp = countFM.operationCount - 3
+
+        let prepExit = try runChild([
+            CommandLine.arguments[0], "--kill-swap", probeStaged.path, probeContainer.path, "\(killBeforeCommitOp)"
+        ])
+        expect(prepExit == 42, "Prep kill must stop before commit")
+        let recoverProbeFM = CountingFileManager()
+        try ICloudBackupManager.recoverIncompleteRestoreIfNeeded(in: probeContainer, using: recoverProbeFM)
+        let totalRecoverOps = recoverProbeFM.operationCount
+        expect(totalRecoverOps >= 6, "Recovery must perform at least 6 operations (got \(totalRecoverOps))")
+        expect(isAllOriginal(in: probeContainer), "Probe recovery must restore all originals")
+
+        for killOp in 1...totalRecoverOps {
+            let root = try makeTempDir("kill-recover-\(killOp)")
+            defer { try? fm.removeItem(at: root) }
+            let (container, staged) = try seedSwapFixture(in: root)
+            let swapExit = try runChild([
+                CommandLine.arguments[0], "--kill-swap", staged.path, container.path, "\(killBeforeCommitOp)"
+            ])
+            expect(swapExit == 42, "Swap kill must succeed before recovery kill op \(killOp)")
+
+            let recoverExit = try runChild([
+                CommandLine.arguments[0], "--kill-recover", container.path, "\(killOp)"
+            ])
+            expect(recoverExit == 42, "Recovery child must terminate at op \(killOp) (got \(recoverExit))")
+
+            let recovered = try ICloudBackupManager.recoverIncompleteRestoreIfNeeded(in: container, using: fm)
+            expect(recovered, "Follow-up recovery after kill at recovery op \(killOp) must run")
+            expect(isAllOriginal(in: container), "All original scores and photos must be back after kill at recovery op \(killOp)")
+            expect(
+                !fm.fileExists(atPath: ICloudBackupManager.restoreRollbackURL(in: container).path),
+                "Rollback folder must be deleted after follow-up recovery for op \(killOp)"
+            )
+
+            let second = try ICloudBackupManager.recoverIncompleteRestoreIfNeeded(in: container, using: fm)
+            expect(!second, "Second follow-up recovery must be a no-op")
+            expect(isAllOriginal(in: container), "Originals must remain intact after second follow-up recovery")
+        }
     }
 
     private static func restoreMergesLegacyAndPerFileSessionImages() async throws {
