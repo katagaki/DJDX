@@ -13,11 +13,17 @@ final class IIDXSessionImageStore: @unchecked Sendable {
     private let lock = NSLock()
     private var inFlightImages: [String: UIImage] = [:]
 
-    private init() {
-        directory = SharedContainer.containerURL
-            .appendingPathComponent("Sessions", isDirectory: true)
-            .appendingPathComponent("Images", isDirectory: true)
+    init(directory: URL) {
+        self.directory = directory
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+
+    private convenience init() {
+        self.init(
+            directory: SharedContainer.containerURL
+                .appendingPathComponent("Sessions", isDirectory: true)
+                .appendingPathComponent("Images", isDirectory: true)
+        )
     }
 
     static func filename(for id: String) -> String {
@@ -46,6 +52,7 @@ final class IIDXSessionImageStore: @unchecked Sendable {
         let filename = Self.filename(for: id)
         let encoded = Self.encode(imageData) ?? imageData
         do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try encoded.write(to: url(for: filename), options: .atomic)
             clearInFlight(filename: filename)
             return filename
@@ -60,6 +67,7 @@ final class IIDXSessionImageStore: @unchecked Sendable {
         let filename = Self.filename(for: id)
         guard let encoded = Self.encode(image) ?? fallbackData else { return nil }
         do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try encoded.write(to: url(for: filename), options: .atomic)
             clearInFlight(filename: filename)
             return filename

@@ -28,6 +28,11 @@ struct DJDXApp: App {
     }
 
     init() {
+        do {
+            try ICloudBackupManager.recoverIncompleteRestoreIfNeeded()
+        } catch {
+            ICloudBackupManager.logger.error("Failed to recover incomplete restore: \(error, privacy: .public)")
+        }
         DataMigration.runVersion334CleanupIfNeeded()
         DataMigration.runIIDXColumnMigrationIfNeeded()
         _ = IIDXPlayDataDatabase.shared

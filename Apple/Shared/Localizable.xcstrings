@@ -1914,6 +1914,110 @@
         }
       }
     },
+    "Alert.ICloudBackup.RestoreCanceled.Subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your data was not changed. You can try again the next time you open the app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "データは変更されていません。次回アプリ起動時に、もう一度お試しください。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "資料沒有變更。下次開啟 App 時，可以再試一次。"
+          }
+        }
+      }
+    },
+    "Alert.ICloudBackup.RestoreCanceled.Title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore Canceled"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復元をキャンセルしました"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已取消還原"
+          }
+        }
+      }
+    },
+    "Alert.ICloudBackup.RestoreCompleted.MissingLegacyPhotos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your scores were restored, but some photos could not be downloaded from iCloud and will not be added. Restart the app to finish restoring your scores."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スコアは復元されましたが、一部の写真をiCloudからダウンロードできませんでした。ダウンロードできなかった写真は追加されませんが、スコアの復元を完了するにはアプリを再起動してください。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分數已還原，但部分照片無法從 iCloud 下載。無法下載的照片不會加入，仍請重新啟動 App 以完成分數還原。"
+          }
+        }
+      }
+    },
+    "Alert.ICloudBackup.RestoreCompleted.MissingPhotos.%lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your scores were restored, but %lld photo could not be downloaded from iCloud and will not be added. Restart the app to finish restoring your scores."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your scores were restored, but %lld photos could not be downloaded from iCloud and will not be added. Restart the app to finish restoring your scores."
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スコアは復元されましたが、%lld枚の写真をiCloudからダウンロードできませんでした。ダウンロードできなかった写真は追加されませんが、スコアの復元を完了するにはアプリを再起動してください。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分數已還原，但有 %lld 張照片無法從 iCloud 下載。無法下載的照片不會加入，仍請重新啟動 App 以完成分數還原。"
+          }
+        }
+      }
+    },
     "Alert.ICloudBackup.RestoreCompleted.Subtitle" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2186,6 +2290,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法匯入資料"
+          }
+        }
+      }
+    },
+    "Alert.Import.TowerError.Subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your scores were saved, but IIDX Tower data could not be imported."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スコアは保存されましたが、IIDXタワーのデータをインポートできませんでした。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分數已儲存，但無法匯入 IIDX Tower 資料。"
+          }
+        }
+      }
+    },
+    "Alert.Import.TowerError.Title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IIDX Tower Import Failed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IIDXタワーがインポートできませんでした"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法匯入 IIDX Tower"
           }
         }
       }
@@ -5303,6 +5453,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在從 iCloud 還原資料，請稍候。"
+          }
+        }
+      }
+    },
+    "ICloudBackup.Restore.ProgressPhotos.%lld.%lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restoring photos (%1$lld of %2$lld)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真を復元中（%1$lld/%2$lld）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在還原照片（%1$lld/%2$lld）"
           }
         }
       }

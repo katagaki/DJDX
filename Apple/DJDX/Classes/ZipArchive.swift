@@ -12,7 +12,7 @@ enum ZipArchive {
     }
 
     static func unzip(fileAt archiveURL: URL, to destinationURL: URL) throws {
-        let data = try Data(contentsOf: archiveURL)
+        let data = try Data(contentsOf: archiveURL, options: .mappedIfSafe)
         let endRecord = try endOfCentralDirectory(in: data)
         var offset = endRecord.centralDirectoryOffset
         for _ in 0..<endRecord.entryCount {
@@ -21,21 +21,42 @@ enum ZipArchive {
     }
 
     static func entryFileNames(in archiveURL: URL) throws -> Set<String> {
-        let data = try Data(contentsOf: archiveURL)
-        let endRecord = try endOfCentralDirectory(in: data)
-        var offset = endRecord.centralDirectoryOffset
+        let handle = try FileHandle(forReadingFrom: archiveURL)
+        defer { try? handle.close() }
+
+        let fileSize = try handle.seekToEnd()
+        let recordSize: UInt64 = 22
+        guard fileSize >= recordSize else { throw ZipArchiveError.invalidArchive }
+
+        let maxTailSize = recordSize + UInt64(UInt16.max)
+        let tailOffset = fileSize > maxTailSize ? fileSize - maxTailSize : 0
+        let tailSize = Int(fileSize - tailOffset)
+        try handle.seek(toOffset: tailOffset)
+        let tailData = try readExactly(tailSize, from: handle)
+        let endRecord = try endOfCentralDirectory(in: tailData)
+
+        let directoryStart = UInt64(endRecord.centralDirectoryOffset)
+        let directorySize = UInt64(endRecord.centralDirectorySize)
+        guard directoryStart <= fileSize,
+              directorySize <= fileSize - directoryStart else {
+            throw ZipArchiveError.invalidArchive
+        }
+        try handle.seek(toOffset: directoryStart)
+        let directoryData = try readExactly(Int(directorySize), from: handle)
+
+        var offset = 0
         var names: Set<String> = []
         for _ in 0..<endRecord.entryCount {
-            guard offset + 46 <= data.count,
-                  read(UInt32.self, in: data, at: offset) == 0x02014B50 else {
+            guard offset + 46 <= directoryData.count,
+                  read(UInt32.self, in: directoryData, at: offset) == 0x02014B50 else {
                 throw ZipArchiveError.invalidArchive
             }
-            let nameLength = Int(read(UInt16.self, in: data, at: offset + 28))
-            let extraLength = Int(read(UInt16.self, in: data, at: offset + 30))
-            let commentLength = Int(read(UInt16.self, in: data, at: offset + 32))
-            guard offset + 46 + nameLength <= data.count,
+            let nameLength = Int(read(UInt16.self, in: directoryData, at: offset + 28))
+            let extraLength = Int(read(UInt16.self, in: directoryData, at: offset + 30))
+            let commentLength = Int(read(UInt16.self, in: directoryData, at: offset + 32))
+            guard offset + 46 + nameLength <= directoryData.count,
                   let name = String(
-                    data: data.subdata(in: (offset + 46)..<(offset + 46 + nameLength)),
+                    data: directoryData.subdata(in: (offset + 46)..<(offset + 46 + nameLength)),
                     encoding: .utf8
                   ) else {
                 throw ZipArchiveError.invalidArchive
@@ -54,6 +75,7 @@ enum ZipArchive {
 
     private struct EndOfCentralDirectory {
         let entryCount: Int
+        let centralDirectorySize: Int
         let centralDirectoryOffset: Int
     }
 
@@ -64,19 +86,39 @@ enum ZipArchive {
         var offset = data.count - recordSize
         while offset >= searchStart {
             if read(UInt32.self, in: data, at: offset) == 0x06054B50 {
-                let entryCount = Int(read(UInt16.self, in: data, at: offset + 10))
-                let centralDirectoryOffset = Int(read(UInt32.self, in: data, at: offset + 16))
-                guard entryCount != Int(UInt16.max), centralDirectoryOffset != Int(UInt32.max) else {
-                    throw ZipArchiveError.unsupportedEntry
+                let commentLength = Int(read(UInt16.self, in: data, at: offset + 20))
+                if offset + recordSize + commentLength == data.count {
+                    let entryCount = Int(read(UInt16.self, in: data, at: offset + 10))
+                    let centralDirectorySize = Int(read(UInt32.self, in: data, at: offset + 12))
+                    let centralDirectoryOffset = Int(read(UInt32.self, in: data, at: offset + 16))
+                    guard entryCount != Int(UInt16.max),
+                          centralDirectorySize != Int(UInt32.max),
+                          centralDirectoryOffset != Int(UInt32.max) else {
+                        throw ZipArchiveError.unsupportedEntry
+                    }
+                    return EndOfCentralDirectory(
+                        entryCount: entryCount,
+                        centralDirectorySize: centralDirectorySize,
+                        centralDirectoryOffset: centralDirectoryOffset
+                    )
                 }
-                return EndOfCentralDirectory(
-                    entryCount: entryCount,
-                    centralDirectoryOffset: centralDirectoryOffset
-                )
             }
             offset -= 1
         }
         throw ZipArchiveError.invalidArchive
+    }
+
+    private static func readExactly(_ count: Int, from handle: FileHandle) throws -> Data {
+        guard count > 0 else { return Data() }
+        var buffer = Data()
+        buffer.reserveCapacity(count)
+        while buffer.count < count {
+            guard let chunk = try handle.read(upToCount: count - buffer.count), !chunk.isEmpty else {
+                throw ZipArchiveError.invalidArchive
+            }
+            buffer.append(chunk)
+        }
+        return buffer
     }
 
     private static func extractEntry(at offset: Int, in data: Data, to destinationURL: URL) throws -> Int {

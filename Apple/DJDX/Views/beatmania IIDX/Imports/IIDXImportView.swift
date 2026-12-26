@@ -23,10 +23,13 @@ struct IIDXImportView: View {
     @State var isAutoImportFailed: Bool = false
     @State var didImportSucceed: Bool = false
     @State var didWebImportSucceed: Bool = false
+    @State var didTowerImportFail: Bool = false
     @State var autoImportFailedReason: ImportFailedReason?
 
     @State var isSelectingCSVFile: Bool = false
     @State var summaryTarget: ImportSummaryTarget?
+    @State var isPendingTowerError: Bool = false
+    @State var isShowingTowerError: Bool = false
     @State var isPendingLampPrompt: Bool = false
     @State var isShowingLampPrompt: Bool = false
 
@@ -113,8 +116,10 @@ struct IIDXImportView: View {
             .onChange(of: didImportSucceed) { _, newValue in
                 if newValue {
                     let wasWebImport = didWebImportSucceed
+                    let towerFailed = didTowerImportFail
                     didImportSucceed = false
                     didWebImportSucceed = false
+                    didTowerImportFail = false
                     importPath = NavigationPath()
                     NotificationCenter.default.post(name: .dataImported, object: nil)
                     Task {
@@ -126,7 +131,15 @@ struct IIDXImportView: View {
                             if wasWebImport {
                                 handlePostWebImport(willShowSummary: true)
                             }
+                            if towerFailed {
+                                isPendingTowerError = true
+                            }
                             summaryTarget = ImportSummaryTarget(id: importGroup.id)
+                        } else if towerFailed {
+                            if wasWebImport {
+                                handlePostWebImport(willShowSummary: true)
+                            }
+                            isShowingTowerError = true
                         } else if wasWebImport {
                             handlePostWebImport(willShowSummary: false)
                         }
@@ -134,7 +147,10 @@ struct IIDXImportView: View {
                 }
             }
             .sheet(item: $summaryTarget, onDismiss: {
-                if isPendingLampPrompt {
+                if isPendingTowerError {
+                    isPendingTowerError = false
+                    isShowingTowerError = true
+                } else if isPendingLampPrompt {
                     isPendingLampPrompt = false
                     isShowingLampPrompt = true
                 }
@@ -143,6 +159,22 @@ struct IIDXImportView: View {
                     await IIDXImportSummaryBuilder.summary(importGroupID: target.id)
                 }
             }
+            .alert(
+                "Alert.Import.TowerError.Title",
+                isPresented: $isShowingTowerError,
+                actions: {
+                    Button("Shared.OK", role: .cancel) {
+                        isShowingTowerError = false
+                        if isPendingLampPrompt {
+                            isPendingLampPrompt = false
+                            isShowingLampPrompt = true
+                        }
+                    }
+                },
+                message: {
+                    Text("Alert.Import.TowerError.Subtitle")
+                }
+            )
             .alert("Lamp.Prompt.Title", isPresented: $isShowingLampPrompt) {
                 Button("Lamp.Prompt.Upload") {
                     optInAndUploadToLamp()
@@ -169,14 +201,24 @@ struct IIDXImportView: View {
                                 isAutoImportFailed: $isAutoImportFailed,
                                 didImportSucceed: $didImportSucceed,
                                 didWebImportSucceed: $didWebImportSucceed,
-                                autoImportFailedReason: $autoImportFailedReason)
+                                didTowerImportFail: $didTowerImportFail,
+                                autoImportFailedReason: $autoImportFailedReason,
+                                onScoresSavedBeforeLeave: {
+                                    NotificationCenter.default.post(name: .dataImported, object: nil)
+                                    Task { await reloadImportGroups() }
+                                })
                 case .importerWebIIDXDouble:
                     IIDXWebImporter(importToDate: $importToDate,
                                 importMode: .double,
                                 isAutoImportFailed: $isAutoImportFailed,
                                 didImportSucceed: $didImportSucceed,
                                 didWebImportSucceed: $didWebImportSucceed,
-                                autoImportFailedReason: $autoImportFailedReason)
+                                didTowerImportFail: $didTowerImportFail,
+                                autoImportFailedReason: $autoImportFailedReason,
+                                onScoresSavedBeforeLeave: {
+                                    NotificationCenter.default.post(name: .dataImported, object: nil)
+                                    Task { await reloadImportGroups() }
+                                })
                 default: Color.clear
                 }
             }

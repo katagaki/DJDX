@@ -16,6 +16,21 @@ enum ICloudBackupManager {
     static let imagesArchiveName = "Images.zip"
     static let archiveRootName = "DJDX Backup"
     static let imagesManifestKey = "ICloudBackup.ImagesManifest"
+    static let restoreRollbackFolderName = ".DJDXRestoreRollback"
+
+    private static let restoreOriginalsFolderName = "Originals"
+    private static let restoreJournalFileName = "journal.json"
+    private static let restorePendingManifestFileName = "pending-manifest.json"
+    private static let restoreCommittedFileName = "committed"
+
+    private struct RestoreRollbackJournal: Codable {
+        let stagedNames: [String]
+        let movedOriginalNames: [String]
+    }
+
+    static func restoreRollbackURL(in containerURL: URL) -> URL {
+        containerURL.appendingPathComponent(restoreRollbackFolderName, isDirectory: true)
+    }
 
     static var sessionImagesURL: URL {
         SharedContainer.containerURL
@@ -25,12 +40,25 @@ enum ICloudBackupManager {
 
     private static let operationCoordinator = BackupOperationCoordinator()
 
+    struct RestoreProgress: Sendable, Equatable {
+        var percentage: Int
+        var restoredPhotoCount: Int?
+        var totalPhotoCount: Int?
+        var isCommitting: Bool = false
+    }
+
+    struct RestoreResult: Sendable, Equatable {
+        var missingImageCount: Int = 0
+        var failedLegacyImagesArchive: Bool = false
+    }
+
     enum BackupError: Error {
         case iCloudUnavailable
         case documentsUnavailable
         case downloadTimedOut
         case invalidBackup
         case imageMetadataUnavailable
+        case incompleteRestorePending
     }
 
     static var isEnabled: Bool {
@@ -121,6 +149,8 @@ enum ICloudBackupManager {
             return "Backup archive is empty or incomplete."
         case BackupError.imageMetadataUnavailable:
             return "Session image metadata could not be read."
+        case BackupError.incompleteRestorePending:
+            return "An earlier iCloud restore did not finish. Restart the app before backing up."
         default:
             let nsError = error as NSError
             return "\(nsError.domain) \(nsError.code): \(nsError.localizedDescription)"
@@ -139,12 +169,38 @@ enum ICloudBackupManager {
 
     static func createBackup() async throws {
         let fileManager = FileManager.default
-        removeStaleWorkingFiles(using: fileManager)
         let containerURL = SharedContainer.containerURL
+        try finalizeCommittedRestoreBeforeBackup(in: containerURL, using: fileManager)
         let backupFolder = try backupFolderURL(in: fileManager)
+        let backupDate = try await createBackup(
+            from: containerURL,
+            to: backupFolder,
+            using: fileManager,
+            shouldWriteDefaultsSnapshot: true
+        )
+        UserDefaults.standard.set(backupDate.timeIntervalSince1970, forKey: lastBackupDateKey)
+        UserDefaults.standard.set(true, forKey: restorePromptCompletedKey)
+    }
+
+    @discardableResult
+    static func createBackup(
+        from containerURL: URL,
+        to backupFolder: URL,
+        manifestURL: URL? = imagesManifestURL,
+        using fileManager: FileManager = .default,
+        shouldWriteDefaultsSnapshot: Bool = false
+    ) async throws -> Date {
+        try finalizeCommittedRestoreBeforeBackup(
+            in: containerURL,
+            manifestURL: manifestURL,
+            using: fileManager
+        )
+        removeStaleWorkingFiles(using: fileManager)
         try fileManager.createDirectory(at: backupFolder, withIntermediateDirectories: true)
 
-        writeDefaultsSnapshot(to: containerURL)
+        if shouldWriteDefaultsSnapshot {
+            writeDefaultsSnapshot(to: containerURL)
+        }
 
         var phase = PhaseTimer()
         let stagingURL = fileManager.temporaryDirectory
@@ -165,16 +221,43 @@ enum ICloudBackupManager {
         try fileManager.moveItem(at: stagingURL, to: archiveURL)
         phase.mark("handoff")
 
-        let imageChanges = try syncSessionImages(to: backupFolder, using: fileManager)
+        let sourceImagesURL = containerURL
+            .appendingPathComponent("Sessions", isDirectory: true)
+            .appendingPathComponent(imagesFolderName, isDirectory: true)
+        let imageChanges = try syncSessionImages(
+            to: backupFolder,
+            using: fileManager,
+            sourceURL: sourceImagesURL,
+            manifestURL: manifestURL
+        )
         phase.mark("images (\(imageChanges) changed)")
         phase.summarize()
 
         let timestampURL = backupFolder.appendingPathComponent("LastBackup")
         let timestamp = ISO8601DateFormatter().string(from: backupDate)
         try Data(timestamp.utf8).write(to: timestampURL, options: .atomic)
+        return backupDate
+    }
 
-        UserDefaults.standard.set(backupDate.timeIntervalSince1970, forKey: lastBackupDateKey)
-        UserDefaults.standard.set(true, forKey: restorePromptCompletedKey)
+    static func finalizeCommittedRestoreBeforeBackup(
+        in containerURL: URL = SharedContainer.containerURL,
+        manifestURL: URL? = imagesManifestURL,
+        using fileManager: FileManager = .default
+    ) throws {
+        let rollbackURL = restoreRollbackURL(in: containerURL)
+        guard fileManager.fileExists(atPath: rollbackURL.path) else { return }
+
+        let committedURL = rollbackURL.appendingPathComponent(restoreCommittedFileName)
+        guard fileManager.fileExists(atPath: committedURL.path) else {
+            throw BackupError.incompleteRestorePending
+        }
+
+        try cleanupCommittedRollback(
+            at: rollbackURL,
+            containerURL: containerURL,
+            manifestURL: manifestURL,
+            using: fileManager
+        )
     }
 
     // MARK: Export
@@ -207,15 +290,20 @@ enum ICloudBackupManager {
         }.value
     }
 
-    static func restore(onProgress: @escaping @Sendable (Int) -> Void) async throws {
+    @discardableResult
+    static func restore(
+        onWillCommit: @escaping @Sendable () async throws -> Void = { try Task.checkCancellation() },
+        onProgress: @escaping @Sendable (RestoreProgress) -> Void
+    ) async throws -> RestoreResult {
         try await operationCoordinator.run {
             let fileManager = FileManager.default
             let backupFolder = try backupFolderURL(in: fileManager)
             let containerURL = SharedContainer.containerURL
-            try await restore(
+            let result = try await restore(
                 from: backupFolder,
                 to: containerURL,
                 using: fileManager,
+                onWillCommit: onWillCommit,
                 onProgress: onProgress
             )
             applyDefaultsSnapshot(from: containerURL)
@@ -223,29 +311,38 @@ enum ICloudBackupManager {
             DataMigration.moveImages(from: containerURL, to: SharedContainer.imagesURL)
             await IIDXSessionCaptureProcessor.shared.invalidateSongCandidates()
             await SDVXSessionCaptureProcessor.shared.invalidateSongCandidates()
-            onProgress(100)
+            onProgress(RestoreProgress(percentage: 100, isCommitting: true))
+            return result
         }
     }
 
+    @discardableResult
     static func restore(
         from backupFolder: URL,
         to containerURL: URL,
         manifestURL: URL? = imagesManifestURL,
         using fileManager: FileManager = .default,
         ensureDownloaded: @escaping @Sendable (URL, TimeInterval) async -> Bool = ensureDownloaded,
-        onProgress: @escaping @Sendable (Int) -> Void = { _ in }
-    ) async throws {
+        perImageTimeout: TimeInterval = 60.0,
+        stallTimeout: TimeInterval = 90.0,
+        imagesTimeout: TimeInterval = 1800.0,
+        onWillCommit: @escaping @Sendable () async throws -> Void = { try Task.checkCancellation() },
+        onProgress: @escaping @Sendable (RestoreProgress) -> Void = { _ in }
+    ) async throws -> RestoreResult {
         let archiveURL = backupFolder.appendingPathComponent(dataArchiveName)
-        onProgress(10)
+        onProgress(RestoreProgress(percentage: 10))
         guard await ensureDownloaded(archiveURL, 600.0) else {
+            try Task.checkCancellation()
             throw BackupError.downloadTimedOut
         }
-        onProgress(50)
+        try Task.checkCancellation()
+        onProgress(RestoreProgress(percentage: 50))
 
         let extractionURL = fileManager.temporaryDirectory
             .appendingPathComponent("DJDXRestore-\(UUID().uuidString)", isDirectory: true)
         defer { try? fileManager.removeItem(at: extractionURL) }
         try ZipArchive.unzip(fileAt: archiveURL, to: extractionURL)
+        try Task.checkCancellation()
 
         let restoreRootURL = try unwrappedRoot(of: extractionURL, using: fileManager)
         let dataItems = try fileManager.contentsOfDirectory(
@@ -254,89 +351,285 @@ enum ICloudBackupManager {
         guard !dataItems.isEmpty else {
             throw BackupError.invalidBackup
         }
-        onProgress(60)
+        onProgress(RestoreProgress(percentage: 60))
 
-        let restoredManifest = try await stageSessionImages(
+        let stagedImages = try await stageSessionImages(
             from: backupFolder,
             to: restoreRootURL,
+            existingContainerURL: containerURL,
             using: fileManager,
-            ensureDownloaded: ensureDownloaded
+            ensureDownloaded: ensureDownloaded,
+            perImageTimeout: perImageTimeout,
+            stallTimeout: stallTimeout,
+            imagesTimeout: imagesTimeout,
+            onPhotoProgress: { restored, total in
+                let photoPercentage = total > 0 ? 60 + (restored * 30) / total : 60
+                onProgress(RestoreProgress(
+                    percentage: photoPercentage,
+                    restoredPhotoCount: restored,
+                    totalPhotoCount: total
+                ))
+            }
         )
-        onProgress(90)
+        try Task.checkCancellation()
+        try await onWillCommit()
+        onProgress(RestoreProgress(percentage: 90, isCommitting: true))
 
         try replaceContainerContents(
             from: restoreRootURL,
             to: containerURL,
+            pendingImagesManifest: stagedImages.manifest,
+            manifestURL: manifestURL,
             using: fileManager
         )
-        saveImagesManifest(restoredManifest, to: manifestURL)
+        try fileManager.createDirectory(
+            at: containerURL
+                .appendingPathComponent("Sessions", isDirectory: true)
+                .appendingPathComponent(imagesFolderName, isDirectory: true),
+            withIntermediateDirectories: true
+        )
+        return RestoreResult(
+            missingImageCount: stagedImages.missingImageCount,
+            failedLegacyImagesArchive: stagedImages.failedLegacyImagesArchive
+        )
     }
 
     static func replaceContainerContents(
         from restoreRootURL: URL,
         to containerURL: URL,
+        pendingImagesManifest: [String: String]? = nil,
+        manifestURL: URL? = imagesManifestURL,
         using fileManager: FileManager
     ) throws {
         try fileManager.createDirectory(at: containerURL, withIntermediateDirectories: true)
+        try recoverIncompleteRestoreIfNeeded(
+            in: containerURL,
+            manifestURL: manifestURL,
+            using: fileManager
+        )
+
         let stagedItems = try fileManager.contentsOfDirectory(
             at: restoreRootURL, includingPropertiesForKeys: nil, options: .skipsHiddenFiles
-        )
-        let stagedNames = Set(stagedItems.map(\.lastPathComponent))
-        let rollbackURL = fileManager.temporaryDirectory
-            .appendingPathComponent("DJDXRestoreRollback-\(UUID().uuidString)", isDirectory: true)
-        try fileManager.createDirectory(at: rollbackURL, withIntermediateDirectories: true)
-        defer { try? fileManager.removeItem(at: rollbackURL) }
+        ).sorted { $0.lastPathComponent < $1.lastPathComponent }
+        let stagedNames = stagedItems.map(\.lastPathComponent)
+        let stagedNameSet = Set(stagedNames)
 
-        var movedOriginals: [String] = []
-        var installedNew: [String] = []
+        let rollbackURL = restoreRollbackURL(in: containerURL)
+        let originalsURL = rollbackURL.appendingPathComponent(restoreOriginalsFolderName, isDirectory: true)
+        try fileManager.createDirectory(at: originalsURL, withIntermediateDirectories: true)
 
         var sidecarsToHide: [String] = []
         for name in stagedNames where name.hasSuffix(".db") {
             for suffix in ["-wal", "-shm"] {
                 let sidecar = name + suffix
-                if !stagedNames.contains(sidecar),
+                if !stagedNameSet.contains(sidecar),
                    fileManager.fileExists(atPath: containerURL.appendingPathComponent(sidecar).path) {
                     sidecarsToHide.append(sidecar)
                 }
             }
         }
 
+        var originalNamesToMove = sidecarsToHide
+        for name in stagedNames where fileManager.fileExists(atPath: containerURL.appendingPathComponent(name).path) {
+            originalNamesToMove.append(name)
+        }
+
+        let journal = RestoreRollbackJournal(
+            stagedNames: stagedNames,
+            movedOriginalNames: originalNamesToMove
+        )
+        let journalData = try JSONEncoder().encode(journal)
+        let pendingManifestData = try pendingImagesManifest.map { try JSONEncoder().encode($0) }
+
         do {
-            for sidecar in sidecarsToHide {
-                try fileManager.moveItem(
-                    at: containerURL.appendingPathComponent(sidecar),
-                    to: rollbackURL.appendingPathComponent(sidecar)
+            try writeAtomically(
+                journalData,
+                to: rollbackURL.appendingPathComponent(restoreJournalFileName),
+                using: fileManager
+            )
+            if let pendingManifestData, manifestURL != nil {
+                try writeAtomically(
+                    pendingManifestData,
+                    to: rollbackURL.appendingPathComponent(restorePendingManifestFileName),
+                    using: fileManager
                 )
-                movedOriginals.append(sidecar)
+            }
+
+            for name in originalNamesToMove {
+                try fileManager.moveItem(
+                    at: containerURL.appendingPathComponent(name),
+                    to: originalsURL.appendingPathComponent(name)
+                )
             }
 
             for item in stagedItems {
-                let name = item.lastPathComponent
-                let destinationURL = containerURL.appendingPathComponent(name)
-                if fileManager.fileExists(atPath: destinationURL.path) {
-                    try fileManager.moveItem(
-                        at: destinationURL,
-                        to: rollbackURL.appendingPathComponent(name)
-                    )
-                    movedOriginals.append(name)
-                }
-                try fileManager.moveItem(at: item, to: destinationURL)
-                installedNew.append(name)
-            }
-        } catch {
-            for name in installedNew.reversed() {
-                try? fileManager.removeItem(at: containerURL.appendingPathComponent(name))
-            }
-            for name in movedOriginals.reversed() {
-                let destinationURL = containerURL.appendingPathComponent(name)
-                if fileManager.fileExists(atPath: destinationURL.path) {
-                    try? fileManager.removeItem(at: destinationURL)
-                }
-                try? fileManager.moveItem(
-                    at: rollbackURL.appendingPathComponent(name),
-                    to: destinationURL
+                try fileManager.moveItem(
+                    at: item,
+                    to: containerURL.appendingPathComponent(item.lastPathComponent)
                 )
             }
+
+            try writeAtomically(
+                Data(),
+                to: rollbackURL.appendingPathComponent(restoreCommittedFileName),
+                using: fileManager
+            )
+        } catch {
+            _ = try? recoverIncompleteRestoreIfNeeded(
+                in: containerURL,
+                manifestURL: manifestURL,
+                using: fileManager
+            )
+            throw error
+        }
+
+        _ = try? cleanupCommittedRollback(
+            at: rollbackURL,
+            containerURL: containerURL,
+            manifestURL: manifestURL,
+            using: fileManager
+        )
+    }
+
+    @discardableResult
+    static func recoverIncompleteRestoreIfNeeded(
+        in containerURL: URL = SharedContainer.containerURL,
+        manifestURL: URL? = imagesManifestURL,
+        using fileManager: FileManager = .default
+    ) throws -> Bool {
+        let rollbackURL = restoreRollbackURL(in: containerURL)
+        guard fileManager.fileExists(atPath: rollbackURL.path) else { return false }
+
+        let committedURL = rollbackURL.appendingPathComponent(restoreCommittedFileName)
+        if fileManager.fileExists(atPath: committedURL.path) {
+            try cleanupCommittedRollback(
+                at: rollbackURL,
+                containerURL: containerURL,
+                manifestURL: manifestURL,
+                using: fileManager
+            )
+            return true
+        }
+
+        try fileManager.createDirectory(at: containerURL, withIntermediateDirectories: true)
+
+        let journalURL = rollbackURL.appendingPathComponent(restoreJournalFileName)
+        let journal = (try? Data(contentsOf: journalURL))
+            .flatMap { try? JSONDecoder().decode(RestoreRollbackJournal.self, from: $0) }
+
+        var firstError: Error?
+
+        if let journal {
+            let movedOriginalSet = Set(journal.movedOriginalNames)
+            for name in journal.stagedNames where !movedOriginalSet.contains(name) {
+                let destinationURL = containerURL.appendingPathComponent(name)
+                guard fileManager.fileExists(atPath: destinationURL.path) else { continue }
+                do {
+                    try fileManager.removeItem(at: destinationURL)
+                } catch {
+                    if firstError == nil { firstError = error }
+                }
+            }
+        }
+
+        let originalsURL = rollbackURL.appendingPathComponent(restoreOriginalsFolderName, isDirectory: true)
+        if fileManager.fileExists(atPath: originalsURL.path) {
+            do {
+                let originalItems = try fileManager.contentsOfDirectory(
+                    at: originalsURL, includingPropertiesForKeys: nil
+                ).sorted { $0.lastPathComponent < $1.lastPathComponent }
+                for originalItem in originalItems {
+                    let destinationURL = containerURL.appendingPathComponent(originalItem.lastPathComponent)
+                    do {
+                        if fileManager.fileExists(atPath: destinationURL.path) {
+                            try fileManager.removeItem(at: destinationURL)
+                        }
+                        try fileManager.moveItem(at: originalItem, to: destinationURL)
+                    } catch {
+                        if firstError == nil { firstError = error }
+                    }
+                }
+            } catch {
+                if firstError == nil { firstError = error }
+            }
+        }
+
+        if let firstError {
+            throw firstError
+        }
+
+        try fileManager.removeItem(at: rollbackURL)
+        return true
+    }
+
+    private static func cleanupCommittedRollback(
+        at rollbackURL: URL,
+        containerURL: URL,
+        manifestURL: URL?,
+        using fileManager: FileManager
+    ) throws {
+        var firstError: Error?
+        let pendingManifestURL = rollbackURL.appendingPathComponent(restorePendingManifestFileName)
+        if fileManager.fileExists(atPath: pendingManifestURL.path) {
+            if let manifestURL {
+                do {
+                    let manifestData = try Data(contentsOf: pendingManifestURL)
+                    try fileManager.createDirectory(
+                        at: manifestURL.deletingLastPathComponent(),
+                        withIntermediateDirectories: true
+                    )
+                    try writeAtomically(manifestData, to: manifestURL, using: fileManager)
+                    try fileManager.removeItem(at: pendingManifestURL)
+                } catch {
+                    if firstError == nil { firstError = error }
+                }
+            } else {
+                do {
+                    try fileManager.removeItem(at: pendingManifestURL)
+                } catch {
+                    if firstError == nil { firstError = error }
+                }
+            }
+        }
+        let imagesURL = containerURL
+            .appendingPathComponent("Sessions", isDirectory: true)
+            .appendingPathComponent(imagesFolderName, isDirectory: true)
+        if !fileManager.fileExists(atPath: imagesURL.path) {
+            try? fileManager.createDirectory(at: imagesURL, withIntermediateDirectories: true)
+        }
+        let originalsURL = rollbackURL.appendingPathComponent(restoreOriginalsFolderName, isDirectory: true)
+        if fileManager.fileExists(atPath: originalsURL.path) {
+            do {
+                try fileManager.removeItem(at: originalsURL)
+            } catch {
+                if firstError == nil { firstError = error }
+            }
+        }
+        let journalURL = rollbackURL.appendingPathComponent(restoreJournalFileName)
+        if fileManager.fileExists(atPath: journalURL.path) {
+            do {
+                try fileManager.removeItem(at: journalURL)
+            } catch {
+                if firstError == nil { firstError = error }
+            }
+        }
+        if let firstError {
+            throw firstError
+        }
+        try fileManager.removeItem(at: rollbackURL)
+    }
+
+    private static func writeAtomically(_ data: Data, to url: URL, using fileManager: FileManager) throws {
+        let tempURL = url.deletingLastPathComponent()
+            .appendingPathComponent(".\(url.lastPathComponent).tmp-\(UUID().uuidString)")
+        try data.write(to: tempURL)
+        do {
+            if fileManager.fileExists(atPath: url.path) {
+                try fileManager.removeItem(at: url)
+            }
+            try fileManager.moveItem(at: tempURL, to: url)
+        } catch {
+            try? fileManager.removeItem(at: tempURL)
             throw error
         }
     }
@@ -364,7 +657,7 @@ extension ICloudBackupManager {
     }
 
     static let workingFilePrefixes = [
-        "Export-", "DJDXStaging-", "DJDXBackup-", "DJDXRestore-", "DJDXRestoreRollback-"
+        "Export-", "DJDXStaging-", "DJDXBackup-", "DJDXRestore-"
     ]
 
     static func removeStaleWorkingFiles(using fileManager: FileManager) {
@@ -383,8 +676,11 @@ extension ICloudBackupManager {
         rootURL: URL,
         excludingSessionImages: Bool
     ) -> Bool {
+        let rootSessionImagesURL = rootURL
+            .appendingPathComponent("Sessions", isDirectory: true)
+            .appendingPathComponent(imagesFolderName, isDirectory: true)
         if excludingSessionImages,
-           url.standardizedFileURL == sessionImagesURL.standardizedFileURL {
+           url.standardizedFileURL == rootSessionImagesURL.standardizedFileURL {
             return false
         }
         guard url.deletingLastPathComponent().standardizedFileURL == rootURL.standardizedFileURL else {
@@ -392,7 +688,7 @@ extension ICloudBackupManager {
         }
         let name = url.lastPathComponent
         // External-data databases can be downloaded again. WidgetData is derived from user data.
-        return !name.hasPrefix("ExD_") && name != "WidgetData"
+        return !name.hasPrefix("ExD_") && name != "WidgetData" && name != restoreRollbackFolderName
     }
 
     // MARK: iCloud
@@ -409,12 +705,18 @@ extension ICloudBackupManager {
     static func ensureDownloaded(_ url: URL, timeout: TimeInterval) async -> Bool {
         let fileManager = FileManager.default
         let deadline = Date.now.addingTimeInterval(timeout)
-        while Date.now < deadline {
+        while true {
+            if Task.isCancelled { return false }
             if isFullyDownloaded(url) { return true }
+            let remaining = deadline.timeIntervalSinceNow
+            guard remaining > 0 else { return false }
             try? fileManager.startDownloadingUbiquitousItem(at: url)
-            try? await Task.sleep(for: .seconds(1))
+            do {
+                try await Task.sleep(for: .seconds(min(1.0, remaining)))
+            } catch {
+                return false
+            }
         }
-        return isFullyDownloaded(url)
     }
 
     static func isFullyDownloaded(_ url: URL) -> Bool {
