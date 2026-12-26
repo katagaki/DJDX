@@ -2,7 +2,6 @@ package com.tsubuzaki.djdxgo.data.polarischord
 
 import com.tsubuzaki.djdxgo.data.dayBucket
 import java.util.Locale
-import java.util.UUID
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -29,13 +28,16 @@ class PolarisChordRepository(private val dao: PolarisChordDao) {
         }.getOrElse { return 0 }
         val records = rows.mapNotNull { row ->
             if (row.title.isEmpty()) return@mapNotNull null
+            val difficultyCode = row.difficulty ?: return@mapNotNull null
+            val difficulty = PolarisChordDifficulty.fromTypeCode(difficultyCode.intOrZero()) ?: return@mapNotNull null
+            if (row.rate == null || row.score == null || row.clearStatus == null) return@mapNotNull null
             val rate = row.rate.intOrZero()
             PolarisChordSongRecord(
                 importGroupID = "",
                 title = row.title,
                 musicID = row.musicID,
                 category = row.category,
-                difficulty = PolarisChordDifficulty.fromTypeCode(row.difficulty.intOrZero())?.value ?: "",
+                difficulty = difficulty.value,
                 level = row.level,
                 achievementRate = if (rate > 0) {
                     String.format(Locale.US, "%.2f", rate / 100.0)
@@ -48,8 +50,14 @@ class PolarisChordRepository(private val dao: PolarisChordDao) {
             )
         }
         if (records.isEmpty()) return 0
-        val groupID = prepareImportGroup(importDate)
-        dao.insertSongRecords(records.map { it.copy(importGroupID = groupID) })
+        val bucket = dayBucket(importDate)
+        dao.replaceImport(
+            startOfDay = bucket.startOfDay,
+            startOfNextDay = bucket.startOfNextDay,
+            importDate = importDate,
+            version = PolarisChordVersionInfo.NUMBER,
+            records = records
+        )
         return records.size
     }
 
@@ -59,22 +67,6 @@ class PolarisChordRepository(private val dao: PolarisChordDao) {
             ?: content.toDoubleOrNull()?.toInt()
             ?: content.filter { it.isDigit() }.toIntOrNull()
             ?: 0
-    }
-
-    private suspend fun prepareImportGroup(importDate: Long): String {
-        val bucket = dayBucket(importDate)
-        val existing = dao.importGroup(bucket.startOfDay, bucket.startOfNextDay)
-        if (existing != null) {
-            dao.deleteSongRecords(existing.id)
-            return existing.id
-        }
-        val group = PolarisChordImportGroup(
-            id = UUID.randomUUID().toString(),
-            importDate = importDate,
-            version = PolarisChordVersionInfo.NUMBER
-        )
-        dao.insertImportGroup(group)
-        return group.id
     }
 
     suspend fun importGroupFor(date: Long): PolarisChordImportGroup? {

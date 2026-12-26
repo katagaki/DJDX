@@ -6,7 +6,6 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.UUID
 
 class IIDXRepository(private val dao: IIDXDao) {
 
@@ -14,17 +13,26 @@ class IIDXRepository(private val dao: IIDXDao) {
     private val towerDateFormatter = DateTimeFormatter.ofPattern("yyyy/MM/dd")
 
     suspend fun importCSV(csv: String, importDate: Long, playType: IIDXPlayType): Int {
-        val records = Csv.keyedRows(csv).mapNotNull { row -> songRecord(row, playType) }
+        val parsed = Csv.parse(csv)
+        if (!parsed.headers.containsAll(REQUIRED_CSV_HEADERS)) return 0
+        val records = parsed.rows.mapNotNull { row -> songRecord(row, playType) }
         if (records.isEmpty()) return 0
-        val groupID = prepareImportGroup(importDate, playType)
-        dao.insertSongRecords(records.map { it.copy(importGroupID = groupID) })
+        val bucket = dayBucket(importDate)
+        dao.replaceImport(
+            version = IIDXVersionInfo.NUMBER,
+            startOfDay = bucket.startOfDay,
+            startOfNextDay = bucket.startOfNextDay,
+            importDate = importDate,
+            playType = playType.value,
+            records = records
+        )
         return records.size
     }
 
     suspend fun importTowerCSV(csv: String): Int {
-        val rows = Csv.keyedRows(csv)
-        if (rows.isEmpty()) return 0
-        val entries = rows.mapNotNull { row ->
+        val parsed = Csv.parse(csv)
+        if (!parsed.headers.containsAll(REQUIRED_TOWER_HEADERS)) return 0
+        val entries = parsed.rows.mapNotNull { row ->
             val playDate = row["プレー日"]?.let {
                 runCatching {
                     LocalDate.parse(it, towerDateFormatter)
@@ -32,15 +40,16 @@ class IIDXRepository(private val dao: IIDXDao) {
                         .toEpochSecond()
                 }.getOrNull()
             } ?: return@mapNotNull null
+            val keyCount = row["鍵盤"]?.toIntOrNull()?.takeIf { it >= 0 } ?: return@mapNotNull null
+            val scratchCount = row["スクラッチ"]?.toIntOrNull()?.takeIf { it >= 0 } ?: return@mapNotNull null
             IIDXTowerEntry(
                 playDate = playDate,
-                keyCount = row["鍵盤"]?.toIntOrNull() ?: 0,
-                scratchCount = row["スクラッチ"]?.toIntOrNull() ?: 0
+                keyCount = keyCount,
+                scratchCount = scratchCount
             )
         }
         if (entries.isEmpty()) return 0
-        dao.deleteAllTowerEntries()
-        dao.insertTowerEntries(entries)
+        dao.replaceTowerEntries(entries)
         return entries.size
     }
 
@@ -51,27 +60,16 @@ class IIDXRepository(private val dao: IIDXDao) {
         return dao.songRecords(group.id, playType.value).isNotEmpty()
     }
 
-    private suspend fun prepareImportGroup(importDate: Long, playType: IIDXPlayType): String {
-        val bucket = dayBucket(importDate)
-        val existing = dao.importGroup(IIDXVersionInfo.NUMBER, bucket.startOfDay, bucket.startOfNextDay)
-        if (existing != null) {
-            dao.deleteSongRecords(existing.id, playType.value)
-            return existing.id
-        }
-        val group = IIDXImportGroup(
-            id = UUID.randomUUID().toString(),
-            importDate = importDate,
-            iidxVersion = IIDXVersionInfo.NUMBER
-        )
-        dao.insertImportGroup(group)
-        return group.id
-    }
-
     private fun songRecord(
         row: Map<String, String>,
         playType: IIDXPlayType
     ): IIDXSongRecord? {
-        val title = row["タイトル"] ?: return null
+        val title = row["タイトル"]?.takeIf { it.isNotEmpty() } ?: return null
+        for (level in REQUIRED_SCORE_LEVELS) {
+            val score = row["$level スコア"]?.toIntOrNull()
+            val clearType = row["$level クリアタイプ"]
+            if (score == null || score < 0 || clearType.isNullOrEmpty()) return null
+        }
         val lastPlayDate = row["最終プレー日時"]?.let {
             runCatching {
                 LocalDateTime.parse(it, lastPlayDateFormatter)
@@ -138,5 +136,16 @@ class IIDXRepository(private val dao: IIDXDao) {
         dao.deleteAllScoreData()
         dao.deleteAllImportGroups()
         dao.deleteAllTowerEntries()
+    }
+
+    companion object {
+        private val REQUIRED_SCORE_LEVELS = listOf("NORMAL", "HYPER", "ANOTHER")
+        private val REQUIRED_CSV_HEADERS = setOf(
+            "タイトル",
+            "NORMAL スコア", "NORMAL クリアタイプ",
+            "HYPER スコア", "HYPER クリアタイプ",
+            "ANOTHER スコア", "ANOTHER クリアタイプ"
+        )
+        private val REQUIRED_TOWER_HEADERS = setOf("プレー日", "鍵盤", "スクラッチ")
     }
 }

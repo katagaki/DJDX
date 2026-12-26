@@ -6,7 +6,6 @@ import com.tsubuzaki.djdxgo.data.dayBucket
 import com.tsubuzaki.djdxgo.data.ddrCompact
 import com.tsubuzaki.djdxgo.data.external.DDRSongMeta
 import com.tsubuzaki.djdxgo.data.external.ExternalDataDao
-import java.util.UUID
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -37,12 +36,16 @@ class DDRRepository(
         }.getOrElse { return 0 }
         val records = rows.mapNotNull { row ->
             if (row.songIndex.isEmpty() || row.title.isEmpty()) return@mapNotNull null
+            if (row.style != DDRPlayStyle.SINGLE.value && row.style != DDRPlayStyle.DOUBLE.value) {
+                return@mapNotNull null
+            }
+            val difficulty = DDRDifficulty.fromValue(row.difficulty) ?: return@mapNotNull null
             DDRSongRecord(
                 importGroupID = "",
                 songIndex = row.songIndex,
                 title = row.title,
                 style = DDRPlayStyle.fromValue(row.style).value,
-                difficulty = DDRDifficulty.fromValue(row.difficulty)?.value ?: "",
+                difficulty = difficulty.value,
                 score = row.score.filter { it.isDigit() }.toIntOrNull() ?: 0,
                 rank = strippedStem(row.rank, "rank_s_"),
                 clearKind = strippedStem(row.clearKind, "cl_"),
@@ -52,30 +55,20 @@ class DDRRepository(
             )
         }
         if (records.isEmpty()) return 0
-        val groupID = prepareImportGroup(importDate)
-        dao.insertSongRecords(records.map { it.copy(importGroupID = groupID) })
+        val bucket = dayBucket(importDate)
+        dao.replaceImport(
+            startOfDay = bucket.startOfDay,
+            startOfNextDay = bucket.startOfNextDay,
+            importDate = importDate,
+            version = DDRVersionInfo.NUMBER,
+            records = records
+        )
         return records.size
     }
 
     private fun strippedStem(value: String, prefix: String): String {
         val stem = value.removePrefix(prefix)
         return if (stem == "none" || stem == "nodisp") "" else stem
-    }
-
-    private suspend fun prepareImportGroup(importDate: Long): String {
-        val bucket = dayBucket(importDate)
-        val existing = dao.importGroup(bucket.startOfDay, bucket.startOfNextDay)
-        if (existing != null) {
-            dao.deleteSongRecords(existing.id)
-            return existing.id
-        }
-        val group = DDRImportGroup(
-            id = UUID.randomUUID().toString(),
-            importDate = importDate,
-            version = DDRVersionInfo.NUMBER
-        )
-        dao.insertImportGroup(group)
-        return group.id
     }
 
     suspend fun importGroupFor(date: Long): DDRImportGroup? {

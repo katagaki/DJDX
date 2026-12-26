@@ -2,24 +2,26 @@ package com.tsubuzaki.djdxgo.data.sdvx
 
 import com.tsubuzaki.djdxgo.data.Csv
 import com.tsubuzaki.djdxgo.data.dayBucket
-import java.util.UUID
 
 class SDVXRepository(private val dao: SDVXDao) {
 
     suspend fun importCSV(csv: String, importDate: Long, version: SDVXVersion): Int {
-        val content = csv.removePrefix("﻿")
-        if (!content.contains("楽曲名")) return 0
-        val records = Csv.keyedRows(content).mapNotNull { row ->
-            val title = row["楽曲名"] ?: return@mapNotNull null
-            if (title.isEmpty()) return@mapNotNull null
+        val parsed = Csv.parse(csv)
+        if (!parsed.headers.containsAll(REQUIRED_CSV_HEADERS)) return 0
+        val records = parsed.rows.mapNotNull { row ->
+            val title = row["楽曲名"]?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val difficulty = row["難易度"]?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val level = row["楽曲レベル"]?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val clearRank = row["クリアランク"]?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val highScore = row["ハイスコア"]?.toIntOrNull()?.takeIf { it >= 0 } ?: return@mapNotNull null
             SDVXSongRecord(
                 importGroupID = "",
                 title = title,
-                difficulty = row["難易度"] ?: "",
-                level = row["楽曲レベル"] ?: "",
-                clearType = SDVXClearType.normalized(row["クリアランク"] ?: "NO PLAY"),
+                difficulty = difficulty,
+                level = level,
+                clearType = SDVXClearType.normalized(clearRank),
                 grade = row["スコアグレード"] ?: "---",
-                highScore = row["ハイスコア"]?.toIntOrNull() ?: 0,
+                highScore = highScore,
                 exScore = row["EXスコア"]?.toIntOrNull() ?: 0,
                 playCount = row["プレー回数"]?.toIntOrNull() ?: 0,
                 clearCount = row["クリア回数"]?.toIntOrNull() ?: 0,
@@ -28,31 +30,25 @@ class SDVXRepository(private val dao: SDVXDao) {
             )
         }
         if (records.isEmpty()) return 0
-        val groupID = prepareImportGroup(importDate, version)
-        dao.insertSongRecords(records.map { it.copy(importGroupID = groupID) })
+        val bucket = dayBucket(importDate)
+        dao.replaceImport(
+            startOfDay = bucket.startOfDay,
+            startOfNextDay = bucket.startOfNextDay,
+            importDate = importDate,
+            version = version.number,
+            records = records
+        )
         return records.size
+    }
+
+    companion object {
+        private val REQUIRED_CSV_HEADERS = setOf("楽曲名", "難易度", "楽曲レベル", "クリアランク", "ハイスコア")
     }
 
     suspend fun hasScores(date: Long): Boolean {
         val bucket = dayBucket(date)
         val group = dao.importGroup(bucket.startOfDay, bucket.startOfNextDay) ?: return false
         return dao.songRecords(group.id).isNotEmpty()
-    }
-
-    private suspend fun prepareImportGroup(importDate: Long, version: SDVXVersion): String {
-        val bucket = dayBucket(importDate)
-        val existing = dao.importGroup(bucket.startOfDay, bucket.startOfNextDay)
-        if (existing != null) {
-            dao.deleteSongRecords(existing.id)
-            return existing.id
-        }
-        val group = SDVXImportGroup(
-            id = UUID.randomUUID().toString(),
-            importDate = importDate,
-            version = version.number
-        )
-        dao.insertImportGroup(group)
-        return group.id
     }
 
     suspend fun importGroupFor(date: Long): SDVXImportGroup? {
