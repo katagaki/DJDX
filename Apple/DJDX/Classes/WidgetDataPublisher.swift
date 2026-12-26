@@ -13,6 +13,7 @@ actor WidgetDataPublisher {
         syncConfig(playType: playType, iidxVersion: iidxVersion)
         WidgetCenter.shared.reloadTimelines(ofKind: "ClearTypeWidget")
         WidgetCenter.shared.reloadTimelines(ofKind: "DJLevelWidget")
+        WidgetCenter.shared.reloadTimelines(ofKind: "NotesRadarWidget")
     }
 
     func publishRadar() {
