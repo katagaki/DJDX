@@ -20,6 +20,38 @@ enum ZipArchive {
         }
     }
 
+    static func entryFileNames(in archiveURL: URL) throws -> Set<String> {
+        let data = try Data(contentsOf: archiveURL)
+        let endRecord = try endOfCentralDirectory(in: data)
+        var offset = endRecord.centralDirectoryOffset
+        var names: Set<String> = []
+        for _ in 0..<endRecord.entryCount {
+            guard offset + 46 <= data.count,
+                  read(UInt32.self, in: data, at: offset) == 0x02014B50 else {
+                throw ZipArchiveError.invalidArchive
+            }
+            let nameLength = Int(read(UInt16.self, in: data, at: offset + 28))
+            let extraLength = Int(read(UInt16.self, in: data, at: offset + 30))
+            let commentLength = Int(read(UInt16.self, in: data, at: offset + 32))
+            guard offset + 46 + nameLength <= data.count,
+                  let name = String(
+                    data: data.subdata(in: (offset + 46)..<(offset + 46 + nameLength)),
+                    encoding: .utf8
+                  ) else {
+                throw ZipArchiveError.invalidArchive
+            }
+            let pathComponents = name.split(separator: "/").map(String.init).filter { $0 != "." }
+            guard !pathComponents.contains(".."), !name.hasPrefix("/") else {
+                throw ZipArchiveError.invalidEntryPath
+            }
+            if !name.hasSuffix("/"), let fileName = pathComponents.last, !fileName.hasPrefix(".") {
+                names.insert(fileName)
+            }
+            offset += 46 + nameLength + extraLength + commentLength
+        }
+        return names
+    }
+
     private struct EndOfCentralDirectory {
         let entryCount: Int
         let centralDirectoryOffset: Int
