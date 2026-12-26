@@ -73,14 +73,17 @@ const IIDX_NEW_SONGS_URL: &str =
     "https://bemaniwiki.com/?beatmania+IIDX+34+ZINRAI/%E6%96%B0%E6%9B%B2%E3%83%AA%E3%82%B9%E3%83%88";
 const IIDX_OLD_SONGS_URL: &str = "https://bemaniwiki.com/?beatmania+IIDX+34+ZINRAI/%E6%97%A7%E6%9B%B2%E7%B7%8F%E3%83%8E%E3%83%BC%E3%83%84%E6%95%B0%E3%83%AA%E3%82%B9%E3%83%88";
 
-fn fetch_bytes(url: &str) -> anyhow::Result<Vec<u8>> {
-    let agent = ureq::AgentBuilder::new()
+pub(super) fn agent() -> anyhow::Result<ureq::Agent> {
+    Ok(ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(30))
         .user_agent(USER_AGENT)
         .tls_connector(Arc::new(native_tls::TlsConnector::new()?))
-        .build();
+        .build())
+}
+
+fn fetch_bytes(url: &str) -> anyhow::Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    agent.get(url).call()?.into_reader().read_to_end(&mut bytes)?;
+    agent()?.get(url).call()?.into_reader().read_to_end(&mut bytes)?;
     Ok(bytes)
 }
 
@@ -132,7 +135,7 @@ fn unescape(value: &str) -> String {
     result
 }
 
-fn element_text(element: ElementRef) -> String {
+pub(super) fn element_text(element: ElementRef) -> String {
     element.text().collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")
 }
 

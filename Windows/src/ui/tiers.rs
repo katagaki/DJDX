@@ -426,12 +426,13 @@ label: t("Windows.TierList.Unplace").into(),
 
     fn import_tier_link(&mut self, cx: &mut Context<Self>) {
         let share = cx.read_from_clipboard().and_then(|item| item.text()).and_then(|text| TierShare::decode(&text));
-        let Some(share) = share.filter(|share| Game::ALL.iter().any(|game| tier_code(*game) == share.game)) else {
+        let Some((share, game)) =
+            share.and_then(|share| Game::ALL.into_iter().find(|game| tier_code(*game) == share.game).map(|game| (share, game)))
+        else {
             self.alert(t("Windows.TierList.ImportLink"), t("Windows.TierList.ImportLink.Invalid"), cx);
             return;
         };
-        let name = Game::ALL.iter().find(|game| tier_code(**game) == share.game).map(|game| game.short_name()).unwrap_or("");
-        let description = [name.to_string(), share.play_type.clone(), format!("LEVEL {}", share.level)]
+        let description = [game.short_name().to_string(), share.play_type.clone(), format!("LEVEL {}", share.level)]
             .into_iter()
             .filter(|part| !part.is_empty())
             .collect::<Vec<_>>()
@@ -443,9 +444,7 @@ label: t("Windows.TierList.Unplace").into(),
             true,
             action(move |this, window, cx| {
                 let share = share.clone();
-                if let Some(game) = Game::ALL.into_iter().find(|game| tier_code(*game) == share.game) {
-                    this.set_game(game, window, cx);
-                }
+                this.set_game(game, window, cx);
                 if share.play_type == "DP" && this.play_type != PlayType::Double {
                     this.set_play_type(PlayType::Double, cx);
                 } else if share.play_type == "SP" && this.play_type != PlayType::Single {
@@ -467,7 +466,7 @@ label: t("Windows.TierList.Unplace").into(),
         (charts.into_iter().filter(|chart| chart.level == level).collect(), levels, level)
     }
 
-    pub fn render_tiers(&mut self, window: &mut Window, cx: &mut Context<Self>, p: &Pal) -> AnyElement {
+    pub fn render_tiers(&mut self, _: &mut Window, cx: &mut Context<Self>, p: &Pal) -> AnyElement {
         let (charts, levels, level) = self.tier_resolved();
         let list = self.tier.lists.get(&self.tier_key(&level)).cloned().unwrap_or_default();
         let mut column = div()
@@ -568,7 +567,6 @@ label: format!("LEVEL {value}").into(),
         if total > UNPLACED_LIMIT {
             column = column.child(text(tf("Windows.TierList.More.%lld", &[&(total - UNPLACED_LIMIT).to_string()]), 12.0, p.text_tertiary));
         }
-        let _ = window;
         column.into_any_element()
     }
 

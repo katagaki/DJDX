@@ -1,23 +1,16 @@
+use super::external::{agent, element_text as text_of};
 use super::types::{EAGATE, Game, ddr, polaris, sdvx};
 use crate::settings;
 use scraper::{Html, Selector};
 use std::hash::{Hash, Hasher};
 use std::io::Read;
 use std::path::PathBuf;
-use std::sync::Arc;
-use std::time::Duration;
 
-const USER_AGENT: &str =
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 pub const RADAR_KEYS: [&str; 6] = ["Notes", "Chord", "Peak", "Charge", "Scratch", "Soflan"];
 const RADAR_NAMES: [&str; 6] = ["NOTES", "CHORD", "PEAK", "CHARGE", "SCRATCH", "SOF-LAN"];
 
 fn request(url: &str, cookie: &str, form: Option<&str>) -> anyhow::Result<Vec<u8>> {
-    let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(30))
-        .user_agent(USER_AGENT)
-        .tls_connector(Arc::new(native_tls::TlsConnector::new()?))
-        .build();
+    let agent = agent()?;
     let response = match form {
         Some(form) => agent
             .post(url)
@@ -42,10 +35,6 @@ fn page(url: &str, cookie: &str) -> anyhow::Result<Html> {
 
 fn selector(value: &str) -> Selector {
     Selector::parse(value).expect("valid selector")
-}
-
-fn text_of(element: scraper::ElementRef) -> String {
-    element.text().collect::<Vec<_>>().join("").split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn absolute(source: &str) -> Option<String> {

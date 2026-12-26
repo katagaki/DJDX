@@ -485,6 +485,5 @@
  "Windows.TierList.LinkCopied": "等級表連結已拷貝到剪貼板。",
  "Windows.TierList.More.%lld": "還有 %lld 個譜面未顯示。請使用搜尋。",
  "Windows.TierList.Unplace": "從等級移除",
- "Windows.Tower.Empty": "從 e-amusement 匯入 IIDX 遊玩資料後即可查看塔。",
- "[%@](https://textage.cc)": "[%@](https://textage.cc)"
+ "Windows.Tower.Empty": "從 e-amusement 匯入 IIDX 遊玩資料後即可查看塔。"
 }

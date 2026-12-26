@@ -182,6 +182,7 @@ impl Default for LevelScore {
 
 #[derive(Clone, Debug, Default)]
 pub struct IidxRecord {
+    #[allow(dead_code)]
     pub id: i64,
     pub version: String,
     pub title: String,
@@ -456,6 +457,7 @@ pub fn delete_all(game: Game) {
 
 #[derive(Clone, Debug, Default)]
 pub struct SdvxRecord {
+    #[allow(dead_code)]
     pub id: i64,
     pub title: String,
     pub difficulty: String,
@@ -581,6 +583,7 @@ pub fn sdvx_volforce_history() -> Vec<(i64, f64)> {
 
 #[derive(Clone, Debug, Default)]
 pub struct PolarisRecord {
+    #[allow(dead_code)]
     pub id: i64,
     pub title: String,
     pub music_id: String,
@@ -658,6 +661,7 @@ pub fn polaris_rate_history(title: &str, difficulty: &str) -> Vec<(i64, f64)> {
 
 #[derive(Clone, Debug, Default)]
 pub struct DdrRecord {
+    #[allow(dead_code)]
     pub id: i64,
     pub song_index: String,
     pub title: String,
@@ -950,13 +954,6 @@ pub struct SdvxInChart {
     pub level: i32,
 }
 
-impl SdvxInChart {
-    pub fn page_url(&self) -> String {
-        let folder: String = self.code.chars().take(2).collect();
-        format!("https://sdvx.in/{folder}/{}{}.htm", self.code, self.slot)
-    }
-}
-
 pub fn replace_sdvx_in_charts(charts: &[SdvxInChart]) -> rusqlite::Result<()> {
     let mut connection = conn();
     let transaction = connection.transaction()?;
@@ -983,26 +980,6 @@ pub fn sdvx_in_charts() -> Vec<SdvxInChart> {
         })
         .map(|rows| rows.flatten().collect())
         .unwrap_or_default()
-}
-
-pub fn sdvx_in_chart(title_compact: &str, slot: &str) -> Option<SdvxInChart> {
-    conn()
-        .query_row(
-            "SELECT code, slot, title, title_compact, level FROM sdvx_in_chart WHERE title_compact = ?1 AND slot = ?2",
-            params![title_compact, slot],
-            |row| {
-                Ok(SdvxInChart {
-                    code: row.get(0)?,
-                    slot: row.get(1)?,
-                    title: row.get(2)?,
-                    title_compact: row.get(3)?,
-                    level: row.get(4)?,
-                })
-            },
-        )
-        .optional()
-        .ok()
-        .flatten()
 }
 
 #[derive(Clone, Debug, Default)]

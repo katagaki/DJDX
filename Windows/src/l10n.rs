@@ -3,7 +3,6 @@ use std::sync::OnceLock;
 
 static STRINGS: OnceLock<HashMap<String, String>> = OnceLock::new();
 static FALLBACK: OnceLock<HashMap<String, String>> = OnceLock::new();
-static LOCALE: OnceLock<&'static str> = OnceLock::new();
 
 const EN: &str = include_str!("../assets/strings/en.json");
 const JA: &str = include_str!("../assets/strings/ja.json");
@@ -11,24 +10,15 @@ const ZH_HANT: &str = include_str!("../assets/strings/zh-Hant.json");
 
 pub fn init(language: &str) {
     let lower = language.to_lowercase();
-    let (locale, source) = if lower.starts_with("ja") {
-        ("ja", JA)
+    let source = if lower.starts_with("ja") {
+        JA
     } else if lower.starts_with("zh") && (lower.contains("tw") || lower.contains("hk") || lower.contains("hant")) {
-        ("zh-Hant", ZH_HANT)
+        ZH_HANT
     } else {
-        ("en", EN)
+        EN
     };
-    LOCALE.set(locale).ok();
     STRINGS.set(serde_json::from_str(source).unwrap_or_default()).ok();
     FALLBACK.set(serde_json::from_str(EN).unwrap_or_default()).ok();
-}
-
-pub fn locale() -> &'static str {
-    LOCALE.get().copied().unwrap_or("en")
-}
-
-pub fn is_japanese() -> bool {
-    locale() == "ja"
 }
 
 pub fn t(key: &str) -> String {

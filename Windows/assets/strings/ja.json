@@ -487,6 +487,5 @@
  "Windows.TierList.LinkCopied": "ティアリストのリンクをクリップボードにコピーしました。",
  "Windows.TierList.More.%lld": "ほか%lld譜面は表示されていません。検索して探してください。",
  "Windows.TierList.Unplace": "ティアから外す",
- "Windows.Tower.Empty": "e-amusementからIIDXのプレーデータをインポートすると、タワーが表示されます。",
- "[%@](https://textage.cc)": "[%@](https://textage.cc)"
+ "Windows.Tower.Empty": "e-amusementからIIDXのプレーデータをインポートすると、タワーが表示されます。"
 }

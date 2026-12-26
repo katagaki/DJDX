@@ -491,6 +491,5 @@
  "Windows.TierList.LinkCopied": "The tier list link was copied to the clipboard.",
  "Windows.TierList.More.%lld": "%lld more charts are not shown. Search to find them.",
  "Windows.TierList.Unplace": "Remove from Tier",
- "Windows.Tower.Empty": "Import your IIDX play data from e-amusement to see your tower.",
- "[%@](https://textage.cc)": "[%@](https://textage.cc)"
+ "Windows.Tower.Empty": "Import your IIDX play data from e-amusement to see your tower."
 }

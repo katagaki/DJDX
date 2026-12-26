@@ -24,7 +24,6 @@ pub enum Weight {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Width {
-    Condensed,
     Standard,
     Expanded,
 }
@@ -52,7 +51,6 @@ impl FontSpec {
             Family::Hitline | Family::System => "Hitline",
         };
         let width = match self.width {
-            Width::Condensed => "Condensed",
             Width::Standard => "",
             Width::Expanded => "Expanded",
         };
@@ -67,15 +65,12 @@ impl FontSpec {
 }
 
 pub const PLAYLINE: FontSpec = FontSpec::new(Family::Playline, Weight::Heavy, Width::Standard);
-pub const PLAYLINE_BOLD: FontSpec = FontSpec::new(Family::Playline, Weight::Bold, Width::Standard);
 pub const PLAYLINE_EXPANDED: FontSpec = FontSpec::new(Family::Playline, Weight::Bold, Width::Expanded);
-pub const PLAYLINE_CONDENSED: FontSpec = FontSpec::new(Family::Playline, Weight::Heavy, Width::Condensed);
 pub const SCORELINE: FontSpec = FontSpec::new(Family::Scoreline, Weight::Heavy, Width::Standard);
 pub const SCORELINE_BOLD: FontSpec = FontSpec::new(Family::Scoreline, Weight::Bold, Width::Standard);
 pub const RADARLINE: FontSpec = FontSpec::new(Family::Radarline, Weight::Heavy, Width::Standard);
 pub const HITLINE: FontSpec = FontSpec::new(Family::Hitline, Weight::Heavy, Width::Standard);
 pub const SYSTEM_HEAVY: FontSpec = FontSpec::new(Family::System, Weight::Heavy, Width::Standard);
-pub const SYSTEM_BOLD: FontSpec = FontSpec::new(Family::System, Weight::Bold, Width::Standard);
 
 type Chain = Vec<&'static Face<'static>>;
 
@@ -111,10 +106,6 @@ fn chain(spec: FontSpec) -> Chain {
         return system_chain(spec.weight == Weight::Heavy).clone();
     }
     embedded().get(spec.name().as_str()).into_iter().collect()
-}
-
-pub fn font_bytes() -> Vec<std::borrow::Cow<'static, [u8]>> {
-    FONTS.iter().map(|(_, data)| std::borrow::Cow::Borrowed(*data)).collect()
 }
 
 #[derive(Clone, Debug)]

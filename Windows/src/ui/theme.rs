@@ -72,10 +72,8 @@ pub struct Pal {
     pub text: Hsla,
     pub text_secondary: Hsla,
     pub text_tertiary: Hsla,
-    pub base: Hsla,
     pub layer: Hsla,
     pub layer_stroke: Hsla,
-    pub card: Hsla,
     pub card_stroke: Hsla,
     pub subtle_hover: Hsla,
     pub subtle_pressed: Hsla,
@@ -106,10 +104,8 @@ pub fn pal_for(theme: AppTheme) -> Pal {
             text: hex(0xFFFFFF),
             text_secondary: hexa(0xFFFFFF, 0.79),
             text_tertiary: hexa(0xFFFFFF, 0.54),
-            base: hex(0x202020),
             layer: hexa(0x3A3A3A, 0.3),
             layer_stroke: hexa(0x000000, 0.2),
-            card: hexa(0xFFFFFF, 0.051),
             card_stroke: hexa(0x000000, 0.1),
             subtle_hover: hexa(0xFFFFFF, 0.061),
             subtle_pressed: hexa(0xFFFFFF, 0.042),
@@ -130,10 +126,8 @@ pub fn pal_for(theme: AppTheme) -> Pal {
             text: hexa(0x000000, 0.9),
             text_secondary: hexa(0x000000, 0.61),
             text_tertiary: hexa(0x000000, 0.45),
-            base: hex(0xF3F3F3),
             layer: hexa(0xFFFFFF, 0.5),
             layer_stroke: hexa(0x000000, 0.058),
-            card: hexa(0xFFFFFF, 0.7),
             card_stroke: hexa(0x000000, 0.058),
             subtle_hover: hexa(0x000000, 0.037),
             subtle_pressed: hexa(0x000000, 0.024),
@@ -157,7 +151,6 @@ pub mod glyph {
     pub const DOWNLOAD: &str = "\u{E896}";
     pub const CHEVRON_DOWN: &str = "\u{E70D}";
     pub const CHEVRON_RIGHT: &str = "\u{E76C}";
-    pub const CHEVRON_UP: &str = "\u{E70E}";
     pub const REFRESH: &str = "\u{E72C}";
     pub const DELETE: &str = "\u{E74D}";
     pub const ADD: &str = "\u{E710}";
@@ -170,7 +163,6 @@ pub mod glyph {
     pub const OPEN_FILE: &str = "\u{E8E5}";
     pub const GLOBE: &str = "\u{E774}";
     pub const INFO: &str = "\u{E946}";
-    pub const MORE: &str = "\u{E712}";
     pub const EDIT: &str = "\u{E70F}";
     pub const CALENDAR: &str = "\u{E787}";
     pub const UP: &str = "\u{E74A}";
@@ -181,7 +173,6 @@ pub mod glyph {
     pub const MAXIMIZE: &str = "\u{E922}";
     pub const RESTORE: &str = "\u{E923}";
     pub const CLOSE: &str = "\u{E8BB}";
-    pub const TARGET: &str = "\u{E7C1}";
     pub const NOTE: &str = "\u{E70B}";
     pub const DATABASE: &str = "\u{EE94}";
     pub const SAMPLE: &str = "\u{E7C3}";
