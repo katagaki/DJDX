@@ -18,7 +18,7 @@ actor PolarisChordImporter {
             continuation.finish()
             return stream
         }
-        saveStringToFile(jsonString, appending: "-PolarisChord")
+        ImportFileArchive.save(jsonString, suffix: "-PolarisChord", type: .json)
         debugPrint("[PolarisChordImport] parsed rows:", rows.count)
         importRows(rows, to: importToDate, version: version, continuation: continuation)
         continuation.finish()
@@ -112,16 +112,5 @@ actor PolarisChordImporter {
         guard let database = try? DB.shared.getWriteConnection() else { return }
         _ = try? database.run(DB.songRecordTable.filter(DB.srImportGroupID == id).delete())
         _ = try? database.run(DB.importGroupTable.filter(DB.igID == id).delete())
-    }
-
-    func saveStringToFile(_ contents: String, appending suffix: String? = nil) {
-        guard let documentsDirectoryURL = FileManager
-            .default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-        let dateFormatter = DateFormatter()
-        dateFormatter.dateFormat = "yyyy-MM-dd-HH-mm-ss"
-        let dateString = dateFormatter.string(from: .now)
-        let fileName = "\(dateString)\(suffix ?? "").json"
-        let fileURL = documentsDirectoryURL.appendingPathComponent(fileName, conformingTo: .json)
-        try? contents.write(to: fileURL, atomically: true, encoding: .utf8)
     }
 }

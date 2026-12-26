@@ -69,22 +69,7 @@ struct WebViewForImporter: UIViewRepresentable, @preconcurrency UpdateScoreDataD
         selectedGame == .iidxInfinitas ? .infinitas : .arcade(iidxVersion)
     }
 
-    let webView: WKWebView = {
-        let contentController = WKUserContentController()
-        contentController.addUserScript(
-            WKUserScript(source: loginPageDarkModeUserScript,
-                         injectionTime: .atDocumentStart,
-                         forMainFrameOnly: false)
-        )
-        contentController.addUserScript(
-            WKUserScript(source: otpAutofillUserScript,
-                         injectionTime: .atDocumentStart,
-                         forMainFrameOnly: false)
-        )
-        let configuration = WKWebViewConfiguration()
-        configuration.userContentController = contentController
-        return WKWebView(frame: .zero, configuration: configuration)
-    }()
+    let webView = makeImporterWebView()
 
     func makeUIView(context: Context) -> WKWebView {
         webView.navigationDelegate = context.coordinator
@@ -156,14 +141,6 @@ struct WebViewForImporter: UIViewRepresentable, @preconcurrency UpdateScoreDataD
 }
 
 class CoordinatorForImporter: NSObject, WKNavigationDelegate {
-    let cleanupJS = """
-\(globalJSFunctions)
-
-\(globalCleanup)
-
-\(loginPageCleanup)
-"""
-
     var delegate: UpdateScoreDataDelegate
     var importMode: IIDXImportMode
     var source: IIDXScoreSource
@@ -207,7 +184,7 @@ class CoordinatorForImporter: NSObject, WKNavigationDelegate {
         #if DEBUG
         debugPrint("[IIDXWebImporter] didFinish ->", urlString)
         #endif
-        webView.evaluateJavaScript(self.cleanupJS) { _, _ in
+        webView.evaluateJavaScript(importerCleanupJS) { _, _ in
             if urlString.starts(with: self.source.downloadPageURL().absoluteString) {
                 webView.layer.opacity = 0.0
                 webView.isUserInteractionEnabled = false

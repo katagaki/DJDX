@@ -42,22 +42,7 @@ struct DDRWebViewForImporter: UIViewRepresentable, @preconcurrency DDRUpdateScor
 
     @AppStorage(wrappedValue: DDRVersion.world, "Global.DDR.Version") var ddrVersion: DDRVersion
 
-    let webView: WKWebView = {
-        let contentController = WKUserContentController()
-        contentController.addUserScript(
-            WKUserScript(source: loginPageDarkModeUserScript,
-                         injectionTime: .atDocumentStart,
-                         forMainFrameOnly: false)
-        )
-        contentController.addUserScript(
-            WKUserScript(source: otpAutofillUserScript,
-                         injectionTime: .atDocumentStart,
-                         forMainFrameOnly: false)
-        )
-        let configuration = WKWebViewConfiguration()
-        configuration.userContentController = contentController
-        return WKWebView(frame: .zero, configuration: configuration)
-    }()
+    let webView = makeImporterWebView()
 
     func makeUIView(context: Context) -> WKWebView {
         webView.navigationDelegate = context.coordinator
@@ -104,20 +89,16 @@ struct DDRWebViewForImporter: UIViewRepresentable, @preconcurrency DDRUpdateScor
                currentFileTotal > 0 {
                 didImportRecords = true
                 let percentage = 90 + (currentFileProgress * 10) / currentFileTotal
-                await MainActor.run {
-                    progressReporter.updateProgress(percentage)
-                }
+                progressReporter.updateProgress(percentage)
             }
         }
         guard didImportRecords else {
             stopProcessing(with: .noPlayData)
             return
         }
-        await MainActor.run {
-            dismiss()
-            progressReporter.hide()
-            didImportSucceed = true
-        }
+        dismiss()
+        progressReporter.hide()
+        didImportSucceed = true
     }
 
     func stopProcessing(with reason: ImportFailedReason) {
@@ -129,14 +110,6 @@ struct DDRWebViewForImporter: UIViewRepresentable, @preconcurrency DDRUpdateScor
 }
 
 class DDRCoordinatorForImporter: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
-    let cleanupJS = """
-\(globalJSFunctions)
-
-\(globalCleanup)
-
-\(loginPageCleanup)
-"""
-
     var delegate: DDRUpdateScoreDataDelegate
     var version: DDRVersion
     let loadingState: WebImporterLoadingState
@@ -160,7 +133,7 @@ class DDRCoordinatorForImporter: NSObject, WKNavigationDelegate, WKScriptMessage
     func webView(_ webView: WKWebView, didFinish _: WKNavigation!) {
         guard let webViewURL = webView.url else { return }
         let urlString = webViewURL.absoluteString
-        webView.evaluateJavaScript(self.cleanupJS) { _, _ in
+        webView.evaluateJavaScript(importerCleanupJS) { _, _ in
             if urlString.contains("/playdata/music_data_single.html") {
                 webView.layer.opacity = 0.0
                 webView.isUserInteractionEnabled = false

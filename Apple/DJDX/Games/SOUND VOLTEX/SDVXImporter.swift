@@ -34,7 +34,7 @@ actor SDVXImporter {
             continuation.finish()
             return stream
         }
-        saveCSVStringToFile(sanitized, appending: "-SDVX")
+        ImportFileArchive.save(sanitized, suffix: "-SDVX")
         debugPrint("[SDVXImport] csv length:", sanitized.count,
                    "first line:", sanitized.split(separator: "\n").first ?? "<none>")
         let parsedCSV = CSwiftV(with: sanitized)
@@ -156,18 +156,5 @@ actor SDVXImporter {
         _ = try? database.run(DB.songRecordTable.filter(DB.srImportGroupID == id).delete())
         _ = try? database.run(DB.importGroupTable.filter(DB.igID == id).delete())
         await SDVXSessionCaptureProcessor.shared.invalidateSongCandidates()
-    }
-
-    func saveCSVStringToFile(_ csvString: String, appending suffix: String? = nil) {
-        guard let documentsDirectoryURL = FileManager
-            .default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-        let dateFormatter = DateFormatter()
-        dateFormatter.dateFormat = "yyyy-MM-dd-HH-mm-ss"
-        let dateString = dateFormatter.string(from: .now)
-        let csvFileName = "\(dateString)\(suffix ?? "").csv"
-        let csvFile = documentsDirectoryURL.appendingPathComponent(
-            csvFileName, conformingTo: .commaSeparatedText
-        )
-        try? csvString.write(to: csvFile, atomically: true, encoding: .utf8)
     }
 }

@@ -3,8 +3,6 @@ import SQLite
 
 actor IIDXImporter {
 
-    let dateFormat = "yyyy-MM-dd-HH-mm-ss"
-
     // MARK: CSV Import
 
     func importSampleCSV(
@@ -70,26 +68,19 @@ actor IIDXImporter {
 
                 let fileNameWithoutExtension = urlOfData.deletingPathExtension().lastPathComponent
                 let dateFormatter = DateFormatter()
-                dateFormatter.dateFormat = dateFormat
+                dateFormatter.dateFormat = ImportFileArchive.dateFormat
 
-                if let date = dateFormatter.date(from: fileNameWithoutExtension) {
-                    await importCSV(
-                        keyedRows,
-                        to: date,
-                        for: playType,
-                        from: version,
-                        continuation: continuation
-                    )
-                } else {
-                    saveCSVStringToFile(stringFromData)
-                    await importCSV(
-                        keyedRows,
-                        to: importToDate,
-                        for: playType,
-                        from: version,
-                        continuation: continuation
-                    )
+                let dateInFileName = dateFormatter.date(from: fileNameWithoutExtension)
+                if dateInFileName == nil {
+                    ImportFileArchive.save(stringFromData)
                 }
+                await importCSV(
+                    keyedRows,
+                    to: dateInFileName ?? importToDate,
+                    for: playType,
+                    from: version,
+                    continuation: continuation
+                )
             }
         }
     }
@@ -104,7 +95,7 @@ actor IIDXImporter {
         let (stream, continuation) = AsyncStream.makeStream(of: ImportProgress.self)
 
         if let playType = importMode.playType {
-            saveCSVStringToFile(csvString)
+            ImportFileArchive.save(csvString)
             let parsedCSV = CSwiftV(with: csvString)
             if let keyedRows = parsedCSV.keyedRows {
                 await importCSV(
@@ -117,7 +108,7 @@ actor IIDXImporter {
                 )
             }
         } else {
-            saveCSVStringToFile(csvString, appending: "-Tower")
+            ImportFileArchive.save(csvString, suffix: "-Tower")
             let parsedCSV = CSwiftV(with: csvString)
             if let keyedRows = parsedCSV.keyedRows {
                 importTowerCSV(keyedRows)
@@ -176,20 +167,6 @@ actor IIDXImporter {
     }
 
     // MARK: Other Import Stuff
-
-    func saveCSVStringToFile(_ csvString: String, appending suffix: String? = nil) {
-        if let documentsDirectoryURL: URL = FileManager
-        .default.urls(for: .documentDirectory, in: .userDomainMask).first {
-            let dateFormatter = DateFormatter()
-            dateFormatter.dateFormat = dateFormat
-            let dateString = dateFormatter.string(from: .now)
-            let csvFileName = "\(dateString)\(suffix ?? "").csv"
-            let csvFile = documentsDirectoryURL.appendingPathComponent(
-                csvFileName, conformingTo: .commaSeparatedText
-            )
-            try? csvString.write(to: csvFile, atomically: true, encoding: .utf8)
-        }
-    }
 
     static func prepareImportGroupForPartialImport(
         database: Connection,

@@ -92,7 +92,7 @@ struct SDVXImportView: View {
                         importPath = NavigationPath()
                     }
                 },
-                message: { Text(errorMessage(for: autoImportFailedReason ?? .serverError)) }
+                message: { Text((autoImportFailedReason ?? .serverError).message) }
             )
             .onChange(of: didImportSucceed) { _, newValue in
                 if newValue {
@@ -284,16 +284,6 @@ struct SDVXImportView: View {
         }
     }
 
-    func errorMessage(for reason: ImportFailedReason) -> String {
-        switch reason {
-        case .noPremiumCourse: return NSLocalizedString("Alert.Import.Error.Subtitle.NoPremiumCourse", comment: "")
-        case .noPremiumPass: return NSLocalizedString("Alert.Import.Error.Subtitle.NoPremiumPass", comment: "")
-        case .noEAmusementPass: return NSLocalizedString("Alert.Import.Error.Subtitle.NoEAmusementPass", comment: "")
-        case .noPlayData: return NSLocalizedString("Alert.Import.Error.Subtitle.NoPlayData", comment: "")
-        case .serverError: return NSLocalizedString("Alert.Import.Error.Subtitle.ServerError", comment: "")
-        case .maintenance: return NSLocalizedString("Alert.Import.Error.Subtitle.Maintenance", comment: "")
         case .scoresAlreadyImported:
             return NSLocalizedString("Alert.Import.Error.Subtitle.ScoresAlreadyImported", comment: "")
-        }
-    }
 }

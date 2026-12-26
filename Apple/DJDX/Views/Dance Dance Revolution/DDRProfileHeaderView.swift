@@ -117,8 +117,8 @@ struct DDRProfileHeaderView: View {
             }
             if let src = try? cell.select("img.flare-rank").first()?.attr("src"),
                let url = absoluteURL(src),
-               let image = await downloadImage(from: url) {
-                saveImage(image.1, named: flareIconFileName(style))
+               let image = await ProfileImageCache.download(from: url) {
+                ProfileImageCache.save(image.1, named: flareIconFileName(style))
                 await MainActor.run { withAnimation { self.flareIcon[style] = image.0 } }
             }
         }
@@ -130,8 +130,8 @@ struct DDRProfileHeaderView: View {
             guard let style = Self.style(forIndex: index) else { continue }
             if let src = try? img.attr("src"),
                let url = absoluteURL(src),
-               let image = await downloadImage(from: url) {
-                saveImage(image.1, named: danRankFileName(style))
+               let image = await ProfileImageCache.download(from: url) {
+                ProfileImageCache.save(image.1, named: danRankFileName(style))
                 await MainActor.run { withAnimation { self.danRank[style] = image.0 } }
             }
         }
@@ -149,14 +149,6 @@ struct DDRProfileHeaderView: View {
         guard !src.isEmpty else { return nil }
         if src.hasPrefix("http") { return URL(string: src) }
         return URL(string: src, relativeTo: URL(string: "https://p.eagate.573.jp"))?.absoluteURL
-    }
-
-    func downloadImage(from url: URL) async -> (UIImage, Data)? {
-        guard let (data, response) = try? await URLSession.shared.data(for: URLRequest(url: url)),
-              let httpResponse = response as? HTTPURLResponse,
-              (200...299).contains(httpResponse.statusCode),
-              let image = UIImage(data: data) else { return nil }
-        return (image, data)
     }
 
     func flareSkillKey(_ style: DDRPlayStyle) -> String {
@@ -177,28 +169,12 @@ struct DDRProfileHeaderView: View {
             if let value = UserDefaults.standard.string(forKey: flareSkillKey(style)) {
                 flareSkill[style] = value
             }
-            if let icon = loadCachedImage(named: flareIconFileName(style)) {
+            if let icon = ProfileImageCache.load(named: flareIconFileName(style)) {
                 flareIcon[style] = icon
             }
-            if let dan = loadCachedImage(named: danRankFileName(style)) {
+            if let dan = ProfileImageCache.load(named: danRankFileName(style)) {
                 danRank[style] = dan
             }
         }
-    }
-
-    func imageFileURL(named fileName: String) -> URL? {
-        SharedContainer.imagesURL.appendingPathComponent(fileName)
-    }
-
-    func loadCachedImage(named fileName: String) -> UIImage? {
-        guard let fileURL = imageFileURL(named: fileName),
-              FileManager.default.fileExists(atPath: fileURL.path) else { return nil }
-        return UIImage(contentsOfFile: fileURL.path)
-    }
-
-    func saveImage(_ imageData: Data, named fileName: String) {
-        guard let fileURL = imageFileURL(named: fileName) else { return }
-        try? FileManager.default.createDirectory(at: SharedContainer.imagesURL, withIntermediateDirectories: true)
-        try? imageData.write(to: fileURL)
     }
 }

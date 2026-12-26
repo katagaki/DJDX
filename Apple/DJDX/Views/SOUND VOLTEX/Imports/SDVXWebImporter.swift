@@ -42,22 +42,7 @@ struct SDVXWebViewForImporter: UIViewRepresentable, @preconcurrency SDVXUpdateSc
 
     @AppStorage(wrappedValue: SDVXVersion.nabla, "Global.SDVX.Version") var sdvxVersion: SDVXVersion
 
-    let webView: WKWebView = {
-        let contentController = WKUserContentController()
-        contentController.addUserScript(
-            WKUserScript(source: loginPageDarkModeUserScript,
-                         injectionTime: .atDocumentStart,
-                         forMainFrameOnly: false)
-        )
-        contentController.addUserScript(
-            WKUserScript(source: otpAutofillUserScript,
-                         injectionTime: .atDocumentStart,
-                         forMainFrameOnly: false)
-        )
-        let configuration = WKWebViewConfiguration()
-        configuration.userContentController = contentController
-        return WKWebView(frame: .zero, configuration: configuration)
-    }()
+    let webView = makeImporterWebView()
 
     func makeUIView(context: Context) -> WKWebView {
         webView.navigationDelegate = context.coordinator
@@ -114,14 +99,6 @@ struct SDVXWebViewForImporter: UIViewRepresentable, @preconcurrency SDVXUpdateSc
 }
 
 class SDVXCoordinatorForImporter: NSObject, WKNavigationDelegate {
-    let cleanupJS = """
-\(globalJSFunctions)
-
-\(globalCleanup)
-
-\(loginPageCleanup)
-"""
-
     var delegate: SDVXUpdateScoreDataDelegate
     var version: SDVXVersion
     let loadingState: WebImporterLoadingState
@@ -145,7 +122,7 @@ class SDVXCoordinatorForImporter: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish _: WKNavigation!) {
         guard let webViewURL = webView.url else { return }
         let urlString = webViewURL.absoluteString
-        webView.evaluateJavaScript(self.cleanupJS) { _, _ in
+        webView.evaluateJavaScript(importerCleanupJS) { _, _ in
             if urlString.starts(with: self.version.downloadPageURL().absoluteString) {
                 webView.layer.opacity = 0.0
                 webView.isUserInteractionEnabled = false
