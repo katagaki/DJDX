@@ -13,7 +13,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -33,8 +32,10 @@ fun ChartNotesCard(
     chart: String,
     showsPlaySettings: Boolean = false
 ) {
-    var note by remember(game, title, chart) { mutableStateOf<ChartNote?>(null) }
-    var savedNote by remember(game, title, chart) { mutableStateOf<ChartNote?>(null) }
+    val noteState = remember(game, title, chart) { mutableStateOf<ChartNote?>(null) }
+    val savedNoteState = remember(game, title, chart) { mutableStateOf<ChartNote?>(null) }
+    var note by noteState
+    var savedNote by savedNoteState
 
     LaunchedEffect(game, title, chart) {
         val loaded = repository.note(game, title, chart)
@@ -50,12 +51,10 @@ fun ChartNotesCard(
         savedNote = current
     }
 
-    val latestNote by rememberUpdatedState(note)
-    val latestSaved by rememberUpdatedState(savedNote)
     DisposableEffect(game, title, chart) {
         onDispose {
-            val current = latestNote
-            if (current != null && current != latestSaved) {
+            val current = noteState.value
+            if (current != null && current != savedNoteState.value) {
                 repository.save(current)
             }
         }
