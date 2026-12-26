@@ -120,6 +120,7 @@ data class NotesRadarEntry(
     val charge: Double = 0.0,
     val scratch: Double = 0.0,
     val soflan: Double = 0.0
+)
 
 @Entity(tableName = "DDRSongMeta")
 data class DDRSongMeta(
