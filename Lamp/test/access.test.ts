@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { requireAdmin, verifyAccessToken } from "../src/access";
 import { toBase64Url, utf8 } from "../src/encoding";
 import type { Env } from "../src/env";
@@ -37,28 +37,26 @@ beforeAll(async () => {
   );
 });
 
-afterEach(() => vi.clearAllMocks());
-
 describe("verifyAccessToken", () => {
   it("returns the email for a valid token", async () => {
     await expect(verifyAccessToken(await token({}), TEAM, AUD)).resolves.toBe("admin@example.com");
   });
 
   it("rejects the wrong audience, issuer or an expired token", async () => {
-    await expect(verifyAccessToken(await token({ aud: ["other"] }), TEAM, AUD)).rejects.toThrow();
-    await expect(verifyAccessToken(await token({ iss: "https://evil.cloudflareaccess.com" }), TEAM, AUD)).rejects.toThrow();
-    await expect(verifyAccessToken(await token({ exp: Math.floor(Date.now() / 1000) - 3600 }), TEAM, AUD)).rejects.toThrow();
+    await expect(verifyAccessToken(await token({ aud: ["other"] }), TEAM, AUD)).rejects.toMatchObject({ status: 401, code: "invalid_access_token" });
+    await expect(verifyAccessToken(await token({ iss: "https://evil.cloudflareaccess.com" }), TEAM, AUD)).rejects.toMatchObject({ status: 401, code: "invalid_access_token" });
+    await expect(verifyAccessToken(await token({ exp: Math.floor(Date.now() / 1000) - 3600 }), TEAM, AUD)).rejects.toMatchObject({ status: 401, code: "access_token_expired" });
   });
 
   it("rejects a token signed by another key", async () => {
-    await expect(verifyAccessToken(await token({}, otherKeys), TEAM, AUD)).rejects.toThrow();
+    await expect(verifyAccessToken(await token({}, otherKeys), TEAM, AUD)).rejects.toMatchObject({ status: 401, code: "invalid_access_token" });
   });
 
   it("rejects an unknown key ID and a tampered payload", async () => {
-    await expect(verifyAccessToken(await token({}, keys, "key-2"), TEAM, AUD)).rejects.toThrow();
+    await expect(verifyAccessToken(await token({}, keys, "key-2"), TEAM, AUD)).rejects.toMatchObject({ status: 401, code: "invalid_access_token" });
     const [header, , signature] = (await token({})).split(".");
     const forged = toBase64Url(utf8(JSON.stringify({ aud: [AUD], iss: `https://${TEAM}`, exp: 9999999999, email: "attacker@example.com" })));
-    await expect(verifyAccessToken(`${header}.${forged}.${signature}`, TEAM, AUD)).rejects.toThrow();
+    await expect(verifyAccessToken(`${header}.${forged}.${signature}`, TEAM, AUD)).rejects.toMatchObject({ status: 401, code: "invalid_access_token" });
   });
 });
 
@@ -72,14 +70,14 @@ describe("requireAdmin", () => {
     const localURL = new URL("http://127.0.0.1:8787/admin/");
     await expect(requireAdmin(local("127.0.0.1:8787"), bypass, localURL)).resolves.toBe("local-dev");
     await expect(requireAdmin(local("localhost:8787"), bypass, localURL)).resolves.toBe("local-dev");
-    await expect(requireAdmin(local("evil.example"), bypass, localURL)).rejects.toThrow();
-    await expect(requireAdmin(local("127.0.0.1:8787", "wrong"), bypass, localURL)).rejects.toThrow();
-    await expect(requireAdmin(new Request("http://127.0.0.1:8787/admin/", { headers: { Host: "127.0.0.1:8787" } }), bypass, localURL)).rejects.toThrow();
+    await expect(requireAdmin(local("evil.example"), bypass, localURL)).rejects.toMatchObject({ status: 404, code: "not_found" });
+    await expect(requireAdmin(local("127.0.0.1:8787", "wrong"), bypass, localURL)).rejects.toMatchObject({ status: 404, code: "not_found" });
+    await expect(requireAdmin(new Request("http://127.0.0.1:8787/admin/", { headers: { Host: "127.0.0.1:8787" } }), bypass, localURL)).rejects.toMatchObject({ status: 404, code: "not_found" });
     await expect(
       requireAdmin(new Request("https://djdx.ktgk.app/admin/", { headers: { Host: "localhost", Cookie: `lamp_dev=${devToken}` } }), bypass, new URL("https://djdx.ktgk.app/admin/")),
-    ).rejects.toThrow();
-    await expect(requireAdmin(local("127.0.0.1:8787"), { ...env, ADMIN_DEV_TOKEN: devToken } as Env, localURL)).rejects.toThrow();
-    await expect(requireAdmin(local("127.0.0.1:8787", "short"), { ...bypass, ADMIN_DEV_TOKEN: "short" } as Env, localURL)).rejects.toThrow();
+    ).rejects.toMatchObject({ status: 404, code: "not_found" });
+    await expect(requireAdmin(local("127.0.0.1:8787"), { ...env, ADMIN_DEV_TOKEN: devToken } as Env, localURL)).rejects.toMatchObject({ status: 401, code: "access_required" });
+    await expect(requireAdmin(local("127.0.0.1:8787", "short"), { ...bypass, ADMIN_DEV_TOKEN: "short" } as Env, localURL)).rejects.toMatchObject({ status: 404, code: "not_found" });
   });
 
   it("is disabled when Access is not configured", async () => {

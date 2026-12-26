@@ -40,11 +40,6 @@ struct PolarisChordAnalyticsView: View {
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.overviewKey) var isOverviewVisible: Bool
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.lastPlayKey) var isLastPlayVisible: Bool
 
-    let cardColumns = [
-        GridItem(.flexible(), spacing: DesignMetrics.gap),
-        GridItem(.flexible(), spacing: DesignMetrics.gap)
-    ]
-
     var body: some View {
         VStack(spacing: DesignMetrics.sectionGap) {
             if isOverviewVisible {
@@ -60,6 +55,15 @@ struct PolarisChordAnalyticsView: View {
             loadVisibleCards()
             isOverviewCollapsed = isOverviewCollapsedStored
             isLastPlayCollapsed = isLastPlayCollapsedStored
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .analyticsLayoutReset)) { _ in
+            withAnimation(.smooth.speed(2.0)) {
+                isEditing = false
+                cardOrder = PolarisChordAnalyticsCard.defaultOrder
+                visibleCards = PolarisChordAnalyticsCard.defaultVisible
+                isOverviewCollapsed = false
+                isLastPlayCollapsed = false
+            }
         }
         .onChange(of: isEditing) { _, isEditing in
             if !isEditing {
@@ -118,9 +122,9 @@ struct PolarisChordAnalyticsView: View {
                                           seed: cardOrder.firstIndex(of: cardType) ?? 0) {
                                 toggleCard(cardType)
                             }
-                            .polarisChordCardDraggable(cardType, editing: isEditing,
-                                                       draggedCard: $draggedCard, cardOrder: $cardOrder,
-                                                       onReorder: saveCardOrder)
+                            .sectionedCardDraggable(cardType, editing: isEditing,
+                                                    draggedCard: $draggedCard, cardOrder: $cardOrder,
+                                                    onReorder: saveCardOrder)
                     }
                     .padding(.horizontal)
                 }
@@ -155,9 +159,9 @@ struct PolarisChordAnalyticsView: View {
                                                   seed: cardOrder.firstIndex(of: cardType) ?? 0) {
                                         toggleCard(cardType)
                                     }
-                                    .polarisChordCardDraggable(cardType, editing: isEditing,
-                                                               draggedCard: $draggedCard, cardOrder: $cardOrder,
-                                                               onReorder: saveCardOrder)
+                                    .sectionedCardDraggable(cardType, editing: isEditing,
+                                                            draggedCard: $draggedCard, cardOrder: $cardOrder,
+                                                            onReorder: saveCardOrder)
                             }
                         }
                         .padding(.horizontal)
@@ -203,10 +207,6 @@ struct PolarisChordAnalyticsView: View {
     func lastPlayCountCard(for cardType: PolarisChordAnalyticsCard) -> some View {
         let count = lastPlayCount(for: cardType)
         CountTile(count: count, title: cardType.titleText, railColor: cardType.iconColor)
-    }
-
-    var cardCornerRadius: CGFloat {
-        return 20.0
     }
 
     func lastPlayCount(for cardType: PolarisChordAnalyticsCard) -> Int {
@@ -257,7 +257,6 @@ struct PolarisChordAnalyticsView: View {
 
     // MARK: - Overview card content
 
-    // Aggregate clear-type counts across all difficulty categories
     var totalClearCounts: OrderedDictionary<String, Int> {
         var totals: OrderedDictionary<String, Int> = OrderedDictionary(
             uniqueKeys: PolarisChordClearType.sortedStringsWithoutNoPlay,

@@ -26,12 +26,10 @@ struct SectionListHeader: View {
 
 struct TitledSection<Content: View>: View {
     let title: LocalizedStringKey
-    let isClear: Bool
     let content: Content
 
-    init(_ title: LocalizedStringKey, isClear: Bool = false, @ViewBuilder content: () -> Content) {
+    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
         self.title = title
-        self.isClear = isClear
         self.content = content()
     }
 
@@ -42,7 +40,7 @@ struct TitledSection<Content: View>: View {
             Text(title)
                 .sectionListHeader()
         }
-        .sectionStyle(isClear: isClear)
+        .clearSection()
     }
 }
 
@@ -51,25 +49,12 @@ extension View {
         modifier(SectionListHeaderModifier())
     }
 
-    @ViewBuilder
-    func sectionStyle(isClear: Bool = false) -> some View {
-        if isClear {
-            clearSection()
-        } else {
-            listSectionSeparator(.hidden)
-        }
+    func sectionStyle() -> some View {
+        listSectionSeparator(.hidden)
     }
 
     func clearSection() -> some View {
         listSectionSeparator(.hidden)
             .listRowBackground(Color.clear)
-    }
-
-    func insetList() -> some View {
-        contentMargins(.horizontal, 16.0, for: .scrollContent)
-    }
-
-    func sectionListStyle() -> some View {
-        listStyle(.grouped)
     }
 }

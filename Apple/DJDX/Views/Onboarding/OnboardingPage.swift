@@ -51,12 +51,10 @@ struct OnboardingPageView: View {
                 HStack(spacing: 12.0) {
                     ForEach(page.games) { game in
                         HStack(spacing: 4.0) {
-                            if let iconResource = game.iconResource {
-                                Image(iconResource)
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(width: 16.0, height: 16.0)
-                            }
+                            Image(game.iconResource)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 16.0, height: 16.0)
                             Text(verbatim: game.shortName)
                                 .font(.playline(size: 11.0))
                         }

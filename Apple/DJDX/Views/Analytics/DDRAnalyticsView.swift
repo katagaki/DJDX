@@ -31,11 +31,6 @@ struct DDRAnalyticsView: View {
     @State var isOverviewCollapsed: Bool = false
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.overviewKey) var isOverviewVisible: Bool
 
-    let cardColumns = [
-        GridItem(.flexible(), spacing: DesignMetrics.gap),
-        GridItem(.flexible(), spacing: DesignMetrics.gap)
-    ]
-
     var body: some View {
         VStack(spacing: DesignMetrics.sectionGap) {
             if isOverviewVisible {
@@ -47,6 +42,14 @@ struct DDRAnalyticsView: View {
             loadCardOrder()
             loadVisibleCards()
             isOverviewCollapsed = isOverviewCollapsedStored
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .analyticsLayoutReset)) { _ in
+            withAnimation(.smooth.speed(2.0)) {
+                isEditing = false
+                cardOrder = DDRAnalyticsCard.defaultOrder
+                visibleCards = DDRAnalyticsCard.defaultVisible
+                isOverviewCollapsed = false
+            }
         }
         .onChange(of: isEditing) { _, isEditing in
             if !isEditing {
@@ -109,9 +112,9 @@ struct DDRAnalyticsView: View {
                                           seed: cardOrder.firstIndex(of: cardType) ?? 0) {
                                 toggleCard(cardType)
                             }
-                            .ddrCardDraggable(cardType, editing: isEditing,
-                                              draggedCard: $draggedCard, cardOrder: $cardOrder,
-                                              onReorder: saveCardOrder)
+                            .sectionedCardDraggable(cardType, editing: isEditing,
+                                                    draggedCard: $draggedCard, cardOrder: $cardOrder,
+                                                    onReorder: saveCardOrder)
                     }
                     .padding(.horizontal)
                 }

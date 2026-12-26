@@ -26,13 +26,11 @@ struct IIDXScoresView<Header: View>: View {
     @State var songRecordClearRates: [IIDXSongRecord: [IIDXLevel: Float]] = [:]
 
     @State var songCompactTitles: [String: IIDXSong] = [:]
-    @State var songNoteCounts: [String: IIDXNoteCount] = [:]
 
     @State var searchTerm: String = ""
     @State var searchResults: [IIDXSongRecord]?
     @State var displayedEntries: [SongLevelEntry] = []
 
-    @State var isSystemChangingFilterAndSort: Bool = false
     @State var isShowingFilterSheet: Bool = false
     @State var isShowingShareCard: Bool = false
 
@@ -91,10 +89,6 @@ struct IIDXScoresView<Header: View>: View {
         self.isScoreDataExpanded = (UserDefaults.standard.object(
             forKey: isScoreDataExpandedKey
         ) as? Bool) ?? true
-    }
-
-    var searchPlacement: SearchFieldPlacement {
-        .automatic
     }
 
     @ViewBuilder var filterControl: some View {
@@ -166,15 +160,13 @@ struct IIDXScoresView<Header: View>: View {
                 }
             }
             .background {
-                if dataState == .presenting,
-                   songRecords == nil || (searchResults != nil && (searchResults?.isEmpty ?? false)) {
+                if dataState == .presenting && displayedEntries.isEmpty {
                     ContentUnavailableView("Shared.NoData", systemImage: "questionmark.square.dashed")
                 } else {
                     Color.clear
                 }
             }
             .searchable(text: $searchTerm,
-                        placement: searchPlacement,
                         prompt: "Scores.Search.Prompt")
             .sheet(isPresented: $isShowingFilterSheet) {
                 ScoreFilterSheet(
@@ -186,7 +178,6 @@ struct IIDXScoresView<Header: View>: View {
                     clearTypesToShow: $clearTypesToShow.animation(.smooth.speed(2.0)),
                     djLevelsToShow: $djLevelsToShow.animation(.smooth.speed(2.0)),
                     versionsToShow: $versionsToShow.animation(.smooth.speed(2.0)),
-                    isSystemChangingFilterAndSort: $isSystemChangingFilterAndSort,
                     isGenreVisible: $isGenreVisible,
                     isArtistVisible: $isArtistVisible,
                     isLevelVisible: $isLevelVisible,
@@ -225,9 +216,7 @@ struct IIDXScoresView<Header: View>: View {
             }
             .onChange(of: conditionsForReload) {_, _ in
                 refreshDisplayedEntries()
-                if !isSystemChangingFilterAndSort {
-                    reloadDisplay()
-                }
+                reloadDisplay()
             }
             .onChange(of: isBeginnerLevelHidden) {_, _ in
                 refreshDisplayedEntries()
@@ -271,7 +260,6 @@ struct IIDXScoresView<Header: View>: View {
     func scoreRow(_ entry: SongLevelEntry) -> some View {
         let baseline = provisional[entry.songRecord.titleCompact()]?[entry.level]
         var row = IIDXScoreRow(
-            namespace: scoresNamespace,
             songRecord: entry.songRecord,
             level: entry.level,
             score: entry.score,

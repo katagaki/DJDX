@@ -77,23 +77,3 @@ pub fn title_key(title: &str) -> String {
         _ => key,
     }
 }
-
-pub fn edit_ratio(a: &str, b: &str) -> f64 {
-    let a: Vec<char> = a.chars().collect();
-    let b: Vec<char> = b.chars().collect();
-    let max = a.len().max(b.len());
-    if max == 0 {
-        return 0.0;
-    }
-    let mut previous: Vec<usize> = (0..=b.len()).collect();
-    let mut current = vec![0; b.len() + 1];
-    for i in 1..=a.len() {
-        current[0] = i;
-        for j in 1..=b.len() {
-            let cost = if a[i - 1] == b[j - 1] { 0 } else { 1 };
-            current[j] = (current[j - 1] + 1).min(previous[j] + 1).min(previous[j - 1] + cost);
-        }
-        previous.copy_from_slice(&current);
-    }
-    previous[b.len()] as f64 / max as f64
-}

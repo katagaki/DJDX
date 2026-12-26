@@ -7,7 +7,6 @@ struct RadarMakerPalette {
 
 struct MoreRadarMaker: View {
 
-    static let paletteCount: Int = 2
     static let maximumValue: Double = 200.0
 
     let palettes: [RadarMakerPalette] = [
@@ -52,7 +51,7 @@ struct MoreRadarMaker: View {
             }
             Section("More.RadarMaker.Color") {
                 Picker(selection: $selectedPaletteIndex) {
-                    ForEach(0..<Self.paletteCount, id: \.self) { index in
+                    ForEach(palettes.indices, id: \.self) { index in
                         Text(palettes[index].titleKey)
                             .tag(index)
                     }

@@ -23,7 +23,6 @@ enum SessionFileExporter {
             guard FileManager.default.fileExists(atPath: source.path) else { continue }
             let destination = directory
                 .appendingPathComponent("\(baseName) \(String(format: "%02d", index + 1)).heic")
-            try? FileManager.default.removeItem(at: destination)
             guard (try? FileManager.default.copyItem(at: source, to: destination)) != nil else { continue }
             urls.append(destination)
         }

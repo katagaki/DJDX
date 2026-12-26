@@ -24,37 +24,29 @@ struct AnalyticsView: View {
     @AppStorage var djLevelsToShow: Set<IIDXDJLevel>
     @AppStorage var versionsToShow: Set<String>
 
-    // Card ordering
     @AppStorage(wrappedValue: Data(), "Analytics.CardOrder") var cardOrderData: Data
     @AppStorage(wrappedValue: [], "Analytics.ClearType.Overall.CardLevels") var clearTypeCardLevels: Set<String>
     @AppStorage(wrappedValue: [], "Analytics.DJLevel.Overall.CardLevels") var djLevelCardLevels: Set<String>
     @State var cardOrder: [AnalyticsCardType] = AnalyticsCardType.defaultOrder
     @Binding var isEditing: Bool
 
-    // Card visibility
     @AppStorage(wrappedValue: Data(), "Analytics.VisibleCards") var visibleCardsData: Data
     @State var visibleCards: Set<AnalyticsCardType> = AnalyticsCardType.defaultVisible
 
-    // Drag state
     @State var draggedCard: AnalyticsCardType?
     @State var draggedPerLevelCard: PerLevelCardID?
 
-    // Per-level card ordering
     @AppStorage(wrappedValue: Data(), "Analytics.PerLevelCardOrder") var perLevelCardOrderData: Data
     @State var perLevelCardOrder: [PerLevelCardID] = PerLevelCardID.defaultOrder
 
-    // Per-level card visibility
     @AppStorage(wrappedValue: Data(), "Analytics.VisiblePerLevelCards") var visiblePerLevelCardsData: Data
     @State var visiblePerLevelCardSet: Set<PerLevelCardID> = PerLevelCardID.defaultVisible
 
-    // Collapsed sections
     @AppStorage(wrappedValue: Data(), "Analytics.CollapsedSections") var collapsedSectionsData: Data
     @State var collapsedSections: Set<AnalyticsSection> = []
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.overviewKey) var isOverviewVisible: Bool
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.lastPlayKey) var isLastPlayVisible: Bool
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.perLevelKey) var isPerLevelVisible: Bool
-
-    // Width of the layout container, measured rather than read from UIScreen.
 
     var isRegularWidth: Bool { horizontalSizeClass == .regular }
 
@@ -99,7 +91,7 @@ struct AnalyticsView: View {
         switch cardType {
         case .clearTypeOverall:
             Button {
-                if !isEditingCards && model.clearTypePerDifficulty.count > 0 {
+                if !isEditing && model.clearTypePerDifficulty.count > 0 {
                     navigationManager.push(AnalyticsPath.clearTypeOverviewGraph)
                 }
             } label: {
@@ -117,7 +109,7 @@ struct AnalyticsView: View {
             .matchedTransitionSource(id: "ClearType.Overall", in: analyticsNamespace)
         case .gradeBreakdown:
             Button {
-                if !isEditingCards && !model.djLevelPerDifficulty.isEmpty {
+                if !isEditing && !model.djLevelPerDifficulty.isEmpty {
                     navigationManager.push(AnalyticsPath.gradeBreakdownDetail)
                 }
             } label: {
@@ -158,20 +150,20 @@ struct AnalyticsView: View {
             let caption: LocalizedStringKey = cardType == .towerRecent
                 ? "Tower.ChartMode.Recent" : "Shared.IIDX.Tower"
             Button {
-                if !isEditingCards {
+                if !isEditing {
                     navigationManager.push(cardType == .towerRecent ? TowerPath.recent : TowerPath.totals)
                 }
             } label: {
                 AnalyticsCardView(cardType: cardType, showsHeader: false) {
                     Group {
                         if cardType == .towerRecent {
-                            TowerBarChart(entries: model.towerChartEntries, usesDateAxis: false)
+                            TowerBarChart(entries: model.towerEntries.recentChartEntries, usesDateAxis: false)
                                 .chartXAxis(.hidden)
                                 .chartYAxis(.hidden)
                         } else {
                             TowerTotalsChart(
-                                totalKeyCount: model.towerTotalKeyCount,
-                                totalScratchCount: model.towerTotalScratchCount,
+                                totalKeyCount: model.towerEntries.totalKeyCount,
+                                totalScratchCount: model.towerEntries.totalScratchCount,
                                 showsAnnotations: !model.towerEntries.isEmpty
                             )
                             .chartXAxis(.hidden)
@@ -197,8 +189,6 @@ struct AnalyticsView: View {
             EmptyView()
         }
     }
-
-    var isEditingCards: Bool { isEditing }
 
     func toggleCard(_ cardType: AnalyticsCardType) {
         withAnimation(.smooth.speed(2.0)) {
@@ -351,7 +341,7 @@ struct AnalyticsView: View {
             }
         case .suggestion(let cardID):
             if !isEditing {
-                IIDXSuggestionsSection(model: model, cardID: cardID, analyticsNamespace: analyticsNamespace)
+                IIDXSuggestionsSection(model: model, cardID: cardID)
             }
         }
     }

@@ -157,11 +157,6 @@ object IIDXSuggestions {
         IIDXDJLevel.A, IIDXDJLevel.AA, IIDXDJLevel.AAA
     )
 
-    val targetClearTypes = listOf(
-        IIDXClearType.ASSIST_CLEAR, IIDXClearType.EASY_CLEAR, IIDXClearType.CLEAR,
-        IIDXClearType.HARD_CLEAR, IIDXClearType.EX_HARD_CLEAR, IIDXClearType.FULL_COMBO_CLEAR
-    )
-
     fun clearTypeBefore(target: IIDXClearType): IIDXClearType? =
         IIDXClearType.ascending.indexOf(target).takeIf { it > 0 }?.let { IIDXClearType.ascending[it - 1] }
 

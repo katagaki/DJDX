@@ -1,25 +1,32 @@
 package com.tsubuzaki.djdxgo.data
 
-// Port of CSwiftV: CSV keyed rows with quote-parity line joining.
 object Csv {
 
-    fun keyedRows(csv: String): List<Map<String, String>> {
-        val content = csv.removePrefix("﻿").replace("\r\n", "\n")
+    data class ParsedCsv(
+        val headers: Set<String>,
+        val rows: List<Map<String, String>>
+    )
+
+    fun parse(csv: String): ParsedCsv {
+        val content = csv.removePrefix("\uFEFF").replace("\r\n", "\n")
         val lines = joinQuotedLines(content.split("\n"))
-        if (lines.isEmpty()) return emptyList()
-        val headers = parseLine(lines.first())
-        return lines.drop(1)
+        if (lines.isEmpty()) return ParsedCsv(emptySet(), emptyList())
+        val headers = parseLine(lines.first()).map { it.trim() }
+        val rows = lines.drop(1)
             .filter { it.isNotBlank() }
             .map { line ->
                 val cells = parseLine(line)
                 buildMap {
                     headers.forEachIndexed { index, header ->
                         val value = cells.getOrNull(index)?.trim() ?: return@forEachIndexed
-                        if (value.isNotEmpty()) put(header.trim(), value)
+                        if (value.isNotEmpty()) put(header, value)
                     }
                 }
             }
+        return ParsedCsv(headers.filter { it.isNotEmpty() }.toSet(), rows)
     }
+
+    fun keyedRows(csv: String): List<Map<String, String>> = parse(csv).rows
 
     private fun joinQuotedLines(rawLines: List<String>): List<String> {
         val lines = mutableListOf<String>()

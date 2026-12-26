@@ -1,7 +1,5 @@
 import SwiftUI
 
-// Whole-image classification editor (DJ Level): show one crop big, pick a single
-// class. Keyboard-first — number/letter hotkeys tag and advance; arrows navigate.
 struct ClassifierView: View {
     @Environment(AppModel.self) private var model
 

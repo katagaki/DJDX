@@ -16,8 +16,7 @@ pub fn text(value: impl Into<SharedString>, size: f32, color: Hsla) -> Div {
     div().text_size(px(size)).line_height(px((size * 1.35).round())).text_color(color).child(value.into())
 }
 
-pub fn button(id: impl Into<ElementId>, p: &Pal) -> Stateful<Div> {
-    let (hover, pressed) = (p.control_hover, p.subtle_pressed);
+fn button_base(id: impl Into<ElementId>) -> Stateful<Div> {
     div()
         .id(id)
         .flex()
@@ -28,10 +27,15 @@ pub fn button(id: impl Into<ElementId>, p: &Pal) -> Stateful<Div> {
         .h(px(32.0))
         .px(px(12.0))
         .rounded(px(4.0))
+        .text_size(px(14.0))
+}
+
+pub fn button(id: impl Into<ElementId>, p: &Pal) -> Stateful<Div> {
+    let (hover, pressed) = (p.control_hover, p.subtle_pressed);
+    button_base(id)
         .bg(p.control)
         .border_1()
         .border_color(p.control_stroke)
-        .text_size(px(14.0))
         .text_color(p.text)
         .hover(move |style| style.bg(hover))
         .active(move |style| style.bg(pressed))
@@ -40,20 +44,10 @@ pub fn button(id: impl Into<ElementId>, p: &Pal) -> Stateful<Div> {
 pub fn accent_button(id: impl Into<ElementId>, p: &Pal) -> Stateful<Div> {
     let hover = p.accent.opacity(0.9);
     let pressed = p.accent.opacity(0.8);
-    div()
-        .id(id)
-        .flex()
-        .flex_shrink_0()
-        .items_center()
-        .justify_center()
-        .gap(px(8.0))
-        .h(px(32.0))
-        .px(px(12.0))
-        .rounded(px(4.0))
+    button_base(id)
         .bg(p.accent)
         .border_1()
         .border_color(p.accent.opacity(0.0))
-        .text_size(px(14.0))
         .text_color(p.on_accent)
         .hover(move |style| style.bg(hover))
         .active(move |style| style.bg(pressed))
@@ -61,17 +55,8 @@ pub fn accent_button(id: impl Into<ElementId>, p: &Pal) -> Stateful<Div> {
 
 pub fn subtle_button(id: impl Into<ElementId>, p: &Pal) -> Stateful<Div> {
     let (hover, pressed) = (p.subtle_hover, p.subtle_pressed);
-    div()
-        .id(id)
-        .flex()
-        .flex_shrink_0()
-        .items_center()
-        .justify_center()
-        .gap(px(8.0))
-        .h(px(32.0))
+    button_base(id)
         .px(px(10.0))
-        .rounded(px(4.0))
-        .text_size(px(14.0))
         .text_color(p.text)
         .hover(move |style| style.bg(hover))
         .active(move |style| style.bg(pressed))

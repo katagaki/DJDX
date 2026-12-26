@@ -60,10 +60,6 @@ extension AnalyticsModel {
 
     nonisolated static let djLevelThresholds: [IIDXDJLevel] = [.djE, .djD, .djC, .djB, .djA, .djAA, .djAAA]
 
-    nonisolated static let suggestionTargetClearTypes: [IIDXClearType] = [
-        .assistClear, .easyClear, .clear, .hardClear, .exHardClear, .fullComboClear
-    ]
-
     nonisolated static func clearType(before target: IIDXClearType) -> IIDXClearType? {
         guard let index = IIDXClearType.ascending.firstIndex(of: target), index > 0 else { return nil }
         return IIDXClearType.ascending[index - 1]

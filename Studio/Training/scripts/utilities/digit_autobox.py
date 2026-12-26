@@ -8,8 +8,8 @@ glyph, classed 0-9 / minus / plus, written to labels/digit_labels.json in the sa
 
 Hand-drawing 2k+ crops is infeasible, so this does the mechanical part:
 
-    propose   classical-CV glyph segmentation (Otsu + connected components +
-              projection-valley split of touching digits) → tight boxes.
+    propose   classical-CV glyph segmentation (Otsu + connected components)
+              → tight boxes.
     sheet     render a contact sheet of N unlabelled crops with proposals drawn
               and per-box indices, for a human (or vision model) to read.
     apply     take an assignment {name: [...]} and commit real labels.
@@ -39,10 +39,8 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-sys.path.insert(0, os.path.dirname(__file__))
-import sys as _sys
 from pathlib import Path as _Path
-_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))  # Training/scripts: shared _common/_ocr
+sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
 from _common import DIGIT_DIR, DIGIT_LABELS_FILE, load_schema  # noqa: E402
 
 CLASS_FOR = {"+": "plus", "-": "minus", **{str(d): str(d) for d in range(10)}}
@@ -59,34 +57,6 @@ def _binarize(gray: np.ndarray) -> np.ndarray:
     h = gray.shape[0]
     k = max(1, h // 30)
     return cv2.morphologyEx(thr, cv2.MORPH_CLOSE, np.ones((k, k), np.uint8))
-
-
-def _split_wide(box, thr, med_w):
-    """Split a too-wide component into digits at vertical-projection valleys."""
-    x, y, w, h = box
-    if med_w <= 0 or w < 1.5 * med_w:
-        return [box]
-    n = max(2, int(round(w / med_w)))
-    col = (thr[y:y + h, x:x + w] > 0).sum(axis=0).astype(float)
-    if col.sum() == 0:
-        return [box]
-    # candidate cut columns: local minima of ink, searched in n-1 interior bands
-    cuts = []
-    for i in range(1, n):
-        c = int(round(i * w / n))
-        lo, hi = max(1, c - w // (2 * n)), min(w - 1, c + w // (2 * n))
-        cuts.append(lo + int(np.argmin(col[lo:hi])) if hi > lo else c)
-    xs = [0, *cuts, w]
-    out = []
-    for a, b in zip(xs, xs[1:]):
-        if b - a < 2:
-            continue
-        sub = thr[y:y + h, x + a:x + b]
-        ys = np.where(sub.any(axis=1))[0]
-        if len(ys) == 0:
-            continue
-        out.append([x + a, y + int(ys[0]), b - a, int(ys[-1] - ys[0] + 1)])
-    return out or [box]
 
 
 def propose(path: str):
@@ -210,6 +180,19 @@ def render_sheet(names, out_path, scale=4, cols=2):
     return out_path, [(n, nb) for n, nb, _ in cells]
 
 
+def _save_strip(cells, out_path, pad, label_h):
+    Wm = max(i.size[0] for _, i in cells) + 2 * pad
+    Ht = sum(i.size[1] + label_h + pad for _, i in cells) + pad
+    sheet = Image.new("RGB", (Wm, Ht), (22, 22, 22))
+    dd = ImageDraw.Draw(sheet)
+    y = pad
+    for name, im in cells:
+        dd.text((pad, y), name, fill=(255, 230, 80), font=_font(14))
+        sheet.paste(im, (pad, y + label_h))
+        y += im.size[1] + label_h + pad
+    sheet.save(out_path)
+
+
 def render_zoom(names, out_path, scale=4, boxes=False):
     """Vertical strip of named crops, upscaled for close reading.
 
@@ -236,16 +219,7 @@ def render_zoom(names, out_path, scale=4, boxes=False):
                      "x": [round(b[0] / W, 3) for b in bx],
                      "end": [round((b[0] + b[2]) / W, 3) for b in bx]})
 
-    Wm = max(i.size[0] for _, i in cells) + 2 * pad
-    Ht = sum(i.size[1] + label_h + pad for _, i in cells) + pad
-    sheet = Image.new("RGB", (Wm, Ht), (22, 22, 22))
-    dd = ImageDraw.Draw(sheet)
-    y = pad
-    for name, im in cells:
-        dd.text((pad, y), name, fill=(255, 230, 80), font=_font(14))
-        sheet.paste(im, (pad, y + label_h))
-        y += im.size[1] + label_h + pad
-    sheet.save(out_path)
+    _save_strip(cells, out_path, pad, label_h)
     return info
 
 
@@ -401,16 +375,7 @@ def main():
                 d.text((x + 1, max(0, y - 15)), s, fill=(255, 210, 0), font=_font(13))
             cells.append((f"{name}  ={read}", im))
             info.append({"name": name, "read": read, "n": len(dets)})
-        Wm = max(i.size[0] for _, i in cells) + 2 * pad
-        Ht = sum(i.size[1] + label_h + pad for _, i in cells) + pad
-        sheet = Image.new("RGB", (Wm, Ht), (22, 22, 22))
-        dd = ImageDraw.Draw(sheet)
-        y = pad
-        for t, im in cells:
-            dd.text((pad, y), t, fill=(255, 230, 80), font=_font(14))
-            sheet.paste(im, (pad, y + label_h))
-            y += im.size[1] + label_h + pad
-        sheet.save(args.out)
+        _save_strip(cells, args.out, pad, label_h)
         print(json.dumps({"out": args.out, "preds": info}, indent=2))
         return
 

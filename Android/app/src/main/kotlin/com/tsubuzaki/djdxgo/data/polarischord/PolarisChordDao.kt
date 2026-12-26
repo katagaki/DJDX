@@ -3,6 +3,8 @@ package com.tsubuzaki.djdxgo.data.polarischord
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -12,6 +14,30 @@ interface PolarisChordDao {
 
     @Insert
     suspend fun insertSongRecords(records: List<PolarisChordSongRecord>)
+
+    @Transaction
+    suspend fun replaceImport(
+        startOfDay: Long,
+        startOfNextDay: Long,
+        importDate: Long,
+        version: Int,
+        records: List<PolarisChordSongRecord>
+    ) {
+        val existing = importGroup(startOfDay, startOfNextDay)
+        val groupID = if (existing != null) {
+            deleteSongRecords(existing.id)
+            existing.id
+        } else {
+            val group = PolarisChordImportGroup(
+                id = UUID.randomUUID().toString(),
+                importDate = importDate,
+                version = version
+            )
+            insertImportGroup(group)
+            group.id
+        }
+        insertSongRecords(records.map { it.copy(importGroupID = groupID) })
+    }
 
     @Query("SELECT * FROM PolarisChordImportGroup ORDER BY importDate DESC")
     fun importGroupsFlow(): Flow<List<PolarisChordImportGroup>>

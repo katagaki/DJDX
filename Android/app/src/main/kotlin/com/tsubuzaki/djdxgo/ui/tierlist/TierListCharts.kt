@@ -1,14 +1,13 @@
 package com.tsubuzaki.djdxgo.ui.tierlist
 
+import com.tsubuzaki.djdxgo.data.ddr.DDRRank
 import androidx.compose.ui.graphics.Color
 import com.tsubuzaki.djdxgo.AppContainer
 import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.data.ddr.DDRPlayStyle
 import com.tsubuzaki.djdxgo.data.iidx.IIDXLevel
 import com.tsubuzaki.djdxgo.data.iidx.IIDXPlayType
-import com.tsubuzaki.djdxgo.data.polarischord.PolarisChordClearType
 import com.tsubuzaki.djdxgo.data.polarischord.PolarisChordDifficulty
-import com.tsubuzaki.djdxgo.data.sdvx.SDVXClearType
 import com.tsubuzaki.djdxgo.data.sdvx.SDVXDifficulty
 import com.tsubuzaki.djdxgo.ui.theme.DDRColors
 import com.tsubuzaki.djdxgo.ui.theme.IIDXColors
@@ -46,17 +45,6 @@ fun tierListChartID(title: String, difficulty: String): String = "$title|$diffic
 
 fun tierListLevelSortKey(level: String): Pair<Int, String> =
     (level.takeWhile { it.isDigit() }.toIntOrNull() ?: 0) to level
-
-private fun ddrRankDisplay(stem: String): String {
-    if (stem.isEmpty()) return ""
-    val parts = stem.split("_")
-    val letter = parts.first().uppercase()
-    return when (parts.getOrNull(1)) {
-        "p" -> "$letter+"
-        "m" -> "$letter-"
-        else -> letter
-    }
-}
 
 suspend fun loadTierListCharts(
     container: AppContainer,
@@ -96,11 +84,7 @@ suspend fun loadTierListCharts(
                     level = record.level,
                     difficultyLabel = SDVXDifficulty.fromValue(record.difficulty)?.abbreviation.orEmpty(),
                     difficultyColor = SDVXColors.difficultyColor(record.difficulty),
-                    lampColor = if (SDVXClearType.fromValue(record.clearType) == SDVXClearType.NO_PLAY) {
-                        Palette.gray
-                    } else {
-                        SDVXColors.clearTypeColor(record.clearType)
-                    },
+                    lampColor = SDVXColors.clearTypeColor(record.clearType),
                     grade = grade,
                     gradeColor = SDVXColors.gradeColor(grade, darkTheme)
                 )
@@ -115,11 +99,7 @@ suspend fun loadTierListCharts(
                     level = record.level,
                     difficultyLabel = PolarisChordDifficulty.fromValue(record.difficulty)?.abbreviation.orEmpty(),
                     difficultyColor = PolarisChordColors.difficultyColor(record.difficulty),
-                    lampColor = if (PolarisChordClearType.fromValue(record.clearType) == null) {
-                        Palette.gray
-                    } else {
-                        PolarisChordColors.clearTypeColor(record.clearType)
-                    },
+                    lampColor = PolarisChordColors.clearTypeColor(record.clearType),
                     grade = grade,
                     gradeColor = PolarisChordColors.gradeColor(grade)
                 )
@@ -135,8 +115,8 @@ suspend fun loadTierListCharts(
                         level = record.level.toString(),
                         difficultyLabel = record.difficulty.take(3),
                         difficultyColor = DDRColors.difficultyColor(record.difficulty),
-                        lampColor = DDRColors.clearLampColor(record.clearKind.ifEmpty { "noclear" }, darkTheme),
-                        grade = ddrRankDisplay(record.rank),
+                        lampColor = DDRColors.clearColor(record.clearKind, darkTheme),
+                        grade = DDRRank.display(record.rank),
                         gradeColor = DDRColors.rankColor(record.rank, darkTheme)
                     )
                 }

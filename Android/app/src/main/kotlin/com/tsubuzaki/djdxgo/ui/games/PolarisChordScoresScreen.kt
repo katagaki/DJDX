@@ -1,5 +1,6 @@
 package com.tsubuzaki.djdxgo.ui.games
 
+import com.tsubuzaki.djdxgo.ui.iidx.rememberSetting
 import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.ui.share.ShareCardSheet
 import com.tsubuzaki.djdxgo.ui.share.toShareCardEntry
@@ -16,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,7 +38,6 @@ import com.tsubuzaki.djdxgo.data.polarischord.PolarisChordDifficulty
 import com.tsubuzaki.djdxgo.data.polarischord.PolarisChordGrade
 import com.tsubuzaki.djdxgo.data.polarischord.PolarisChordSongRecord
 import com.tsubuzaki.djdxgo.data.setSetting
-import com.tsubuzaki.djdxgo.data.settingFlow
 import com.tsubuzaki.djdxgo.ui.theme.PolarisChordColors
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
@@ -60,10 +59,10 @@ fun PolarisChordScoresScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var selectedDateEpoch by rememberSaveable { mutableLongStateOf(Instant.now().epochSecond) }
     var records by remember { mutableStateOf(listOf<PolarisChordSongRecord>()) }
     var isLoaded by remember { mutableStateOf(false) }
     val dataVersion by container.dataVersion.collectAsState()
+    val selectedDateEpoch = remember(dataVersion) { Instant.now().epochSecond }
     LaunchedEffect(selectedDateEpoch, dataVersion) {
         records = withContext(Dispatchers.IO) {
             container.polarisChordRepository.songRecords(selectedDateEpoch)
@@ -71,23 +70,14 @@ fun PolarisChordScoresScreen(
         isLoaded = true
     }
 
-    val sortMode by context.settingFlow(SettingsKeys.polarisChordSortMode, SORT_TITLE)
-        .collectAsState(SORT_TITLE)
-    val sortDescending by context.settingFlow(SettingsKeys.polarisChordSortDescending, false)
-        .collectAsState(false)
-    val difficultyFilters by context
-        .settingFlow(SettingsKeys.polarisChordDifficultyFilters, emptySet())
-        .collectAsState(emptySet())
-    val levelFilters by context.settingFlow(SettingsKeys.polarisChordLevelFilters, emptySet())
-        .collectAsState(emptySet())
-    val clearTypeFilters by context
-        .settingFlow(SettingsKeys.polarisChordClearTypeFilters, emptySet())
-        .collectAsState(emptySet())
-    val gradeFilters by context.settingFlow(SettingsKeys.polarisChordGradeFilters, emptySet())
-        .collectAsState(emptySet())
+    val sortMode by rememberSetting(SettingsKeys.polarisChordSortMode, SORT_TITLE)
+    val sortDescending by rememberSetting(SettingsKeys.polarisChordSortDescending, false)
+    val difficultyFilters by rememberSetting(SettingsKeys.polarisChordDifficultyFilters, emptySet())
+    val levelFilters by rememberSetting(SettingsKeys.polarisChordLevelFilters, emptySet())
+    val clearTypeFilters by rememberSetting(SettingsKeys.polarisChordClearTypeFilters, emptySet())
+    val gradeFilters by rememberSetting(SettingsKeys.polarisChordGradeFilters, emptySet())
 
-    val scoreDataVisible by context.settingFlow(SettingsKeys.sectionScoreDataVisible, true)
-        .collectAsState(true)
+    val scoreDataVisible by rememberSetting(SettingsKeys.sectionScoreDataVisible, true)
 
     var query by rememberSaveable { mutableStateOf("") }
     var showFilterSheet by remember { mutableStateOf(false) }

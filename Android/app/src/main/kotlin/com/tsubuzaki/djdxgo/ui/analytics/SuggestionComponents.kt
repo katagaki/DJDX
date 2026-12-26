@@ -129,7 +129,6 @@ internal fun SuggestionSections(sections: List<SuggestionSectionSpec>) {
 @Composable
 internal fun <T> SuggestionRows(
     items: List<T>,
-    limit: Int = SuggestionCards.SECTION_LIMIT,
     row: @Composable (T) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -149,7 +148,7 @@ internal fun <T> SuggestionRows(
             }
             HorizontalDivider()
         } else {
-            items.take(limit).forEach { item ->
+            items.take(SuggestionCards.SECTION_LIMIT).forEach { item ->
                 row(item)
                 HorizontalDivider()
             }

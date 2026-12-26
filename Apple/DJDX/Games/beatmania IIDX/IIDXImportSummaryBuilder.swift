@@ -97,9 +97,9 @@ enum IIDXImportSummaryBuilder {
 
                 entries.append(ImportSummaryEntry(
                     title: record.title,
-                    difficulty: "\(playType == .single ? "SP" : "DP") \(name(for: level))",
+                    difficulty: "\(playType == .single ? "SP" : "DP") \(level.chartName)",
                     level: String(latest.difficulty),
-                    difficultyColor: color(for: level),
+                    difficultyColor: level.chartColor,
                     lampStyle: ShareCardEntry.iidxLampStyle(for: latest.clearType),
                     levelValue: Double(latest.difficulty),
                     previousScore: isNewScore && previousScore > 0 ? previousScore : nil,
@@ -117,27 +117,5 @@ enum IIDXImportSummaryBuilder {
             }
         }
         return entries
-    }
-
-    static func name(for level: IIDXLevel) -> String {
-        switch level {
-        case .beginner: return "BEGINNER"
-        case .normal: return "NORMAL"
-        case .hyper: return "HYPER"
-        case .another: return "ANOTHER"
-        case .leggendaria: return "LEGGENDARIA"
-        default: return ""
-        }
-    }
-
-    static func color(for level: IIDXLevel) -> Color {
-        switch level {
-        case .beginner: return .green
-        case .normal: return .blue
-        case .hyper: return .orange
-        case .another: return .red
-        case .leggendaria: return .purple
-        default: return .gray
-        }
     }
 }

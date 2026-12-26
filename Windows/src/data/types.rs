@@ -170,10 +170,6 @@ impl IidxLevel {
         &self.name()[..1]
     }
 
-    pub fn from_name(name: &str) -> Option<IidxLevel> {
-        IidxLevel::ALL.into_iter().find(|level| level.name() == name)
-    }
-
     pub fn color(self) -> u32 {
         match self {
             IidxLevel::Beginner => GREEN,
@@ -227,10 +223,6 @@ pub mod iidx {
             "FAILED" => "FAILED",
             _ => "NO PLAY",
         }
-    }
-
-    pub fn clear_sort_index(clear_type: &str) -> usize {
-        IIDX_CLEAR_TYPES.iter().position(|value| *value == clear_type).unwrap_or(IIDX_CLEAR_TYPES.len())
     }
 
     pub fn clear_rank(clear_type: &str) -> usize {
@@ -334,11 +326,6 @@ pub mod iidx {
     pub const SCORE: u32 = 0x94EBF0;
     pub const SCORE_OUTLINE_DARK: u32 = 0x4799ED;
     pub const SCORE_OUTLINE_LIGHT: u32 = 0x216BD1;
-
-    pub fn difficulty_hue_color(difficulty: i32) -> (f32, f32, f32) {
-        let hue = (0.6 - 0.6 * (difficulty - 1) as f32 / 11.0).clamp(0.0, 1.0);
-        (hue, 0.75, 0.9)
-    }
 
     pub struct Version {
         pub number: i32,
@@ -608,10 +595,6 @@ pub mod polaris {
     pub const ACCENT_LIGHT: u32 = 0xF05AA0;
     pub const ACCENT_DARK: u32 = 0xFF82BE;
 
-    pub fn music_data_page_url() -> String {
-        format!("{EAGATE}/game/polarischord/{SLUG}/playdata/music_data.html")
-    }
-
     pub fn login_redirect_url() -> String {
         format!(
             "{EAGATE}/gate/p/login.html?path=https%3A%2F%2Fp.eagate.573.jp%2Fgame%2Fpolarischord%2F{SLUG}%2Fplaydata%2Fmusic_data.html"
@@ -820,10 +803,6 @@ pub mod ddr {
     }
 
     pub const FLARE_CHART_LIMIT: usize = 30;
-    const BASE_VALUES: [i32; 20] =
-        [0, 145, 155, 170, 185, 205, 230, 255, 290, 335, 400, 465, 510, 545, 575, 600, 620, 635, 650, 665];
-    const RANK_MULTIPLIERS: [i32; 11] = [100, 106, 112, 118, 124, 130, 136, 142, 148, 154, 160];
-    const RANK_LABELS: [&str; 11] = ["0", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "EX"];
 
     pub fn flare_category(version: i32) -> i32 {
         match version {
@@ -839,24 +818,6 @@ pub mod ddr {
             groups[(flare_category(version) - 1) as usize].push(skill);
         }
         groups.into_iter().map(|group| super::top_sum(group.into_iter(), FLARE_CHART_LIMIT)).sum()
-    }
-
-    pub fn flare_skill(level: i32, rank: usize) -> i32 {
-        if level < 0 || level as usize >= BASE_VALUES.len() || rank >= RANK_MULTIPLIERS.len() {
-            return 0;
-        }
-        BASE_VALUES[level as usize] * RANK_MULTIPLIERS[rank] / 100
-    }
-
-    pub fn flare_rank(level: i32, skill: i32) -> Option<usize> {
-        if skill <= 0 || level <= 0 || level as usize >= BASE_VALUES.len() {
-            return None;
-        }
-        (0..RANK_MULTIPLIERS.len()).min_by_key(|rank| (flare_skill(level, *rank) - skill).abs())
-    }
-
-    pub fn flare_rank_label(rank: usize) -> String {
-        format!("FLARE {}", RANK_LABELS.get(rank).copied().unwrap_or(""))
     }
 }
 

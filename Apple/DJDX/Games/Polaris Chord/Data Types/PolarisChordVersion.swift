@@ -48,10 +48,6 @@ enum PolarisChordVersion: Int, Codable, CaseIterable {
         URL(string: "https://p.eagate.573.jp/game/polarischord/\(slug)/playdata/music_data.html")!
     }
 
-    func profilePageURL() -> URL {
-        URL(string: "https://p.eagate.573.jp/game/polarischord/\(slug)/playdata/index.html")!
-    }
-
     func playDataEndpointURL() -> URL {
         URL(string: "https://p.eagate.573.jp/game/polarischord/\(slug)/json/pdata_getdata.html")!
     }

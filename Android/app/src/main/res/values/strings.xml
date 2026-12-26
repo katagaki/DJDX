@@ -94,6 +94,7 @@
     <string name="lamp_receive_hint">Scan the QR code shown on your other device.</string>
     <string name="lamp_receive_camera_denied">Allow camera access in Settings to receive.</string>
     <string name="lamp_receive_invalid">This QR code doesn\'t contain a contributor ID.</string>
+    <string name="lamp_save_failed">The contributor ID couldn\'t be saved on this device.</string>
     <string name="lamp_received_title">Use This Contributor ID?</string>
     <string name="lamp_received_use">Use</string>
     <string name="lamp_received_message">Check that this matches the other device.\n\nContributor ID: %1$s</string>

@@ -162,25 +162,17 @@ https://eacache.s.konaminet.jp/game/polarischord/\(polarisChordVersion.slug)/img
 
     func downloadPASkillIcon(forSkill skill: Double) async {
         guard let url = paSkillIconURL(forSkill: skill),
-              let image = await downloadImage(from: url) else { return }
-        saveImage(image.1, named: "PolarisChordProfile.PASkillIcon.png")
+              let image = await ProfileImageCache.download(from: url) else { return }
+        ProfileImageCache.save(image.1, named: "PolarisChordProfile.PASkillIcon.png")
         await MainActor.run { withAnimation { self.paSkillImage = image.0 } }
     }
 
     func downloadPAClassIcon() async {
         guard let url = URL(string: """
 https://eacache.s.konaminet.jp/game/polarischord/\(polarisChordVersion.slug)/img/playdata/profile/icn_star.png
-"""), let image = await downloadImage(from: url) else { return }
-        saveImage(image.1, named: "PolarisChordProfile.PAClassIcon.png")
+"""), let image = await ProfileImageCache.download(from: url) else { return }
+        ProfileImageCache.save(image.1, named: "PolarisChordProfile.PAClassIcon.png")
         await MainActor.run { withAnimation { self.paClassImage = image.0 } }
-    }
-
-    func downloadImage(from url: URL) async -> (UIImage, Data)? {
-        guard let (data, response) = try? await URLSession.shared.data(for: URLRequest(url: url)),
-              let httpResponse = response as? HTTPURLResponse,
-              (200...299).contains(httpResponse.statusCode),
-              let image = UIImage(data: data) else { return nil }
-        return (image, data)
     }
 
     func loadCachedProfile() {
@@ -188,23 +180,7 @@ https://eacache.s.konaminet.jp/game/polarischord/\(polarisChordVersion.slug)/img
         title = UserDefaults.standard.string(forKey: "PolarisChordProfile.Title")
         paClass = UserDefaults.standard.string(forKey: "PolarisChordProfile.PAClass")
         paSkill = UserDefaults.standard.string(forKey: "PolarisChordProfile.PASkill")
-        paClassImage = loadCachedImage(named: "PolarisChordProfile.PAClassIcon.png")
-        paSkillImage = loadCachedImage(named: "PolarisChordProfile.PASkillIcon.png")
-    }
-
-    func imageFileURL(named fileName: String) -> URL? {
-        SharedContainer.imagesURL.appendingPathComponent(fileName)
-    }
-
-    func loadCachedImage(named fileName: String) -> UIImage? {
-        guard let fileURL = imageFileURL(named: fileName),
-              FileManager.default.fileExists(atPath: fileURL.path) else { return nil }
-        return UIImage(contentsOfFile: fileURL.path)
-    }
-
-    func saveImage(_ imageData: Data, named fileName: String) {
-        guard let fileURL = imageFileURL(named: fileName) else { return }
-        try? FileManager.default.createDirectory(at: SharedContainer.imagesURL, withIntermediateDirectories: true)
-        try? imageData.write(to: fileURL)
+        paClassImage = ProfileImageCache.load(named: "PolarisChordProfile.PAClassIcon.png")
+        paSkillImage = ProfileImageCache.load(named: "PolarisChordProfile.PASkillIcon.png")
     }
 }

@@ -1,7 +1,6 @@
 import SwiftUI
 
 enum IIDXDJLevel: String, Codable {
-    case all = "Shared.All"
     case djAAA = "AAA"
     case djAA = "AA"
     case djA = "A"
@@ -95,6 +94,21 @@ enum IIDXDJLevel: String, Codable {
             shade: Color(red: 0.06, green: 0.2, blue: 0.8)
         )
         default: return Color.primary
+        }
+    }
+}
+
+extension IIDXDJLevel {
+    static func level(score: Int, maxScore: Int) -> IIDXDJLevel {
+        switch score * 9 / maxScore {
+        case 8...: .djAAA
+        case 7: .djAA
+        case 6: .djA
+        case 5: .djB
+        case 4: .djC
+        case 3: .djD
+        case 2: .djE
+        default: .djF
         }
     }
 }

@@ -39,7 +39,6 @@ object WidgetPreviews {
         }
 
     val snapshot = WidgetSnapshot(
-        playType = "single",
         radar = RadarData(notes = 142.3, chord = 118.6, peak = 131.9, charge = 96.4, scratch = 104.7, soflan = 88.2),
         clearType = WidgetCountsSnapshot(
             perDifficulty = mapOf(WidgetKeys.DEFAULT_LEVEL to clearTypeLatest),
@@ -58,7 +57,6 @@ object WidgetPreviews {
                 WidgetTowerEntry(SAMPLE_START + 30 * DAY, 3_104, 247)
             )
         ),
-        lastUpdated = SAMPLE_START + 35 * DAY
     )
 
     suspend fun publish(context: Context) {

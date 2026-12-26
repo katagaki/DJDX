@@ -2,9 +2,11 @@ import SwiftUI
 
 extension UnifiedView {
     func hasExistingPlayData() async -> Bool {
-        if await !IIDXReader().allImportGroups().isEmpty { return true }
+        if await IIDXReader().hasAnyImportGroup() { return true }
         if await SDVXReader().latestImportGroupID() != nil { return true }
         if await PolarisChordReader().latestImportGroupID() != nil { return true }
+        if await DDRReader().latestImportGroupID() != nil { return true }
+        if !IIDXPlaySessionsDatabase.shared.allSessions().isEmpty { return true }
         return false
     }
 

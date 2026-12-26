@@ -63,17 +63,13 @@ enum AnalyticsCardType: String, Codable, CaseIterable, Identifiable {
         self == .progressTrend || self == .scoreProgressTrend
     }
 
-    /// Summary cards are the count-based cards (not clearTypeOverall or tower cards)
     var isSummaryCard: Bool {
         !isOverviewCard
     }
 
-    /// Tower cards are IIDX-AC-only full-width chart cards
     var isTowerCard: Bool {
         self == .towerRecent || self == .towerTotals
     }
-
-    /// Grade cards (AAA, AA, A) render at half the standard summary card width
 
     var titleText: Text {
         switch self {
@@ -123,30 +119,6 @@ enum AnalyticsCardType: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    var systemImage: String {
-        switch self {
-        case .clearTypeOverall: return "chart.bar"
-        case .gradeBreakdown: return "chart.bar"
-        case .progressTrend: return "chart.line.uptrend.xyaxis"
-        case .scoreProgressTrend: return "chart.line.uptrend.xyaxis"
-        case .towerRecent: return "calendar"
-        case .towerTotals: return "building.2"
-        case .newHighScores: return "trophy"
-        case .newClearLamps: return "checkmark.seal"
-        case .newScoreUpdates: return "arrow.up.circle"
-        case .newFullComboClear: return "star.circle"
-        case .newClears: return "checkmark.circle"
-        case .newEasyClears: return "checkmark.shield"
-        case .newAssistClears: return "bolt.shield"
-        case .newHardClear: return "dial.medium"
-        case .newExHardClear: return "dial.high"
-        case .newFailed: return "exclamationmark.octagon"
-        case .newAAA: return "crown"
-        case .newAA: return "crown"
-        case .newA: return "crown"
-        }
-    }
-
     var iconColor: Color {
         switch self {
         case .clearTypeOverall: return .blue
@@ -171,7 +143,6 @@ enum AnalyticsCardType: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// Fixed content height for the card body (excluding header)
     var cardContentHeight: CGFloat {
         switch self {
         case .clearTypeOverall, .gradeBreakdown, .progressTrend, .scoreProgressTrend: return 120.0
@@ -221,7 +192,6 @@ enum AnalyticsCardType: String, Codable, CaseIterable, Identifiable {
         ]
     }
 
-    /// Default visible cards
     static var defaultVisible: Set<AnalyticsCardType> {
         [
             .gradeBreakdown, .progressTrend, .scoreProgressTrend, .towerTotals,

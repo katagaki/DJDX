@@ -10,11 +10,11 @@ enum SelfTest {
         let root = args.indices.contains(i + 1)
             ? URL(fileURLWithPath: args[i + 1], isDirectory: true)
             : ProjectRootStore.fallback
-        run(root: root)
-        exit(0)
+        exit(run(root: root) ? 0 : 1)
     }
 
-    private static func run(root: URL) {
+    private static func run(root: URL) -> Bool {
+        var passed = true
         let paths = ProjectPaths(root: root)
         print("selftest root: \(root.path)")
         print("looksValid: \(paths.looksValid)")
@@ -25,6 +25,7 @@ enum SelfTest {
                   + "\(schema.rankClasses.count) rank, \(schema.clearTypeClasses.count) clear, "
                   + "imgsz=\(schema.detectorImageSize)")
         } catch {
+            passed = false
             print("schema load FAILED: \(error.localizedDescription)")
         }
 
@@ -38,29 +39,30 @@ enum SelfTest {
             print("OCR \(first.lastPathComponent): \(regions.count) regions → \(boxes.count) boxes")
             print("  classes: \(counts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ", "))")
 
-            // Round-trip a label set through the JSON codec.
             let set = LabelSet(byImage: [first.lastPathComponent: boxes])
             let tmp = FileManager.default.temporaryDirectory.appending(path: "djdx_selftest_labels.json")
             do {
-                try LabelStore.save(set, to: tmp)
+                try LabelStore.write(set, to: tmp)
                 let back = LabelStore.loadFile(tmp)
-                print("label round-trip: \(back?.byImage[first.lastPathComponent]?.count ?? -1) boxes")
+                let count = back?.byImage[first.lastPathComponent]?.count
+                if count != boxes.count { passed = false }
+                print("label round-trip: \(count ?? -1) of \(boxes.count) boxes")
                 try? FileManager.default.removeItem(at: tmp)
             } catch {
+                passed = false
                 print("label round-trip FAILED: \(error.localizedDescription)")
             }
 
-            // Live CoreML detector, if the exported model is present.
             let modelURL = paths.outputDir.appending(path: "DJDXResultDetector.mlpackage")
             if FileManager.default.fileExists(atPath: modelURL.path) {
                 if let cg = ImageDecoder.load(first) {
                     do {
-                        let schema = (try? SchemaLoader.load(from: paths.schemaFile)) ?? .placeholder
-                        let dets = try CoreMLPipeline.detect(cg, modelURL: modelURL, schema: schema)
+                        let dets = try CoreMLPipeline.detect(cg, modelURL: modelURL)
                         let counts = Dictionary(grouping: dets, by: \.cls).mapValues(\.count)
                         print("CoreML detect: \(dets.count) boxes")
                         print("  classes: \(counts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ", "))")
                     } catch {
+                        passed = false
                         print("CoreML detect FAILED: \(error.localizedDescription)")
                     }
                 }
@@ -81,13 +83,15 @@ enum SelfTest {
                 print("reader crops: \(s.djLevels) DJ-level, \(s.digits) digit, "
                       + "from \(s.images) screens (\(s.missingImages) missing)")
             case .failure(let why):
-                print("reader crops: \(why)")
+                passed = false
+                print("reader crops FAILED: \(why)")
             }
             try? FileManager.default.removeItem(at: tmp)
         } else {
             print("reader crops: skipped (no \(WorkspaceConfig.resultDetector.labelsFileName))")
         }
 
-        print("selftest done")
+        print(passed ? "selftest passed" : "selftest FAILED")
+        return passed
     }
 }

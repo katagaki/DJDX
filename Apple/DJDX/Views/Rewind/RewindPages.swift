@@ -144,14 +144,12 @@ struct RewindPageView: View {
 
     var intro: some View {
         VStack(spacing: 18.0) {
-            if let iconResource = game.iconResource {
-                Image(iconResource)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 88.0, height: 88.0)
-                    .clipShape(.rect(cornerRadius: 20.0))
-                    .shadow(color: .black.opacity(0.35), radius: 16.0, y: 8.0)
-            }
+            Image(game.iconResource)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 88.0, height: 88.0)
+                .clipShape(.rect(cornerRadius: 20.0))
+                .shadow(color: .black.opacity(0.35), radius: 16.0, y: 8.0)
             VStack(spacing: 0.0) {
                 Text(verbatim: "REWIND")
                     .font(.playline(size: 44.0, weight: .heavy, width: .expanded))

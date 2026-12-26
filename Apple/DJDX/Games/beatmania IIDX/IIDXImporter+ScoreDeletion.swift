@@ -16,13 +16,15 @@ extension IIDXImporter {
     }
 
     func deleteAllScoreData() async {
-        guard let database = try? IIDXPlayDataDatabase.current.getWriteConnection() else { return }
         let col = IIDXPlayDataDatabase.self
-        try? database.transaction {
-            try database.run(col.songRecordTable.delete())
-            try database.run(col.notesRadarTable.delete())
-            try database.run(col.lampEligibleImportTable.delete())
-            try database.run(col.importGroupTable.delete())
+        for playDataDatabase in [IIDXPlayDataDatabase.shared, .infinitas] {
+            guard let database = try? playDataDatabase.getWriteConnection() else { continue }
+            try? database.transaction {
+                try database.run(col.songRecordTable.delete())
+                try database.run(col.notesRadarTable.delete())
+                try database.run(col.lampEligibleImportTable.delete())
+                try database.run(col.importGroupTable.delete())
+            }
         }
         await IIDXSessionCaptureProcessor.shared.invalidateSongCandidates()
     }

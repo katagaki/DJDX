@@ -32,6 +32,29 @@ struct WatchRadarData {
     var sum: Double {
         [notes, chord, peak, charge, scratch, soflan].reduce(0, +)
     }
+
+    var points: [WatchRadarPoint] {
+        [
+            WatchRadarPoint(label: "NOTES", angle: -.pi / 2,
+                            color: .init(red: 1.0, green: 64 / 255, blue: 235 / 255), value: notes,
+                            alignment: .bottom),
+            WatchRadarPoint(label: "CHORD", angle: 7 * .pi / 6,
+                            color: .init(red: 133 / 255, green: 225 / 255, blue: 0 / 255), value: chord,
+                            alignment: .bottomTrailing),
+            WatchRadarPoint(label: "PEAK", angle: -.pi / 6,
+                            color: .init(red: 1.0, green: 108 / 255, blue: 0 / 255), value: peak,
+                            alignment: .bottomLeading),
+            WatchRadarPoint(label: "CHARGE", angle: 5 * .pi / 6,
+                            color: .init(red: 137 / 255, green: 87 / 255, blue: 221 / 255), value: charge,
+                            alignment: .topTrailing),
+            WatchRadarPoint(label: "SCRATCH", angle: .pi / 6,
+                            color: .init(red: 221 / 255, green: 0 / 255, blue: 0 / 255), value: scratch,
+                            alignment: .topLeading),
+            WatchRadarPoint(label: "SOF-LAN", angle: .pi / 2,
+                            color: .init(red: 0 / 255, green: 134 / 255, blue: 229 / 255), value: soflan,
+                            alignment: .top)
+        ]
+    }
 }
 
 struct WatchRadarPoint {
@@ -86,37 +109,15 @@ struct WatchRadarPolygonShape: Shape {
 struct WatchRadarTableView: View {
     let data: WatchRadarData
 
-    private static let order = ["NOTES", "CHORD", "PEAK", "CHARGE", "SCRATCH", "SOF-LAN"]
-    private static let colors: [String: Color] = [
-        "NOTES": .init(red: 1.0, green: 64 / 255, blue: 235 / 255),
-        "CHORD": .init(red: 133 / 255, green: 225 / 255, blue: 0 / 255),
-        "PEAK": .init(red: 1.0, green: 108 / 255, blue: 0 / 255),
-        "CHARGE": .init(red: 137 / 255, green: 87 / 255, blue: 221 / 255),
-        "SCRATCH": .init(red: 221 / 255, green: 0 / 255, blue: 0 / 255),
-        "SOF-LAN": .init(red: 0 / 255, green: 134 / 255, blue: 229 / 255)
-    ]
-
-    private func value(for label: String) -> Double {
-        switch label {
-        case "NOTES": return data.notes
-        case "CHORD": return data.chord
-        case "PEAK": return data.peak
-        case "CHARGE": return data.charge
-        case "SCRATCH": return data.scratch
-        case "SOF-LAN": return data.soflan
-        default: return 0
-        }
-    }
-
     var body: some View {
         VStack(spacing: 3.0) {
-            ForEach(Self.order, id: \.self) { label in
+            ForEach(data.points, id: \.label) { point in
                 HStack {
-                    Text(verbatim: label)
+                    Text(verbatim: point.label)
                         .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(Self.colors[label] ?? .primary)
+                        .foregroundStyle(point.color)
                     Spacer()
-                    Text(verbatim: String(format: "%.2f", value(for: label)))
+                    Text(verbatim: String(format: "%.2f", point.value))
                         .font(.system(size: 12, weight: .semibold).monospacedDigit())
                 }
             }
@@ -134,30 +135,9 @@ struct WatchRadarTableView: View {
 
 struct WatchRadarChartView: View {
     let data: WatchRadarData
-    var showLabels: Bool = true
-    var labelFontSize: CGFloat = 9.0
 
     private var points: [WatchRadarPoint] {
-        [
-            WatchRadarPoint(label: "NOTES", angle: -.pi / 2,
-                            color: .init(red: 1.0, green: 64 / 255, blue: 235 / 255), value: data.notes,
-                            alignment: .bottom),
-            WatchRadarPoint(label: "CHORD", angle: 7 * .pi / 6,
-                            color: .init(red: 133 / 255, green: 225 / 255, blue: 0 / 255), value: data.chord,
-                            alignment: .bottomTrailing),
-            WatchRadarPoint(label: "CHARGE", angle: 5 * .pi / 6,
-                            color: .init(red: 137 / 255, green: 87 / 255, blue: 221 / 255), value: data.charge,
-                            alignment: .topTrailing),
-            WatchRadarPoint(label: "SOF-LAN", angle: .pi / 2,
-                            color: .init(red: 0 / 255, green: 134 / 255, blue: 229 / 255), value: data.soflan,
-                            alignment: .top),
-            WatchRadarPoint(label: "SCRATCH", angle: .pi / 6,
-                            color: .init(red: 221 / 255, green: 0 / 255, blue: 0 / 255), value: data.scratch,
-                            alignment: .topLeading),
-            WatchRadarPoint(label: "PEAK", angle: -.pi / 6,
-                            color: .init(red: 1.0, green: 108 / 255, blue: 0 / 255), value: data.peak,
-                            alignment: .bottomLeading)
-        ]
+        data.points.sorted { $0.angle > $1.angle }
     }
 
     private var color: Color {
@@ -169,7 +149,7 @@ struct WatchRadarChartView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let padding: CGFloat = showLabels ? 52.0 : 8.0
+            let padding: CGFloat = 52.0
             let size = min(geometry.size.width - padding, geometry.size.height - padding)
             let circleScale = benchmarkValue / maxValue
             let circleSize = size * CGFloat(circleScale)
@@ -184,25 +164,23 @@ struct WatchRadarChartView: View {
                     .stroke(Color.gray.opacity(0.3), style: StrokeStyle(lineWidth: 0.5, dash: [3]))
                     .frame(width: size, height: size)
 
-                if showLabels {
-                    let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
-                    let radius = size / 2
-                    ForEach(0..<points.count, id: \.self) { index in
-                        let point = points[index]
-                        let tipX = center.x + radius * CGFloat(cos(point.angle))
-                        let tipY = center.y + radius * CGFloat(sin(point.angle))
-                        Color.clear
-                            .frame(width: 0, height: 0)
-                            .overlay(
-                                Text(point.label)
-                                    .font(.system(size: labelFontSize, weight: .black))
-                                    .fontWidth(.expanded)
-                                    .foregroundStyle(point.color)
-                                    .fixedSize(),
-                                alignment: point.alignment
-                            )
-                            .position(x: tipX, y: tipY)
-                    }
+                let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
+                let radius = size / 2
+                ForEach(0..<points.count, id: \.self) { index in
+                    let point = points[index]
+                    let tipX = center.x + radius * CGFloat(cos(point.angle))
+                    let tipY = center.y + radius * CGFloat(sin(point.angle))
+                    Color.clear
+                        .frame(width: 0, height: 0)
+                        .overlay(
+                            Text(point.label)
+                                .font(.system(size: 9.0, weight: .black))
+                                .fontWidth(.expanded)
+                                .foregroundStyle(point.color)
+                                .fixedSize(),
+                            alignment: point.alignment
+                        )
+                        .position(x: tipX, y: tipY)
                 }
 
                 WatchRadarPolygonShape(points: points, maxValue: maxValue)

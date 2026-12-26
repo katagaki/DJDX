@@ -53,7 +53,6 @@ struct RewindTowerSummary: Sendable {
     let scratches: Int
     let activeDays: Int
     let busiestDay: Date?
-    let busiestDayNotes: Int
 }
 
 struct RewindSessionSummary: Sendable {
@@ -71,7 +70,6 @@ struct RewindSummary: @unchecked Sendable {
     let activeMonths: Set<Int>
     let firstImportDate: Date
     let lastImportDate: Date
-    let hasBaseline: Bool
     let lampUpgradeCount: Int
     let newClearCount: Int
     let lampsByType: [RewindCount]

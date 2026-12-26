@@ -29,7 +29,6 @@ data class WebImporterSpec(
     val towerChain: WebImporterTowerChain? = null
 ) {
     fun reasonForSentinel(sentinel: String): ImportFailedReason = when {
-        sentinel == "maintenance" -> ImportFailedReason.MAINTENANCE
         sentinel == "empty" -> emptyReason
         sentinel == "network" || sentinel == "server" -> ImportFailedReason.SERVER_ERROR
         else -> errorCodeReasons[sentinel] ?: ImportFailedReason.SERVER_ERROR

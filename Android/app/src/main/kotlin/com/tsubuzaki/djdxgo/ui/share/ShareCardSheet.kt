@@ -1,5 +1,6 @@
 package com.tsubuzaki.djdxgo.ui.share
 
+import com.tsubuzaki.djdxgo.data.sessions.SessionBitmaps
 import com.tsubuzaki.djdxgo.ui.iidx.rememberSetting
 import com.tsubuzaki.djdxgo.data.setSetting
 import com.tsubuzaki.djdxgo.data.SettingsKeys
@@ -17,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -158,25 +158,10 @@ fun ShareCardSheet(
 
     fun share() {
         scope.launch {
-            val uri = runCatching {
-                val bitmap = graphicsLayer.toImageBitmap().asAndroidBitmap()
-                withContext(Dispatchers.IO) {
-                    val directory = File(context.cacheDir, "exports").apply { mkdirs() }
-                    val file = File(directory, "Scores-${System.currentTimeMillis() / 1000}.png")
-                    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                }
-            }.getOrNull()
-            if (uri == null) {
+            val isShared = sharePNG(context, "Scores") { graphicsLayer.toImageBitmap().asAndroidBitmap() }
+            if (!isShared) {
                 Toast.makeText(context, context.getString(R.string.share_card_failed), Toast.LENGTH_SHORT).show()
-                return@launch
             }
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "image/png"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            context.startActivity(Intent.createChooser(intent, null))
         }
     }
 
@@ -413,14 +398,8 @@ private fun Swatch(isSelected: Boolean, onClick: () -> Unit, content: @Composabl
 }
 
 private fun decodeSampledBitmap(context: Context, uri: Uri, maxDimension: Int = 2048): Bitmap? = runCatching {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-    var sampleSize = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= maxDimension) {
-        sampleSize *= 2
-    }
-    val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        ?.let { SessionBitmaps.decodeUpright(it, maxDimension) }
 }.getOrNull()
 
 private val hueColors = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)

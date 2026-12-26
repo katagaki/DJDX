@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 extension UnifiedView {
 #if DEBUG

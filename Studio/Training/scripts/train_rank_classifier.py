@@ -1,16 +1,5 @@
 """
 Train the DJ-level rank classifier (and, optionally, the clear-type classifier).
-
-Expected input layout (produced by prepare_dataset.py --emit-classifier-crops,
-then sorted into class subfolders by hand):
-
-    rank_classifier_data/
-        train/{F,E,D,C,B,A,AA,AAA}/*.jpg
-        val/{F,E,D,C,B,A,AA,AAA}/*.jpg
-
-ultralytics' YOLOv8-cls handles the train/val split if you only provide one
-folder per class — it'll auto-split — but we recommend explicit train/val
-folders so the same images don't drift between runs.
 """
 from __future__ import annotations
 
@@ -48,10 +37,13 @@ def main() -> None:
         run_name = "clear_type_classifier"
 
     if not data_dir.exists():
-        raise SystemExit(
-            f"{data_dir} not found. Run prepare_dataset.py --emit-classifier-crops\n"
+        hint = (
+            "Run prepare_djlevel_dataset.py first."
+            if args.target == "rank"
+            else "Run prepare_dataset.py --emit-classifier-crops\n"
             "and sort the unsorted crops into class subfolders first."
         )
+        raise SystemExit(f"{data_dir} not found. {hint}")
 
     model = YOLO(hp["base_weights"])
     model.train(

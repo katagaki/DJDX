@@ -13,7 +13,7 @@ struct DJDXApp: App {
     var body: some Scene {
         WindowGroup {
             UnifiedView()
-                .sectionListStyle()
+                .listStyle(.grouped)
                 .onChange(of: scenePhase) { _, newPhase in
                     if newPhase == .active {
                         IIDXSessionLiveActivityController.shared.reconcile()

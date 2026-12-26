@@ -1,6 +1,5 @@
 import Foundation
 
-/// Orders asynchronous replies and remembers failed starts until an explicit new attempt arrives.
 nonisolated struct WatchSessionHandshake {
     enum Decision: Equatable {
         case stale, inactive, failed, start

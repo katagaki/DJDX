@@ -6,7 +6,6 @@ enum SDVXVersion: Int, Codable, CaseIterable {
     case exceedGear = 6
     case nabla = 7
 
-    // e-amusement URL slug
     var slug: String {
         switch self {
         case .exceedGear: "vi"

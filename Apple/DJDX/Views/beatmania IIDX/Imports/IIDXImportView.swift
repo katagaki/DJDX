@@ -5,8 +5,6 @@ struct IIDXImportView: View {
 
     @Environment(\.openURL) var openURL
     @Environment(\.colorScheme) var colorScheme: ColorScheme
-    @Environment(\.verticalSizeClass) var verticalSizeClass: UserInterfaceSizeClass?
-    @Environment(\.horizontalSizeClass) var horizontalSizeClass: UserInterfaceSizeClass?
 
     @Environment(\.dismiss) var dismiss
 
@@ -105,7 +103,7 @@ struct IIDXImportView: View {
                     }
                 },
                 message: {
-                    Text(errorMessage(for: autoImportFailedReason ?? .serverError))
+                    Text((autoImportFailedReason ?? .serverError).message)
                 }
             )
             .task {
@@ -121,7 +119,10 @@ struct IIDXImportView: View {
                     NotificationCenter.default.post(name: .dataImported, object: nil)
                     Task {
                         await reloadImportGroups()
-                        if let importGroup = await fetcher.importGroup(for: importToDate) {
+                        if let importGroup = await fetcher.importGroup(
+                            for: importToDate,
+                            version: selectedGame == .iidxInfinitas ? nil : iidxVersion
+                        ) {
                             if wasWebImport {
                                 handlePostWebImport(willShowSummary: true)
                             }
@@ -242,14 +243,10 @@ struct IIDXImportView: View {
                         Button("Importer.CSV.Backup.Button", systemImage: "folder.badge.gearshape") {
                             let documentsUrl = FileManager.default.urls(for: .documentDirectory,
                                                                         in: .userDomainMask).first!
-#if targetEnvironment(macCatalyst)
-                            UIApplication.shared.open(documentsUrl)
-#else
                             if let sharedUrl = URL(string: "shareddocuments://\(documentsUrl.path)"),
                                UIApplication.shared.canOpenURL(sharedUrl) {
                                 UIApplication.shared.open(sharedUrl)
                             }
-#endif
                         }
                     } header: {
                         Text("Importer.CSV.Backup.Description")
@@ -283,23 +280,6 @@ struct IIDXImportView: View {
         importGroups = await fetcher.allImportGroupsSortedByDateDescending()
     }
 
-    func errorMessage(for reason: ImportFailedReason) -> String {
-        switch reason {
-        case .noPremiumCourse:
-            return NSLocalizedString("Alert.Import.Error.Subtitle.NoPremiumCourse", comment: "")
-        case .noPremiumPass:
-            return NSLocalizedString("Alert.Import.Error.Subtitle.NoPremiumPass", comment: "")
-        case .noEAmusementPass:
-            return NSLocalizedString("Alert.Import.Error.Subtitle.NoEAmusementPass", comment: "")
-        case .noPlayData:
-            return NSLocalizedString("Alert.Import.Error.Subtitle.NoPlayData", comment: "")
-        case .serverError:
-            return NSLocalizedString("Alert.Import.Error.Subtitle.ServerError", comment: "")
-        case .maintenance:
-            return NSLocalizedString("Alert.Import.Error.Subtitle.Maintenance", comment: "")
-        }
-    }
-
     func deleteImport(_ indexSet: IndexSet) {
         var importGroupsToDelete: [ImportGroup] = []
         indexSet.forEach { index in
@@ -310,9 +290,7 @@ struct IIDXImportView: View {
                 await actor.deleteImportGroup(id: importGroup.id)
             }
             await reloadImportGroups()
-            await MainActor.run {
-                NotificationCenter.default.post(name: .dataImported, object: nil)
-            }
+            NotificationCenter.default.post(name: .dataImported, object: nil)
         }
     }
 
@@ -330,21 +308,28 @@ struct IIDXImportView: View {
     }
 
     private func performSampleCSVImport() async {
-        for await progress in await actor.importSampleCSV(
-            to: importToDate,
-            for: .single
-        ) {
-            if let currentFileProgress = progress.currentFileProgress,
-                let currentFileTotal = progress.currentFileTotal {
-                let progress = (currentFileProgress * 100) / currentFileTotal
-                await MainActor.run {
-                    importProgress.updateProgress(progress)
+        guard await !actor.hasScores(on: importToDate, for: .single, version: iidxVersion) else {
+            importProgress.hide()
+            autoImportFailedReason = .scoresAlreadyImported
+            isAutoImportFailed = true
+            return
+        }
+        do {
+            let committed = try await actor.importSampleCSV(
+                to: importToDate,
+                for: .single,
+                from: iidxVersion
+            ) { progress in
+                if let currentFileProgress = progress.currentFileProgress,
+                   let currentFileTotal = progress.currentFileTotal,
+                   currentFileTotal > 0 {
+                    let percentage = (currentFileProgress * 100) / currentFileTotal
+                    Task { @MainActor in importProgress.updateProgress(percentage) }
                 }
             }
-        }
-        await MainActor.run {
-            didImportSucceed = true
-            importProgress.hide()
+            finishImport(succeeded: committed > 0)
+        } catch {
+            finishImport(failedReason: .serverError)
         }
     }
 
@@ -357,31 +342,45 @@ struct IIDXImportView: View {
     }
 
     private func performCSVImport(from urls: [URL]) async {
-        for await progress in await actor.importCSVs(
-            urls: urls,
-            to: importToDate,
-            for: importPlayType,
-            from: iidxVersion
-        ) {
-            if let filesProcessed = progress.filesProcessed,
-               let fileCount = progress.fileCount {
-                await MainActor.run {
-                    importProgress.updateTitle("Alert.Importing.Title.\(filesProcessed).\(fileCount)")
+        do {
+            let committed = try await actor.importCSVs(
+                urls: urls,
+                to: importToDate,
+                for: importPlayType,
+                from: iidxVersion
+            ) { progress in
+                if let filesProcessed = progress.filesProcessed,
+                   let fileCount = progress.fileCount {
+                    Task { @MainActor in
+                        importProgress.updateTitle("Alert.Importing.Title.\(filesProcessed).\(fileCount)")
+                    }
+                }
+                if let currentFileProgress = progress.currentFileProgress,
+                   let currentFileTotal = progress.currentFileTotal,
+                   currentFileTotal > 0 {
+                    let percentage = (currentFileProgress * 100) / currentFileTotal
+                    Task { @MainActor in importProgress.updateProgress(percentage) }
                 }
             }
-            if let currentFileProgress = progress.currentFileProgress,
-                let currentFileTotal = progress.currentFileTotal,
-               currentFileTotal > 0 {
-                let progress = (currentFileProgress * 100) / currentFileTotal
-                await MainActor.run {
-                    importProgress.updateProgress(progress)
-                }
-            }
+            finishImport(succeeded: committed > 0)
+        } catch {
+            finishImport(failedReason: .serverError)
         }
-        await MainActor.run {
-            didImportSucceed = true
+    }
+
+    private func finishImport(succeeded: Bool) {
+        if succeeded {
             importProgress.hide()
+            didImportSucceed = true
+        } else {
+            finishImport(failedReason: .noPlayData)
         }
+    }
+
+    private func finishImport(failedReason: ImportFailedReason) {
+        importProgress.hide()
+        autoImportFailedReason = failedReason
+        isAutoImportFailed = true
     }
 
     private func handlePostWebImport(willShowSummary: Bool) {

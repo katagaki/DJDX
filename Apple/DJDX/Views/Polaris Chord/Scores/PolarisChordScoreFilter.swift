@@ -9,7 +9,6 @@ struct PolarisChordScoreFilterSheet: View {
     @Binding var clearTypesToShow: Set<PolarisChordClearType>
     @Binding var gradesToShow: Set<PolarisChordGrade>
     let availableLevels: [String]
-    var onReset: () -> Void
 
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.overviewKey) var isOverviewVisible: Bool
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.lastPlayKey) var isLastPlayVisible: Bool
@@ -22,7 +21,6 @@ struct PolarisChordScoreFilterSheet: View {
         levelsToShow = []
         clearTypesToShow = []
         gradesToShow = []
-        onReset()
     }
 
     var body: some View {
@@ -148,14 +146,6 @@ struct PolarisChordScoreFilterSheet: View {
             FilterTextChip(title: Text("Analytics.Section.ScoreData"), isOn: isScoreDataVisible) {
                 isScoreDataVisible.toggle()
             }
-        }
-    }
-
-    func toggle<Element: Hashable>(_ element: Element, in binding: Binding<Set<Element>>) {
-        if binding.wrappedValue.contains(element) {
-            binding.wrappedValue.remove(element)
-        } else {
-            binding.wrappedValue.insert(element)
         }
     }
 }

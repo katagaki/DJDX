@@ -14,17 +14,7 @@ enum IIDXSessionTextRecognizer {
     private static let resolvedTitleLanguages: [String] = resolveSupportedLanguages(titleLanguages)
     private static let resolvedNumericLanguages: [String] = resolveSupportedLanguages(numericLanguages)
 
-    static func recognize(imageData: Data, languages: [String]) async throws -> [OCRLine] {
-        guard let decoded = decodeImage(from: imageData) else {
-            throw IIDXSessionTextRecognizerError.invalidImage
-        }
-        return try await recognize(cgImage: decoded.image,
-                                   orientation: decoded.orientation,
-                                   languages: languages)
-    }
-
     static func recognize(cgImage: CGImage,
-                          orientation: CGImagePropertyOrientation = .up,
                           languages: [String]) async throws -> [OCRLine] {
         let recognitionLanguages = cachedLanguages(for: languages)
         return try await withCheckedThrowingContinuation { continuation in
@@ -35,7 +25,6 @@ enum IIDXSessionTextRecognizer {
 
             let handler = VNImageRequestHandler(
                 cgImage: cgImage,
-                orientation: orientation,
                 options: [:]
             )
             DispatchQueue.global(qos: .userInitiated).async {
@@ -72,18 +61,5 @@ enum IIDXSessionTextRecognizer {
             }
         }
         return chosen.isEmpty ? [desired.first ?? "en-US"] : chosen
-    }
-
-    private static func decodeImage(
-        from data: Data
-    ) -> (image: CGImage, orientation: CGImagePropertyOrientation)? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
-            return nil
-        }
-        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
-        let rawOrientation = properties?[kCGImagePropertyOrientation] as? UInt32 ?? 1
-        let orientation = CGImagePropertyOrientation(rawValue: rawOrientation) ?? .up
-        return (image, orientation)
     }
 }

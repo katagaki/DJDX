@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -29,16 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import com.tsubuzaki.djdxgo.ui.common.CardLabel
-import com.tsubuzaki.djdxgo.ui.common.CountTile
 import com.tsubuzaki.djdxgo.ui.common.DesignMetrics
 import com.tsubuzaki.djdxgo.ui.common.RailCard
-import com.tsubuzaki.djdxgo.ui.common.SectionHeader
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -137,7 +131,6 @@ fun rememberCardLayout(
         ?.filter { it in defaultOrder }
         ?.distinct()
         ?.let { decoded -> insertingMissing(decoded, defaultOrder) }
-        ?.takeIf { it.isNotEmpty() }
         ?: defaultOrder
     return CardLayoutController(
         order = order,
@@ -150,36 +143,15 @@ fun rememberCardLayout(
 }
 
 @Composable
-internal fun AnalyticsSectionHeader(
-    title: String,
-    isCollapsible: Boolean,
-    isExpanded: Boolean,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-    actions: @Composable RowScope.() -> Unit = {}
-) {
-    SectionHeader(
-        title = title,
-        modifier = modifier,
-        isCollapsible = isCollapsible,
-        isExpanded = isExpanded,
-        onToggle = onToggle,
-        actions = actions
-    )
-}
-
-@Composable
 internal fun EditableCard(
+    layout: CardLayoutController,
+    id: String,
     isEditing: Boolean,
-    isVisible: Boolean,
-    onToggle: () -> Unit,
-    canMoveBackward: Boolean,
-    canMoveForward: Boolean,
-    onMoveBackward: () -> Unit,
-    onMoveForward: () -> Unit,
+    sameSection: (String) -> Boolean,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val isVisible = layout.isVisible(id)
     Box(modifier = modifier) {
         Box(modifier = Modifier.alpha(if (isEditing && !isVisible) 0.4f else 1f)) {
             content()
@@ -189,7 +161,7 @@ internal fun EditableCard(
                 modifier = Modifier
                     .matchParentSize()
                     
-                    .clickable(onClick = onToggle)
+                    .clickable { layout.toggleVisible(id) }
             )
             if (!isVisible) {
                 Icon(
@@ -207,8 +179,12 @@ internal fun EditableCard(
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                MoveButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, canMoveBackward, onMoveBackward)
-                MoveButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, canMoveForward, onMoveForward)
+                MoveButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, layout.canMove(id, -1, sameSection)) {
+                    layout.move(id, -1, sameSection)
+                }
+                MoveButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, layout.canMove(id, 1, sameSection)) {
+                    layout.move(id, 1, sameSection)
+                }
             }
         }
     }
@@ -237,7 +213,6 @@ private fun MoveButton(icon: ImageVector, enabled: Boolean, onClick: () -> Unit)
 internal fun OverviewCard(
     caption: String,
     modifier: Modifier = Modifier,
-    contentHeight: Dp = 52.dp,
     onClick: (() -> Unit)?,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -252,30 +227,9 @@ internal fun OverviewCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(contentHeight),
+                    .height(52.dp),
                 content = content
             )
         }
     }
-}
-
-@Composable
-internal fun CountCard(
-    count: Int,
-    title: String,
-    railColor: Color?,
-    modifier: Modifier = Modifier,
-    railBrush: Brush? = null,
-    titleContent: (@Composable () -> Unit)? = null,
-    onClick: (() -> Unit)?
-) {
-    CountTile(
-        count = count,
-        title = title,
-        railColor = railColor,
-        railBrush = railBrush,
-        modifier = modifier,
-        onClick = onClick,
-        titleContent = titleContent
-    )
 }

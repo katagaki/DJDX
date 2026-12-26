@@ -1,8 +1,5 @@
 import Foundation
 
-// Ports classify()/rec_to_box() from training/scripts/auto_label.py: snap each
-// OCR region to a schema class via positional + content heuristics. Loose on
-// purpose — the human refines in the editor.
 enum AutoLabel {
     private static let clearWords: Set<String> = [
         "FAILED", "NO PLAY", "CLEAR", "H-CLEAR", "EX-HARD",

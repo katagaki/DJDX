@@ -3,8 +3,6 @@ import SwiftUI
 struct CapturedPlayRow: View {
     var play: CapturedPlay
 
-    @Namespace private var namespace
-
     private var songInfo: IIDXSessionSongInfo { .shared }
 
     var body: some View {
@@ -26,7 +24,6 @@ struct CapturedPlayRow: View {
         switch play {
         case .iidx(let play):
             IIDXScoreRow(
-                namespace: namespace,
                 songRecord: play.asSongRecord(metadata: songInfo.metadata),
                 level: play.level == .unknown ? .another : play.level,
                 score: play.levelScore(),
@@ -34,7 +31,7 @@ struct CapturedPlayRow: View {
             )
             .task { await songInfo.loadIfNeeded() }
         case .sdvx(let play):
-            SDVXScoreRow(namespace: namespace, record: play.asSongRecord())
+            SDVXScoreRow(record: play.asSongRecord())
         }
     }
 

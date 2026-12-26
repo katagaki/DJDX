@@ -42,15 +42,6 @@ fn write(key: &str, value: Value) {
     });
 }
 
-pub fn remove_prefix(prefix: &str) {
-    with(|store| {
-        store.values.retain(|key, _| !key.starts_with(prefix));
-        if let Ok(text) = serde_json::to_string_pretty(&store.values) {
-            std::fs::write(&store.path, text).ok();
-        }
-    });
-}
-
 pub fn bool(key: &str, default: bool) -> bool {
     with(|store| store.values.get(key).and_then(Value::as_bool)).unwrap_or(default)
 }

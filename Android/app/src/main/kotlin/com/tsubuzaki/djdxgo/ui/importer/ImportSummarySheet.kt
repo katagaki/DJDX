@@ -53,6 +53,7 @@ import com.tsubuzaki.djdxgo.ui.games.ClearTypeLabel
 import com.tsubuzaki.djdxgo.ui.games.GradientScoreText
 import com.tsubuzaki.djdxgo.ui.games.PolarisChordGradeText
 import com.tsubuzaki.djdxgo.ui.games.SDVXGradeText
+import com.tsubuzaki.djdxgo.ui.iidx.IIDXScoreText
 import com.tsubuzaki.djdxgo.ui.theme.GameFontWidth
 import com.tsubuzaki.djdxgo.ui.theme.LineSize
 import com.tsubuzaki.djdxgo.ui.theme.gameFont
@@ -345,13 +346,7 @@ private fun scoreString(game: Game, value: Int): String = when (game) {
 private fun ScoreValue(game: Game, score: Int) {
     val text = scoreString(game, score)
     when (game) {
-        Game.IIDX_ARCADE -> OutlinedText(
-            text = text,
-            style = scoreline(LineSize.caption),
-            fill = IIDXColors.scoreColor,
-            outline = IIDXColors.scoreOutlineColor,
-            outlineWidth = 0.3.dp
-        )
+        Game.IIDX_ARCADE -> IIDXScoreText(score)
         Game.SOUND_VOLTEX -> OutlinedText(
             text = text,
             style = scoreline(LineSize.caption),

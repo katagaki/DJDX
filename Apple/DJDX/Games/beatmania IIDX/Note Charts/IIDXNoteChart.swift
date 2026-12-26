@@ -33,7 +33,6 @@ struct IIDXNoteChart: Sendable, Equatable {
     let declaredNoteCount: Int
 
     var isVerified: Bool { noteCount == declaredNoteCount }
-    var laneCount: Int { playType == .double ? 16 : 8 }
     var endTick: Double { measures.last.map { $0.tick + $0.length } ?? 0.0 }
     var duration: Double { time(atTick: endTick) }
 
@@ -51,9 +50,5 @@ struct IIDXNoteChart: Sendable, Equatable {
     func tick(atTime time: Double) -> Double {
         let tempo = tempos.last { $0.time <= time } ?? tempos[0]
         return tempo.tick + (time - tempo.time) * Self.ticksPerBeat * tempo.bpm / 60.0
-    }
-
-    func measure(atTick tick: Double) -> Measure? {
-        measures.last { $0.tick <= tick } ?? measures.first
     }
 }

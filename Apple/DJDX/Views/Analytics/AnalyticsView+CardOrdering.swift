@@ -232,7 +232,6 @@ extension View {
         isVisible: Bool,
         isEditing: Bool,
         seed: Int,
-        cornerRadius: CGFloat = 20.0,
         onToggle: @escaping () -> Void
     ) -> some View {
         self
@@ -248,7 +247,7 @@ extension View {
             .overlay {
                 if isEditing {
                     Color.white.opacity(0.001)
-                        .contentShape(.rect(cornerRadius: cornerRadius))
+                        .contentShape(.rect(cornerRadius: 20.0))
                         .onTapGesture { onToggle() }
                 }
             }

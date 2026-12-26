@@ -238,8 +238,7 @@ fun CountTile(
     railColor: Color?,
     modifier: Modifier = Modifier,
     railBrush: Brush? = null,
-    onClick: (() -> Unit)? = null,
-    titleContent: (@Composable () -> Unit)? = null
+    onClick: (() -> Unit)? = null
 ) {
     RailCard(modifier = modifier, railColor = railColor, railBrush = railBrush, onClick = onClick) {
         Column(
@@ -257,7 +256,7 @@ fun CountTile(
                 maxLines = 1,
                 softWrap = false
             )
-            if (titleContent != null) titleContent() else CardLabel(title)
+            CardLabel(title)
         }
     }
 }
@@ -266,9 +265,9 @@ class StackedBreakdownItem(
     val label: String,
     val value: Int,
     val brush: Brush,
-    val labelContent: (@Composable () -> Unit)? = null
+    val labelContent: @Composable () -> Unit
 ) {
-    constructor(label: String, value: Int, color: Color, labelContent: (@Composable () -> Unit)? = null) :
+    constructor(label: String, value: Int, color: Color, labelContent: @Composable () -> Unit) :
         this(label, value, SolidColor(color), labelContent)
 }
 
@@ -314,17 +313,7 @@ fun StackedBreakdownBar(items: List<StackedBreakdownItem>, modifier: Modifier = 
                                 .background(item.brush)
                         )
                         Box(modifier = Modifier.weight(1f)) {
-                            if (item.labelContent != null) {
-                                item.labelContent.invoke()
-                            } else {
-                                Text(
-                                    text = item.label,
-                                    style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            item.labelContent()
                         }
                         Text(
                             text = item.value.toString(),

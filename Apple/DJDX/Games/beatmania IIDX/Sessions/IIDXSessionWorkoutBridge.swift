@@ -24,7 +24,6 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
     let healthStore = HKHealthStore()
     let database = IIDXPlaySessionsDatabase.shared
     private var activeSessionID: String?
-    private var workoutStart: Date?
     private var sessionClock: SessionElapsedClock?
     private static let sessionClockKey = "Sessions.ElapsedClock"
     private var watchWorkoutConfirmed = false
@@ -38,8 +37,6 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
         set { UserDefaults.standard.set(newValue, forKey: "Sessions.PendingWatchCommands") }
     }
 
-    var isEnabled: Bool { true }
-
     var isSessionActive: Bool { activeSessionID != nil }
 
     override private init() {
@@ -49,8 +46,6 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
             WCSession.default.activate()
         }
     }
-
-    func activate() {}
 
     func requestAuthorization() async -> Bool {
         guard HKHealthStore.isHealthDataAvailable() else { return false }
@@ -68,7 +63,7 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
     }
 
     func heartRateRange(ending date: Date, window: TimeInterval = 60.0) async -> (min: Int, max: Int)? {
-        guard isEnabled, HKHealthStore.isHealthDataAvailable() else { return nil }
+        guard HKHealthStore.isHealthDataAvailable() else { return nil }
         let heartRateType = HKQuantityType(.heartRate)
         let predicate = HKQuery.predicateForSamples(
             withStart: date.addingTimeInterval(-window),
@@ -97,7 +92,7 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
     }
 
     func heartRateSamples(from start: Date, to end: Date) async -> [(date: Date, bpm: Int)] {
-        guard isEnabled, HKHealthStore.isHealthDataAvailable(), end > start else { return [] }
+        guard HKHealthStore.isHealthDataAvailable(), end > start else { return [] }
         let heartRateType = HKQuantityType(.heartRate)
         let predicate = HKQuery.predicateForSamples(
             withStart: start,
@@ -126,7 +121,6 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
     func startWorkout(session: IIDXPlaySession) {
         let isResuming = activeSessionID == session.id
         activeSessionID = session.id
-        workoutStart = session.startDate
         if !isResuming || sessionClock == nil { restoreSessionClock(for: session) }
         watchWorkoutConfirmed = isResuming ? watchWorkoutConfirmed : false
         if !isResuming {
@@ -134,10 +128,8 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
             activeCalories = 0
             Task { _ = await requestAuthorization() }
         }
-        isWorkoutActive = isEnabled
-        if isEnabled {
-            if !watchWorkoutConfirmed { retryWatchWorkout() }
-        }
+        isWorkoutActive = true
+        if !watchWorkoutConfirmed { retryWatchWorkout() }
     }
 
     private func sendStartCommand(session: IIDXPlaySession) {
@@ -196,9 +188,8 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
         guard let session = database.activeSession(), session.isActive else { return }
         if activeSessionID == nil {
             activeSessionID = session.id
-            workoutStart = session.startDate
             restoreSessionClock(for: session)
-            isWorkoutActive = isEnabled
+            isWorkoutActive = true
         }
         if isWorkoutActive {
             send(["command": "requestWorkoutState", "sessionID": session.id])
@@ -207,7 +198,7 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
     }
 
     func retryWatchWorkout() {
-        guard isEnabled, let activeSessionID,
+        guard let activeSessionID,
               let session = database.session(id: activeSessionID), session.isActive else { return }
         beginWatchStartAttempt()
         pendingLaunchSessionID = activeSessionID
@@ -232,7 +223,7 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
 
     private func launchWatchApp() {
         guard let sessionID = pendingLaunchSessionID, sessionID == activeSessionID,
-              isEnabled, let session = database.session(id: sessionID), session.isActive else { return }
+              let session = database.session(id: sessionID), session.isActive else { return }
         let connectivity = WCSession.default
         // Activation is asynchronous. Keep the launch pending until its delegate callback.
         guard connectivity.activationState == .activated else { return }
@@ -272,7 +263,7 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
 
     fileprivate func watchSessionSnapshot(retry: Bool, remoteSessionID: String?,
                                           remoteClock: SessionElapsedClock?) -> [String: Any] {
-        guard isEnabled, let session = database.activeSession(), session.isActive else {
+        guard let session = database.activeSession(), session.isActive else {
             return ["active": false]
         }
         adoptSessionIfNeeded(session.id)
@@ -306,16 +297,12 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
 
     func endWorkout(session: IIDXPlaySession) {
         let wasTracking = activeSessionID == session.id
-        if isEnabled || wasTracking {
-            cancelQueuedTransfers(sessionID: session.id)
-            send(["command": "end", "sessionID": session.id])
-        }
-        if isEnabled {
-            resolveWorkoutRecord(
-                for: session,
-                watchConfirmed: wasTracking && watchWorkoutConfirmed
-            )
-        }
+        cancelQueuedTransfers(sessionID: session.id)
+        send(["command": "end", "sessionID": session.id])
+        resolveWorkoutRecord(
+            for: session,
+            watchConfirmed: wasTracking && watchWorkoutConfirmed
+        )
         rearmedSessionIDs.remove(session.id)
         guard wasTracking else { return }
         startTimeout?.cancel()
@@ -326,7 +313,6 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
         isWorkoutActive = false
         isPaused = false
         activeSessionID = nil
-        workoutStart = nil
         sessionClock = nil
         UserDefaults.standard.removeObject(forKey: Self.sessionClockKey)
         runningStart = nil
@@ -425,7 +411,7 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
             "spRadar": radarValues(prefix: "NotesRadar.SP", defaults: shared) ?? [],
             "dpRadar": radarValues(prefix: "NotesRadar.DP", defaults: shared) ?? [],
             "qpro": watchQproImageData() ?? Data(),
-            "healthKitEnabled": isEnabled,
+            "healthKitEnabled": true,
             "ts": Date.now.timeIntervalSince1970
         ]
         try? connectivity.updateApplicationContext(context)
@@ -462,7 +448,6 @@ final class IIDXSessionWorkoutBridge: NSObject, ObservableObject {
         guard activeSessionID == nil,
               let session = database.session(id: sessionID), session.isActive else { return }
         activeSessionID = sessionID
-        workoutStart = session.startDate
         restoreSessionClock(for: session)
         isWorkoutActive = true
     }
@@ -689,8 +674,7 @@ extension IIDXSessionWorkoutBridge: WCSessionDelegate {
                              activationDidCompleteWith activationState: WCSessionActivationState,
                              error: Error?) {
         guard activationState == .activated else { return }
-        nonisolated(unsafe) let bridge = self
-        Task { @MainActor in bridge.connectivityActivated() }
+        Task { @MainActor in self.connectivityActivated() }
     }
 
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
@@ -734,7 +718,6 @@ extension IIDXSessionWorkoutBridge: WCSessionDelegate {
 
     private nonisolated func route(_ message: [String: Any]) {
         let sessionID = message["sessionID"] as? String ?? ""
-        nonisolated(unsafe) let bridge = self
         if let command = message["command"] as? String {
             routeCommand(command, sessionID: sessionID, message: message)
             return
@@ -743,21 +726,21 @@ extension IIDXSessionWorkoutBridge: WCSessionDelegate {
             let uuid = message["workoutUUID"] as? String
             let attempt = message["startAttemptID"] as? String
             Task { @MainActor in
-                if uuid == nil, sessionID == bridge.activeSessionID,
-                   !bridge.matchesWatchAttempt(attempt, sessionID: sessionID) { return }
-                bridge.applyWorkoutFinished(sessionID: sessionID, uuid: uuid)
+                if uuid == nil, sessionID == self.activeSessionID,
+                   !self.matchesWatchAttempt(attempt, sessionID: sessionID) { return }
+                self.applyWorkoutFinished(sessionID: sessionID, uuid: uuid)
             }
             return
         }
         if let uuid = message["workoutUUID"] as? String {
-            Task { @MainActor in bridge.storeWorkoutUUID(uuid, sessionID: sessionID) }
+            Task { @MainActor in self.storeWorkoutUUID(uuid, sessionID: sessionID) }
             return
         }
         let heartRate = message["heartRate"] as? Int
         let activeCalories = message["activeCalories"] as? Int
         if heartRate != nil || activeCalories != nil {
             Task { @MainActor in
-                bridge.ingestMetrics(heartRate: heartRate, activeCalories: activeCalories, sessionID: sessionID)
+                self.ingestMetrics(heartRate: heartRate, activeCalories: activeCalories, sessionID: sessionID)
             }
         }
     }
@@ -779,19 +762,18 @@ extension IIDXSessionWorkoutBridge: WCSessionDelegate {
     private nonisolated func routeCommand(_ command: String,
                                           sessionID: String,
                                           message: [String: Any]) {
-        nonisolated(unsafe) let bridge = self
         switch command {
         case "requestProfile":
             Task { @MainActor in
-                bridge.syncProfileToWatch()
-                bridge.resendStartIfActive()
+                self.syncProfileToWatch()
+                self.resendStartIfActive()
             }
         case "startSession":
             let requestedID = sessionID.isEmpty ? nil : sessionID
             let start = message["start"] as? Double
-            Task { @MainActor in bridge.handleRemoteStart(sessionID: requestedID, start: start) }
+            Task { @MainActor in self.handleRemoteStart(sessionID: requestedID, start: start) }
         case "endSession":
-            Task { @MainActor in bridge.handleRemoteEnd(sessionID: sessionID) }
+            Task { @MainActor in self.handleRemoteEnd(sessionID: sessionID) }
         case "workoutFailed", "workoutStarted":
             routeWorkoutAcknowledgement(command, sessionID: sessionID, message: message)
         case "workoutState":
@@ -800,12 +782,12 @@ extension IIDXSessionWorkoutBridge: WCSessionDelegate {
             let running = message["running"] as? Bool ?? true
             let attempt = message["startAttemptID"] as? String
             Task { @MainActor in
-                guard bridge.matchesWatchAttempt(attempt, sessionID: sessionID) else { return }
+                guard self.matchesWatchAttempt(attempt, sessionID: sessionID) else { return }
                 guard running else {
-                    bridge.applyWatchWorkoutStopped(sessionID: sessionID)
+                    self.applyWatchWorkoutStopped(sessionID: sessionID)
                     return
                 }
-                bridge.applyWorkoutState(
+                self.applyWorkoutState(
                     sessionID: sessionID, paused: paused, clock: clock
                 )
             }

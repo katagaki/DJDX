@@ -137,6 +137,12 @@ struct ActiveSessionView: View {
                 return Alert(title: Text("Sessions.Photos.Saved"), dismissButton: .default(Text("Shared.OK")))
             case .failed:
                 return Alert(title: Text("Sessions.Photos.Failed"), dismissButton: .default(Text("Shared.OK")))
+            case .importFailed:
+                return Alert(
+                    title: Text("Sessions.Photos.ImportFailed.Title"),
+                    message: Text("Sessions.Photos.ImportFailed.Message"),
+                    dismissButton: .default(Text("Shared.OK"))
+                )
             case .denied:
                 return Alert(
                     title: Text("Sessions.Photos.Denied.Title"),
@@ -334,19 +340,21 @@ struct ActiveSessionView: View {
 
     private func importPicked(_ items: [PhotosPickerItem]) {
         Task {
+            var didFail = false
             for item in items {
                 if let data = try? await item.loadTransferable(type: Data.self) {
-                    await MainActor.run {
-                        store.capture(data, source: .picker)
-                    }
+                    store.capture(data, source: .picker)
+                } else {
+                    didFail = true
                 }
             }
-            await MainActor.run { pickerItems = [] }
+            pickerItems = []
+            if didFail { photoAlert = .importFailed }
         }
     }
 
     private enum PhotoExportAlert: Int, Identifiable {
-        case saved, denied, failed
+        case saved, denied, failed, importFailed
         var id: Int { rawValue }
     }
 

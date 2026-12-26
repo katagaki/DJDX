@@ -6,93 +6,144 @@ extension ICloudBackupManager {
 
     static let imagesFolderName = "Images"
 
-    private static var imagesManifestURL: URL? {
+    static var imagesManifestURL: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent("ICloudBackupImagesManifest.json")
     }
 
-    static func syncSessionImages(to backupFolder: URL, using fileManager: FileManager) throws -> Int {
-        let sourceURL = sessionImagesURL
+    static func syncSessionImages(
+        to backupFolder: URL,
+        using fileManager: FileManager,
+        sourceURL: URL = sessionImagesURL,
+        manifestURL: URL? = imagesManifestURL
+    ) throws -> Int {
         guard fileManager.fileExists(atPath: sourceURL.path) else { return 0 }
         let destination = backupFolder.appendingPathComponent(imagesFolderName, isDirectory: true)
         try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
 
-        let local = imageSignatures(at: sourceURL, using: fileManager)
-        var manifest = loadImagesManifest()
-        manifest = manifest.filter { local[$0.key] != nil }
-        defer { saveImagesManifest(manifest) }
+        let local = try imageSignatures(at: sourceURL, using: fileManager)
+        var manifest = loadImagesManifest(from: manifestURL)
+        let deletedNames = Set(manifest.keys).subtracting(local.keys)
+        defer { saveImagesManifest(manifest, to: manifestURL) }
 
         var changes = 0
         for (name, signature) in local where manifest[name] != signature {
             try Task.checkCancellation()
             let target = destination.appendingPathComponent(name)
-            try? fileManager.removeItem(at: target)
+            if fileManager.fileExists(atPath: target.path) {
+                try fileManager.removeItem(at: target)
+            }
             try fileManager.copyItem(at: sourceURL.appendingPathComponent(name), to: target)
             manifest[name] = signature
             changes += 1
         }
 
-        let remoteItems = (try? fileManager.contentsOfDirectory(
+        let remoteItems = try fileManager.contentsOfDirectory(
             at: destination, includingPropertiesForKeys: nil
-        )) ?? []
+        )
+        var remoteNames: Set<String> = []
         for item in remoteItems {
-            guard let name = cloudItemName(item.lastPathComponent), local[name] == nil else { continue }
-            try? fileManager.removeItem(at: item)
-            changes += 1
+            guard let name = cloudItemName(item.lastPathComponent) else { continue }
+            if deletedNames.contains(name) {
+                try fileManager.removeItem(at: item)
+                manifest.removeValue(forKey: name)
+                changes += 1
+            } else {
+                remoteNames.insert(name)
+            }
+        }
+        for name in deletedNames where !remoteNames.contains(name) {
+            manifest.removeValue(forKey: name)
         }
 
-        let legacyArchiveURL = backupFolder.appendingPathComponent(imagesArchiveName)
-        if fileManager.fileExists(atPath: legacyArchiveURL.path) {
-            try? fileManager.removeItem(at: legacyArchiveURL)
-        }
+        removeLegacyImagesArchiveIfMigrated(
+            in: backupFolder,
+            remoteImageNames: remoteNames,
+            using: fileManager
+        )
         UserDefaults.standard.removeObject(forKey: imagesManifestKey)
         return changes
     }
 
-    static func restoreSessionImages(
-        from backupFolder: URL,
-        to containerURL: URL,
+    private static func removeLegacyImagesArchiveIfMigrated(
+        in backupFolder: URL,
+        remoteImageNames: Set<String>,
         using fileManager: FileManager
-    ) async throws {
-        let destination = containerURL
+    ) {
+        let legacyArchiveURL = backupFolder.appendingPathComponent(imagesArchiveName)
+        guard fileManager.fileExists(atPath: legacyArchiveURL.path),
+              isFullyDownloaded(legacyArchiveURL),
+              let legacyNames = try? ZipArchive.entryFileNames(in: legacyArchiveURL),
+              legacyNames.isSubset(of: remoteImageNames) else {
+            return
+        }
+        try? fileManager.removeItem(at: legacyArchiveURL)
+    }
+
+    static func stageSessionImages(
+        from backupFolder: URL,
+        to stagedContainerURL: URL,
+        using fileManager: FileManager,
+        ensureDownloaded: @escaping @Sendable (URL, TimeInterval) async -> Bool = ensureDownloaded
+    ) async throws -> [String: String] {
+        let destination = stagedContainerURL
             .appendingPathComponent("Sessions", isDirectory: true)
             .appendingPathComponent("Images", isDirectory: true)
-        let folder = backupFolder.appendingPathComponent(imagesFolderName, isDirectory: true)
-        let names = ((try? fileManager.contentsOfDirectory(
-            at: folder, includingPropertiesForKeys: nil
-        )) ?? []).compactMap { cloudItemName($0.lastPathComponent) }
 
-        if names.isEmpty {
+        let backupItems = try fileManager.contentsOfDirectory(
+            at: backupFolder, includingPropertiesForKeys: nil
+        )
+        let hasLegacyArchive = backupItems.contains {
+            cloudItemName($0.lastPathComponent) == imagesArchiveName
+        }
+        if hasLegacyArchive {
             try await restoreLegacyImagesArchive(
-                from: backupFolder, to: destination, using: fileManager
+                from: backupFolder,
+                to: destination,
+                using: fileManager,
+                ensureDownloaded: ensureDownloaded
             )
-        } else {
-            try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
-            for name in names {
-                try? fileManager.startDownloadingUbiquitousItem(at: folder.appendingPathComponent(name))
-            }
-            let deadline = Date.now.addingTimeInterval(1800.0)
-            for name in names {
-                let source = folder.appendingPathComponent(name)
-                guard await ensureDownloaded(source, timeout: max(1.0, deadline.timeIntervalSinceNow)) else {
-                    throw BackupError.downloadTimedOut
+        }
+
+        let folder = backupFolder.appendingPathComponent(imagesFolderName, isDirectory: true)
+        if fileManager.fileExists(atPath: folder.path) {
+            let folderItems = try fileManager.contentsOfDirectory(
+                at: folder, includingPropertiesForKeys: nil
+            )
+            let names = Array(Set(folderItems.compactMap { cloudItemName($0.lastPathComponent) })).sorted()
+            if !names.isEmpty {
+                try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
+                for name in names {
+                    try? fileManager.startDownloadingUbiquitousItem(at: folder.appendingPathComponent(name))
                 }
-                let target = destination.appendingPathComponent(name)
-                try? fileManager.removeItem(at: target)
-                try fileManager.copyItem(at: source, to: target)
+                let deadline = Date.now.addingTimeInterval(1800.0)
+                for name in names {
+                    try Task.checkCancellation()
+                    let source = folder.appendingPathComponent(name)
+                    guard await ensureDownloaded(source, max(1.0, deadline.timeIntervalSinceNow)) else {
+                        throw BackupError.downloadTimedOut
+                    }
+                    let target = destination.appendingPathComponent(name)
+                    if fileManager.fileExists(atPath: target.path) {
+                        try fileManager.removeItem(at: target)
+                    }
+                    try fileManager.copyItem(at: source, to: target)
+                }
             }
         }
-        saveImagesManifest(imageSignatures(at: destination, using: fileManager))
+
+        guard fileManager.fileExists(atPath: destination.path) else { return [:] }
+        return try imageSignatures(at: destination, using: fileManager)
     }
 
     private static func restoreLegacyImagesArchive(
         from backupFolder: URL,
         to destination: URL,
-        using fileManager: FileManager
+        using fileManager: FileManager,
+        ensureDownloaded: @escaping @Sendable (URL, TimeInterval) async -> Bool
     ) async throws {
         let archiveURL = backupFolder.appendingPathComponent(imagesArchiveName)
-        guard fileManager.fileExists(atPath: archiveURL.path) else { return }
-        guard await ensureDownloaded(archiveURL, timeout: 600.0) else {
+        guard await ensureDownloaded(archiveURL, 600.0) else {
             throw BackupError.downloadTimedOut
         }
 
@@ -116,18 +167,20 @@ extension ICloudBackupManager {
 
     // MARK: Manifest
 
-    private static func imageSignatures(at directory: URL, using fileManager: FileManager) -> [String: String] {
+    private static func imageSignatures(at directory: URL, using fileManager: FileManager) throws -> [String: String] {
         let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
-        guard let items = try? fileManager.contentsOfDirectory(
+        let items = try fileManager.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles]
-        ) else { return [:] }
+        )
         var signatures: [String: String] = [:]
         for item in items {
-            guard let values = try? item.resourceValues(forKeys: Set(keys)),
-                  values.isRegularFile == true else { continue }
-            let size = values.fileSize ?? 0
-            let modified = Int(values.contentModificationDate?.timeIntervalSince1970 ?? 0)
-            signatures[item.lastPathComponent] = "\(size):\(modified)"
+            let values = try item.resourceValues(forKeys: Set(keys))
+            guard values.isRegularFile == true else { continue }
+            guard let size = values.fileSize,
+                  let modified = values.contentModificationDate else {
+                throw BackupError.imageMetadataUnavailable
+            }
+            signatures[item.lastPathComponent] = "\(size):\(Int(modified.timeIntervalSince1970))"
         }
         return signatures
     }
@@ -139,8 +192,8 @@ extension ICloudBackupManager {
         return fileName.hasPrefix(".") ? nil : fileName
     }
 
-    private static func loadImagesManifest() -> [String: String] {
-        guard let url = imagesManifestURL,
+    private static func loadImagesManifest(from manifestURL: URL?) -> [String: String] {
+        guard let url = manifestURL,
               let data = try? Data(contentsOf: url),
               let manifest = try? JSONDecoder().decode([String: String].self, from: data) else {
             return [:]
@@ -148,8 +201,8 @@ extension ICloudBackupManager {
         return manifest
     }
 
-    private static func saveImagesManifest(_ manifest: [String: String]) {
-        guard let url = imagesManifestURL,
+    static func saveImagesManifest(_ manifest: [String: String], to manifestURL: URL?) {
+        guard let url = manifestURL,
               let data = try? JSONEncoder().encode(manifest) else { return }
         try? FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true

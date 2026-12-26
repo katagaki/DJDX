@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod data;
@@ -20,7 +19,6 @@ fn main() {
 
     gpui_kit::application().with_assets(ui::theme::AppAssets).run(move |cx| {
         gpui_kit::init(cx);
-        cx.text_system().add_fonts(ui::glyphs::font_bytes()).ok();
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(1280.0), px(820.0)), cx))),
             titlebar: Some(TitlebarOptions { title: Some("DJDX".into()), appears_transparent: true, traffic_light_position: None }),

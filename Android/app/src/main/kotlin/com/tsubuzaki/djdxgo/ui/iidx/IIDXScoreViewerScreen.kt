@@ -1,5 +1,6 @@
 package com.tsubuzaki.djdxgo.ui.iidx
 
+import com.tsubuzaki.djdxgo.ui.games.youTubeSearchURL
 import com.tsubuzaki.djdxgo.ui.theme.GameFontWidth
 import com.tsubuzaki.djdxgo.ui.theme.gameFont
 import com.tsubuzaki.djdxgo.ui.common.HistoryGuide
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Article
 import androidx.compose.material.icons.outlined.SmartDisplay
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -79,7 +79,6 @@ import com.tsubuzaki.djdxgo.ui.games.ViewerWithSelector
 import com.tsubuzaki.djdxgo.ui.theme.IIDXColors
 import com.tsubuzaki.djdxgo.ui.theme.Palette
 import com.tsubuzaki.djdxgo.ui.theme.RadarColors
-import java.net.URLEncoder
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -88,7 +87,6 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IIDXScoreViewerScreen(
     container: AppContainer,
@@ -114,8 +112,15 @@ fun IIDXScoreViewerScreen(
 
     LaunchedEffect(title, playType, dateEpoch) {
         withContext(Dispatchers.IO) {
-            val loaded = container.iidxRepository.songRecords(dateEpoch, playTypeEnum)
-                .firstOrNull { it.title == title }
+            val playedRecords = container.iidxRepository.songRecords(dateEpoch, playTypeEnum)
+            val loaded = playedRecords.firstOrNull { it.title == title }
+                ?: unplayedIIDXCatalogRecords(
+                    playType = playTypeEnum,
+                    playedRecords = playedRecords,
+                    wikiSongs = container.externalDataDao.allIIDXSongs(),
+                    chartViewerCharts = container.externalDataDao.allTextageChartViewerCharts(),
+                    textageCharts = container.externalDataDao.allTextageCharts()
+                ).firstOrNull { it.title == title }
             val titleCompact = title.compact
             val loadedSong = container.externalDataDao.iidxSong(titleCompact)
             val loadedTextage = container.externalDataDao.textageChartViewerChart(titleCompact)
@@ -491,11 +496,12 @@ private fun ScoreSection(
                 icon = Icons.Outlined.SmartDisplay,
                 label = stringResource(R.string.scores_viewer_youtube)
             ) {
-                val query = URLEncoder.encode("IIDX ${playTypeEnum.code}${level.code} $title", "UTF-8")
                 context.startActivity(
                     android.content.Intent(
                         android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse("https://www.youtube.com/results?search_query=$query")
+                        android.net.Uri.parse(
+                            youTubeSearchURL("IIDX ${playTypeEnum.code}${level.code} $title")
+                        )
                     )
                 )
             }

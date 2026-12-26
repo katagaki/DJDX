@@ -21,7 +21,7 @@ extension UnifiedView {
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
                 SessionsView(store: sessionStore, game: .soundVoltex)
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
-                SDVXSuggestionsSection(model: sdvxAnalyticsModel, analyticsNamespace: sdvxAnalyticsNamespace)
+                SDVXSuggestionsSection(model: sdvxAnalyticsModel)
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
             }
         }

@@ -8,8 +8,6 @@ enum Zoom {
     static func clamp(_ z: CGFloat) -> CGFloat { Swift.min(Swift.max(z, min), max) }
 }
 
-// Floating zoom bar: out / percentage / in / reset. Drives the same `zoom`
-// (committed) and `pan` state the image views feed into EditorGeometry.
 struct ZoomControls: View {
     @Binding var zoom: CGFloat
     @Binding var pan: CGSize

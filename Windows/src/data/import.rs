@@ -73,8 +73,35 @@ fn parse_last_play(value: &str) -> Option<i64> {
     Local.from_local_datetime(&parsed).earliest().map(|date| date.timestamp())
 }
 
+const REQUIRED_IIDX_HEADERS: [&str; 7] = [
+    "タイトル",
+    "NORMAL スコア",
+    "NORMAL クリアタイプ",
+    "HYPER スコア",
+    "HYPER クリアタイプ",
+    "ANOTHER スコア",
+    "ANOTHER クリアタイプ",
+];
+
+const REQUIRED_IIDX_SCORE_LEVELS: [&str; 3] = ["NORMAL", "HYPER", "ANOTHER"];
+
+const REQUIRED_TOWER_HEADERS: [&str; 3] = ["プレー日", "鍵盤", "スクラッチ"];
+
+const REQUIRED_SDVX_HEADERS: [&str; 5] = ["楽曲名", "難易度", "楽曲レベル", "クリアランク", "ハイスコア"];
+
+fn has_headers(headers: &std::collections::HashSet<String>, required: &[&str]) -> bool {
+    required.iter().all(|header| headers.contains(*header))
+}
+
 fn iidx_record(row: &Row, play_type: PlayType) -> Option<IidxRecord> {
-    let title = row.get("タイトル")?.clone();
+    let title = row.get("タイトル").filter(|value| !value.is_empty())?.clone();
+    for level in REQUIRED_IIDX_SCORE_LEVELS {
+        let score = row.get(&format!("{level} スコア")).and_then(|value| value.parse::<i32>().ok())?;
+        if score < 0 {
+            return None;
+        }
+        row.get(&format!("{level} クリアタイプ")).filter(|value| !value.is_empty())?;
+    }
     let play_count = match row.get("プレー回数") {
         Some(value) => value.parse().unwrap_or(0),
         None => IidxLevel::ALL.iter().map(|level| csv::int(row, &format!("{} プレー回数", level.name()))).sum(),
@@ -115,24 +142,31 @@ fn iidx_record(row: &Row, play_type: PlayType) -> Option<IidxRecord> {
 }
 
 pub fn is_iidx_csv(csv: &str) -> bool {
-    csv.contains("タイトル") && csv.contains("クリアタイプ")
+    has_headers(&csv::parse(csv).headers, &REQUIRED_IIDX_HEADERS)
 }
 
 pub fn is_tower_csv(csv: &str) -> bool {
-    csv.contains("プレー日") && csv.contains("鍵盤")
+    has_headers(&csv::parse(csv).headers, &REQUIRED_TOWER_HEADERS)
 }
 
 pub fn is_sdvx_csv(csv: &str) -> bool {
-    csv.contains("楽曲名")
+    has_headers(&csv::parse(csv).headers, &REQUIRED_SDVX_HEADERS)
+}
+
+pub fn valid_iidx_records(csv: &str, play_type: PlayType) -> Vec<IidxRecord> {
+    let parsed = csv::parse(csv);
+    if !has_headers(&parsed.headers, &REQUIRED_IIDX_HEADERS) {
+        return Vec::new();
+    }
+    parsed.rows.iter().filter_map(|row| iidx_record(row, play_type)).collect()
 }
 
 pub fn import_iidx_csv(game: Game, csv: &str, import_date: i64, play_type: PlayType, version: i32) -> usize {
-    let rows = csv::keyed_rows(csv);
-    if rows.is_empty() {
+    let mut records = valid_iidx_records(csv, play_type);
+    if records.is_empty() {
         return 0;
     }
     let lookup = (game == Game::IidxInfinitas).then(ChartLookup::load);
-    let mut records: Vec<IidxRecord> = rows.iter().filter_map(|row| iidx_record(row, play_type)).collect();
     if let Some(lookup) = &lookup {
         for record in &mut records {
             lookup.enrich(record, play_type);
@@ -142,10 +176,9 @@ pub fn import_iidx_csv(game: Game, csv: &str, import_date: i64, play_type: PlayT
     let mut connection = db::conn();
     let Ok(transaction) = connection.transaction() else { return 0 };
     let Ok(group_id) = db::iidx_prepare_group(&transaction, game, import_date, play_type, version) else { return 0 };
-    if db::iidx_insert_records(&transaction, &group_id, &records).is_err() {
+    if db::iidx_insert_records(&transaction, &group_id, &records).is_err() || transaction.commit().is_err() {
         return 0;
     }
-    transaction.commit().ok();
     records.len()
 }
 
@@ -162,56 +195,71 @@ pub fn refresh_infinitas_chart_data() {
             }
             let mut connection = db::conn();
             let Ok(transaction) = connection.transaction() else { continue };
-            transaction
+            let replaced = transaction
                 .execute(
                     "DELETE FROM iidx_song_record WHERE group_id = ?1 AND play_type = ?2",
                     rusqlite::params![group.id, play_type.value()],
                 )
-                .ok();
-            db::iidx_insert_records(&transaction, &group.id, &records).ok();
-            transaction.commit().ok();
+                .and_then(|_| db::iidx_insert_records(&transaction, &group.id, &records));
+            if replaced.is_ok() {
+                transaction.commit().ok();
+            }
         }
     }
 }
 
-pub fn import_tower_csv(csv: &str) -> usize {
-    let entries: Vec<TowerEntry> = csv::keyed_rows(csv)
+pub fn valid_tower_entries(csv: &str) -> Vec<TowerEntry> {
+    let parsed = csv::parse(csv);
+    if !has_headers(&parsed.headers, &REQUIRED_TOWER_HEADERS) {
+        return Vec::new();
+    }
+    parsed
+        .rows
         .iter()
         .filter_map(|row| {
             let date = NaiveDate::parse_from_str(row.get("プレー日")?, "%Y/%m/%d").ok()?;
-            Some(TowerEntry {
-                play_date: db::start_of_day(date),
-                key_count: row.get("鍵盤")?.parse().ok()?,
-                scratch_count: row.get("スクラッチ")?.parse().ok()?,
-            })
+            let key_count = row.get("鍵盤")?.parse::<i32>().ok().filter(|value| *value >= 0)?;
+            let scratch_count = row.get("スクラッチ")?.parse::<i32>().ok().filter(|value| *value >= 0)?;
+            Some(TowerEntry { play_date: db::start_of_day(date), key_count, scratch_count })
         })
-        .collect();
+        .collect()
+}
+
+pub fn import_tower_csv(csv: &str) -> usize {
+    let entries = valid_tower_entries(csv);
     if entries.is_empty() {
         return 0;
     }
     let mut connection = db::conn();
     let Ok(transaction) = connection.transaction() else { return 0 };
-    db::iidx_replace_tower(&transaction, &entries).ok();
-    transaction.commit().ok();
+    if db::iidx_replace_tower(&transaction, &entries).is_err() || transaction.commit().is_err() {
+        return 0;
+    }
     entries.len()
 }
 
-pub fn import_sdvx_csv(csv: &str, import_date: i64, version: i32) -> usize {
-    if !is_sdvx_csv(csv) {
-        return 0;
+pub fn valid_sdvx_records(csv: &str) -> Vec<SdvxRecord> {
+    let parsed = csv::parse(csv);
+    if !has_headers(&parsed.headers, &REQUIRED_SDVX_HEADERS) {
+        return Vec::new();
     }
-    let records: Vec<SdvxRecord> = csv::keyed_rows(csv)
+    parsed
+        .rows
         .iter()
         .filter_map(|row| {
-            let title = row.get("楽曲名")?.clone();
+            let title = row.get("楽曲名").filter(|value| !value.is_empty())?.clone();
+            let difficulty = row.get("難易度").filter(|value| !value.is_empty())?.clone();
+            let level = row.get("楽曲レベル").filter(|value| !value.is_empty())?.clone();
+            let clear_type = row.get("クリアランク").filter(|value| !value.is_empty())?.clone();
+            let high_score = row.get("ハイスコア").and_then(|value| value.parse::<i32>().ok()).filter(|value| *value >= 0)?;
             Some(SdvxRecord {
                 id: 0,
                 title,
-                difficulty: csv::text(row, "難易度"),
-                level: csv::text(row, "楽曲レベル"),
-                clear_type: csv::text_or(row, "クリアランク", "NO PLAY"),
+                difficulty,
+                level,
+                clear_type,
                 grade: csv::text_or(row, "スコアグレード", "---"),
-                high_score: csv::int(row, "ハイスコア"),
+                high_score,
                 ex_score: csv::int(row, "EXスコア"),
                 play_count: csv::int(row, "プレー回数"),
                 clear_count: csv::int(row, "クリア回数"),
@@ -219,7 +267,11 @@ pub fn import_sdvx_csv(csv: &str, import_date: i64, version: i32) -> usize {
                 perfect_count: csv::int(row, "PERFECT"),
             })
         })
-        .collect();
+        .collect()
+}
+
+pub fn import_sdvx_csv(csv: &str, import_date: i64, version: i32) -> usize {
+    let records = valid_sdvx_records(csv);
     if records.is_empty() {
         return 0;
     }
@@ -229,8 +281,9 @@ pub fn import_sdvx_csv(csv: &str, import_date: i64, version: i32) -> usize {
     else {
         return 0;
     };
-    db::sdvx_insert_records(&transaction, &group_id, &records).ok();
-    transaction.commit().ok();
+    if db::sdvx_insert_records(&transaction, &group_id, &records).is_err() || transaction.commit().is_err() {
+        return 0;
+    }
     records.len()
 }
 
@@ -266,21 +319,36 @@ pub fn import_polaris_json(payload: &str, import_date: i64) -> usize {
     let Ok(rows) = serde_json::from_str::<Vec<PolarisRow>>(payload) else { return 0 };
     let records: Vec<PolarisRecord> = rows
         .into_iter()
-        .filter(|row| !row.title.is_empty())
-        .map(|row| {
+        .filter_map(|row| {
+            if row.title.is_empty()
+                || row.difficulty.is_null()
+                || row.rate.is_null()
+                || row.score.is_null()
+                || row.clear_status.is_null()
+            {
+                return None;
+            }
+            let difficulty_code = loose_int(&row.difficulty);
+            if difficulty_code < 0 {
+                return None;
+            }
+            let difficulty = polaris::difficulty_from_code(difficulty_code);
+            if difficulty.is_empty() {
+                return None;
+            }
             let rate = loose_int(&row.rate);
-            PolarisRecord {
+            Some(PolarisRecord {
                 id: 0,
                 title: row.title,
                 music_id: row.music_id,
                 category: row.category,
-                difficulty: polaris::difficulty_from_code(loose_int(&row.difficulty)).into(),
+                difficulty: difficulty.into(),
                 level: row.level,
                 achievement_rate: if rate > 0 { format!("{:.2}", rate as f64 / 100.0) } else { String::new() },
                 score: loose_int(&row.score) as i32,
                 clear_type: polaris::clear_from_status(loose_int(&row.clear_status)).into(),
                 grade: polaris::grade_for_rate(rate).into(),
-            }
+            })
         })
         .collect();
     if records.is_empty() {
@@ -292,8 +360,9 @@ pub fn import_polaris_json(payload: &str, import_date: i64) -> usize {
     else {
         return 0;
     };
-    db::polaris_insert_records(&transaction, &group_id, &records).ok();
-    transaction.commit().ok();
+    if db::polaris_insert_records(&transaction, &group_id, &records).is_err() || transaction.commit().is_err() {
+        return 0;
+    }
     records.len()
 }
 
@@ -329,20 +398,28 @@ pub fn import_ddr_json(payload: &str, import_date: i64) -> usize {
     let Ok(rows) = serde_json::from_str::<Vec<DdrRow>>(payload) else { return 0 };
     let records: Vec<DdrRecord> = rows
         .into_iter()
-        .filter(|row| !row.song_index.is_empty() && !row.title.is_empty())
-        .map(|row| DdrRecord {
-            id: 0,
-            song_index: row.song_index,
-            title: row.title,
-            style: if row.style == "DOUBLE" { "DOUBLE".into() } else { "SINGLE".into() },
-            difficulty: if ddr::DIFFICULTIES.contains(&row.difficulty.as_str()) { row.difficulty } else { String::new() },
-            level: 0,
-            score: digits(&row.score),
-            rank: stripped_stem(&row.rank, "rank_s_"),
-            clear_kind: stripped_stem(&row.clear_kind, "cl_"),
-            flare_skill: digits(&row.flare_skill),
-            flare_rank: stripped_stem(&row.flare_rank, "flare_"),
-            jacket_path: row.jacket,
+        .filter_map(|row| {
+            if row.song_index.is_empty()
+                || row.title.is_empty()
+                || (row.style != "SINGLE" && row.style != "DOUBLE")
+                || !ddr::DIFFICULTIES.contains(&row.difficulty.as_str())
+            {
+                return None;
+            }
+            Some(DdrRecord {
+                id: 0,
+                song_index: row.song_index,
+                title: row.title,
+                style: row.style,
+                difficulty: row.difficulty,
+                level: 0,
+                score: digits(&row.score),
+                rank: stripped_stem(&row.rank, "rank_s_"),
+                clear_kind: stripped_stem(&row.clear_kind, "cl_"),
+                flare_skill: digits(&row.flare_skill),
+                flare_rank: stripped_stem(&row.flare_rank, "flare_"),
+                jacket_path: row.jacket,
+            })
         })
         .collect();
     if records.is_empty() {
@@ -353,8 +430,9 @@ pub fn import_ddr_json(payload: &str, import_date: i64) -> usize {
     let Ok(group_id) = db::prepare_group(&transaction, "ddr_import_group", "ddr_song_record", import_date, 1) else {
         return 0;
     };
-    db::ddr_insert_records(&transaction, &group_id, &records).ok();
-    transaction.commit().ok();
+    if db::ddr_insert_records(&transaction, &group_id, &records).is_err() || transaction.commit().is_err() {
+        return 0;
+    }
     records.len()
 }
 
@@ -400,5 +478,40 @@ impl DdrMetaIndex {
 
     pub fn metas(&self) -> impl Iterator<Item = &db::DdrSongMeta> {
         self.by_compact.values()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sdvx_csv_requires_score_columns_and_numeric_score() {
+        assert!(!is_sdvx_csv("楽曲名,備考\nSong,Test\n"));
+        assert!(valid_sdvx_records("楽曲名,備考\nSong,Test\n").is_empty());
+        assert!(valid_sdvx_records("楽曲名,難易度,楽曲レベル,クリアランク,ハイスコア\nSong,EXHAUST,16,COMPLETE,bad\n").is_empty());
+        assert!(valid_sdvx_records("楽曲名,難易度,楽曲レベル,クリアランク,ハイスコア\nSong,EXHAUST\n").is_empty());
+
+        let valid = "\u{feff}楽曲名,難易度,楽曲レベル,クリアランク,ハイスコア\nSong,EXHAUST,16,COMPLETE,9500000\n";
+        assert!(is_sdvx_csv(valid));
+        let records = valid_sdvx_records(valid);
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].high_score, 9_500_000);
+    }
+
+    #[test]
+    fn iidx_and_tower_csv_require_score_columns() {
+        assert!(!is_iidx_csv("タイトル,備考\nSong,Test\n"));
+        assert!(valid_iidx_records("タイトル,備考\nSong,Test\n", PlayType::Single).is_empty());
+
+        let header = "タイトル,NORMAL スコア,NORMAL クリアタイプ,HYPER スコア,HYPER クリアタイプ,ANOTHER スコア,ANOTHER クリアタイプ";
+        assert!(valid_iidx_records(&format!("{header}\nSong,bad,CLEAR,0,NO PLAY,0,NO PLAY\n"), PlayType::Single).is_empty());
+        let valid = format!("\u{feff}{header}\nSong,100,CLEAR,200,HARD CLEAR,300,EX HARD CLEAR\n");
+        assert!(is_iidx_csv(&valid));
+        assert_eq!(valid_iidx_records(&valid, PlayType::Single).len(), 1);
+
+        assert!(!is_tower_csv("プレー日,メモ\n2026/01/01,Test\n"));
+        assert!(valid_tower_entries("プレー日,メモ\n2026/01/01,Test\n").is_empty());
+        assert_eq!(valid_tower_entries("プレー日,鍵盤,スクラッチ\n2026/01/01,500,50\n").len(), 1);
     }
 }

@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.tsubuzaki.djdxgo.R
 
-enum class LineWidth { CONDENSED, STANDARD, EXPANDED }
+enum class LineWidth { CONDENSED, STANDARD }
 
 object LineWeight {
     val regular = FontWeight.Normal
@@ -28,21 +28,11 @@ private fun lineFamily(regular: Int, medium: Int, bold: Int, heavy: Int) = FontF
 )
 
 object PlaylineFont {
-    private val families = mapOf(
-        LineWidth.CONDENSED to lineFamily(
-            R.font.playline_condensed_regular, R.font.playline_condensed_medium,
-            R.font.playline_condensed_bold, R.font.playline_condensed_heavy
-        ),
-        LineWidth.STANDARD to lineFamily(
-            R.font.playline_regular, R.font.playline_medium, R.font.playline_bold, R.font.playline_heavy
-        ),
-        LineWidth.EXPANDED to lineFamily(
-            R.font.playline_expanded_regular, R.font.playline_expanded_medium,
-            R.font.playline_expanded_bold, R.font.playline_expanded_heavy
-        )
+    private val family = lineFamily(
+        R.font.playline_regular, R.font.playline_medium, R.font.playline_bold, R.font.playline_heavy
     )
 
-    fun family(width: LineWidth = LineWidth.STANDARD): FontFamily = families.getValue(width)
+    fun family(): FontFamily = family
 }
 
 object ScorelineFont {
@@ -54,31 +44,17 @@ object ScorelineFont {
         LineWidth.STANDARD to lineFamily(
             R.font.scoreline_regular, R.font.scoreline_medium, R.font.scoreline_bold, R.font.scoreline_heavy
         ),
-        LineWidth.EXPANDED to lineFamily(
-            R.font.scoreline_expanded_regular, R.font.scoreline_expanded_medium,
-            R.font.scoreline_expanded_bold, R.font.scoreline_expanded_heavy
-        )
     )
 
     fun family(width: LineWidth = LineWidth.STANDARD): FontFamily = families.getValue(width)
 }
 
 object RadarlineFont {
-    private val families = mapOf(
-        LineWidth.CONDENSED to lineFamily(
-            R.font.radarline_condensed_regular, R.font.radarline_condensed_medium,
-            R.font.radarline_condensed_bold, R.font.radarline_condensed_heavy
-        ),
-        LineWidth.STANDARD to lineFamily(
-            R.font.radarline_regular, R.font.radarline_medium, R.font.radarline_bold, R.font.radarline_heavy
-        ),
-        LineWidth.EXPANDED to lineFamily(
-            R.font.radarline_expanded_regular, R.font.radarline_expanded_medium,
-            R.font.radarline_expanded_bold, R.font.radarline_expanded_heavy
-        )
+    private val family = lineFamily(
+        R.font.radarline_regular, R.font.radarline_medium, R.font.radarline_bold, R.font.radarline_heavy
     )
 
-    fun family(width: LineWidth = LineWidth.STANDARD): FontFamily = families.getValue(width)
+    fun family(): FontFamily = family
 }
 
 val hitlineFamily = FontFamily(Font(R.font.hitline_black, FontWeight.Black))
@@ -98,21 +74,14 @@ object LineSize {
 
 fun playline(
     size: TextUnit = LineSize.caption,
-    weight: FontWeight = LineWeight.heavy,
-    width: LineWidth = LineWidth.STANDARD
-) = TextStyle(fontFamily = PlaylineFont.family(width), fontWeight = weight, fontSize = size)
+    weight: FontWeight = LineWeight.heavy
+) = TextStyle(fontFamily = PlaylineFont.family(), fontWeight = weight, fontSize = size)
 
 fun scoreline(
     size: TextUnit = LineSize.caption,
     weight: FontWeight = LineWeight.heavy,
     width: LineWidth = LineWidth.STANDARD
 ) = TextStyle(fontFamily = ScorelineFont.family(width), fontWeight = weight, fontSize = size)
-
-fun radarline(
-    size: TextUnit = LineSize.caption,
-    weight: FontWeight = LineWeight.heavy,
-    width: LineWidth = LineWidth.STANDARD
-) = TextStyle(fontFamily = RadarlineFont.family(width), fontWeight = weight, fontSize = size)
 
 @Composable
 fun Dp.fixedSp(): TextUnit = with(LocalDensity.current) { toSp() }

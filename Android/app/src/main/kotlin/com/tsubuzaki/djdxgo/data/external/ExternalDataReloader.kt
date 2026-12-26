@@ -13,7 +13,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.jsoup.Jsoup
@@ -173,15 +172,17 @@ class ExternalDataReloader(private val dao: ExternalDataDao) {
         val fileCount = sdvxInSongFileCount()
         val charts = mutableListOf<SDVXInChart>()
         for (fileNumber in 1..fileCount) {
-            runCatching {
-                val slug = fileNumber.toString().padStart(2, '0')
-                val songs = json.parseToJsonElement(
-                    fetchText("https://sdvx.in/sdvx/_/json/songs$slug.json")
-                ).jsonArray
+            val slug = fileNumber.toString().padStart(2, '0')
+            val songs = json.parseToJsonElement(
+                fetchText("https://sdvx.in/sdvx/_/json/songs$slug.json")
+            ).jsonArray
+            val fileCharts = buildList {
                 songs.forEach { element ->
-                    (element as? JsonObject)?.let { charts.addAll(sdvxInCharts(it)) }
+                    (element as? JsonObject)?.let { addAll(sdvxInCharts(it)) }
                 }
             }
+            requireEntries(fileCharts)
+            charts.addAll(fileCharts)
             onProgress(fileNumber / fileCount.toFloat())
         }
         dao.replaceSDVXInCharts(requireEntries(charts.distinctBy { it.titleCompact to it.slot }))
@@ -220,34 +221,23 @@ class ExternalDataReloader(private val dao: ExternalDataDao) {
         }
     }
 
-    private suspend fun reloadWikiIIDX(onProgress: (Float) -> Unit): Int {
-        onProgress(0f)
-        val songs = mutableListOf<IIDXSong>()
-        var levels: Map<String, IIDXWikiLevels> = emptyMap()
-        val latestDocument = runCatching {
-            fetchDocument(IIDXVersionInfo.bemaniWikiLatestVersionPageURL)
-        }.getOrNull()
-        wikiDocumentBody(latestDocument)?.let { documentBody ->
-            val children = documentBody.children()
-            val indexOfHeader = children.indexOfFirst { element ->
-                (element.tagName() == "h3" || element.tagName() == "h4") &&
-                    element.text().contains("総ノーツ数")
-            }
-            if (indexOfHeader >= 0) {
-                songs.addAll(noteCountRows(children.subList(indexOfHeader, children.size)))
-            }
-            levels = levelRows(
-                if (indexOfHeader >= 0) children.subList(0, indexOfHeader) else children
-            )
+    internal fun mergeWikiIIDXDocuments(
+        latestDocument: Document,
+        existingDocument: Document
+    ): List<IIDXSong> {
+        val latestBody = wikiDocumentBody(latestDocument) ?: throw ExternalDataUnavailableException()
+        val children = latestBody.children()
+        val indexOfHeader = children.indexOfFirst { element ->
+            (element.tagName() == "h3" || element.tagName() == "h4") &&
+                element.text().contains("総ノーツ数")
         }
-        onProgress(0.5f)
-        val existingDocument = runCatching {
-            fetchDocument(IIDXVersionInfo.bemaniWikiExistingVersionsPageURL)
-        }.getOrNull()
-        wikiDocumentBody(existingDocument)?.let { documentBody ->
-            songs.addAll(noteCountRows(documentBody.children()))
-        }
-        val merged = songs.map { song ->
+        if (indexOfHeader < 0) throw ExternalDataUnavailableException()
+        val latestSongs = requireEntries(noteCountRows(children.subList(indexOfHeader, children.size)))
+        val levels = levelRows(children.subList(0, indexOfHeader))
+        if (levels.isEmpty()) throw ExternalDataUnavailableException()
+        val existingBody = wikiDocumentBody(existingDocument) ?: throw ExternalDataUnavailableException()
+        val existingSongs = requireEntries(noteCountRows(existingBody.children()))
+        return (latestSongs + existingSongs).map { song ->
             levels[song.titleCompact]?.let { entry ->
                 song.copy(
                     spBeginnerLevel = entry.spBeginner,
@@ -261,8 +251,16 @@ class ExternalDataReloader(private val dao: ExternalDataDao) {
                     dpLeggendariaLevel = entry.dpLeggendaria
                 )
             } ?: song
-        }
-        dao.replaceIIDXSongs(requireEntries(merged.distinctBy { it.titleCompact }))
+        }.distinctBy { it.titleCompact }
+    }
+
+    private suspend fun reloadWikiIIDX(onProgress: (Float) -> Unit): Int {
+        onProgress(0f)
+        val latestDocument = fetchDocument(IIDXVersionInfo.bemaniWikiLatestVersionPageURL)
+        onProgress(0.5f)
+        val existingDocument = fetchDocument(IIDXVersionInfo.bemaniWikiExistingVersionsPageURL)
+        val merged = mergeWikiIIDXDocuments(latestDocument, existingDocument)
+        dao.replaceIIDXSongs(requireEntries(merged))
         onProgress(1f)
         return dao.iidxSongCount()
     }
@@ -353,14 +351,15 @@ class ExternalDataReloader(private val dao: ExternalDataDao) {
         val titles = root["mid"] as? JsonObject ?: throw ExternalDataUnavailableException()
         val entries = mutableListOf<NotesRadarEntry>()
         for ((playType, key) in listOf("SP" to "radar_sp", "DP" to "radar_dp")) {
-            val charts = root[key] as? JsonArray ?: continue
+            val charts = root[key] as? JsonArray ?: throw ExternalDataUnavailableException()
+            val styleEntries = mutableListOf<NotesRadarEntry>()
             for (chartElement in charts) {
                 val chart = chartElement as? JsonArray ?: continue
                 if (chart.size < 10) continue
                 val mid = chart[0].content() ?: continue
                 val title = titles.string(mid) ?: continue
                 val difficulty = chart[1].double()?.toInt() ?: continue
-                entries.add(
+                styleEntries.add(
                     NotesRadarEntry(
                         title = title,
                         titleCompact = title.compact,
@@ -376,6 +375,8 @@ class ExternalDataReloader(private val dao: ExternalDataDao) {
                     )
                 )
             }
+            requireEntries(styleEntries)
+            entries.addAll(styleEntries)
         }
         dao.replaceNotesRadarEntries(
             requireEntries(entries.distinctBy { Triple(it.title, it.playType, it.difficulty) })
@@ -384,19 +385,24 @@ class ExternalDataReloader(private val dao: ExternalDataDao) {
         return dao.notesRadarCount()
     }
 
+    internal fun mergeWikiDDRDocuments(
+        oldDocument: Document,
+        newDocument: Document
+    ): List<DDRSongMeta> {
+        val oldSongs = requireEntries(parseDDRSongs(oldDocument, baseVersion = null))
+        val newSongs = requireEntries(
+            parseDDRSongs(newDocument, baseVersion = DDRVersionInfo.WORLD_VERSION_NUMBER)
+        )
+        return (oldSongs + newSongs).distinctBy { it.titleCompact }
+    }
+
     private suspend fun reloadWikiDDR(onProgress: (Float) -> Unit): Int {
         onProgress(0f)
-        val metas = mutableListOf<DDRSongMeta>()
-        runCatching { fetchDocument(DDRVersionInfo.bemaniWikiOldSongsPageURL) }
-            .getOrNull()
-            ?.let { metas.addAll(parseDDRSongs(it, baseVersion = null)) }
+        val oldDocument = fetchDocument(DDRVersionInfo.bemaniWikiOldSongsPageURL)
         onProgress(0.5f)
-        runCatching { fetchDocument(DDRVersionInfo.bemaniWikiNewSongsPageURL) }
-            .getOrNull()
-            ?.let {
-                metas.addAll(parseDDRSongs(it, baseVersion = DDRVersionInfo.WORLD_VERSION_NUMBER))
-            }
-        dao.replaceDDRSongMetas(requireEntries(metas.distinctBy { it.titleCompact }))
+        val newDocument = fetchDocument(DDRVersionInfo.bemaniWikiNewSongsPageURL)
+        val metas = mergeWikiDDRDocuments(oldDocument, newDocument)
+        dao.replaceDDRSongMetas(requireEntries(metas))
         onProgress(1f)
         return dao.ddrSongMetaCount()
     }
@@ -454,7 +460,7 @@ class ExternalDataReloader(private val dao: ExternalDataDao) {
 
     private fun JsonElement?.double(): Double? {
         val primitive = this as? JsonPrimitive ?: return null
-        return primitive.doubleOrNull ?: primitive.intOrNull?.toDouble()
+        return primitive.doubleOrNull
     }
 
     companion object {

@@ -366,12 +366,7 @@ internal fun IIDXProgressDetail(
     LazyColumn(modifier = modifier, contentPadding = PaddingValues(bottom = 24.dp)) {
         if (points.isEmpty()) {
             item {
-                Text(
-                    text = stringResource(R.string.analytics_no_data),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(24.dp)
-                )
+                NoDataText()
             }
             return@LazyColumn
         }

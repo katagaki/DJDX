@@ -1,4 +1,3 @@
-import Komponents
 import SwiftUI
 
 struct DDRImportView: View {
@@ -6,8 +5,6 @@ struct DDRImportView: View {
     @Environment(\.dismiss) var dismiss
 
     @State var importProgress = ProgressReporter()
-
-    @AppStorage(wrappedValue: DDRVersion.world, "Global.DDR.Version") var ddrVersion: DDRVersion
 
     @State var importPath = NavigationPath()
     @State var importToDate: Date = .now
@@ -60,7 +57,7 @@ struct DDRImportView: View {
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0.0) {
-                bottomBar()
+                WebImportBar(importToDate: $importToDate) { importPath.append(DDRImportPath.web) }
                     .padding(.top, 2.0)
                     .contentShape(.rect)
                     .clipShape(.rect(cornerRadius: 24.0))
@@ -76,7 +73,7 @@ struct DDRImportView: View {
                         importPath = NavigationPath()
                     }
                 },
-                message: { Text(errorMessage(for: autoImportFailedReason ?? .serverError)) }
+                message: { Text((autoImportFailedReason ?? .serverError).message) }
             )
             .onChange(of: didImportSucceed) { _, newValue in
                 if newValue {
@@ -113,38 +110,6 @@ struct DDRImportView: View {
         .progressOverlay(importProgress)
     }
 
-    @ViewBuilder
-    func bottomBar() -> some View {
-        VStack(spacing: 16.0) {
-            HStack(spacing: 8.0) {
-                DatePicker("Calendar.Import.SelectDate",
-                           selection: $importToDate,
-                           in: ...Date.now,
-                           displayedComponents: .date)
-                .datePickerStyle(.compact)
-            }
-            Button {
-                importPath.append(DDRImportPath.web)
-            } label: {
-                VStack(spacing: 8.0) {
-                    Image(systemName: "globe")
-                        .font(.system(size: 24))
-                        .frame(maxHeight: 30.0)
-                    Text(.calendarImportFromWeb)
-                        .fontWeight(.medium)
-                        .font(.subheadline)
-                        .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity)
-                .padding()
-                .background(Color.accent)
-                .foregroundStyle(.white)
-                .adaptiveClipShape()
-            }
-        }
-        .padding(12.0)
-    }
-
     func reloadImportGroups() async {
         importGroups = await fetcher.allImportGroups()
     }
@@ -156,20 +121,7 @@ struct DDRImportView: View {
                 await importer.deleteImportGroup(id: group.id)
             }
             await reloadImportGroups()
-            await MainActor.run {
-                NotificationCenter.default.post(name: .dataImported, object: nil)
-            }
-        }
-    }
-
-    func errorMessage(for reason: ImportFailedReason) -> String {
-        switch reason {
-        case .noPremiumCourse: return NSLocalizedString("Alert.Import.Error.Subtitle.NoPremiumCourse", comment: "")
-        case .noPremiumPass: return NSLocalizedString("Alert.Import.Error.Subtitle.NoPremiumPass", comment: "")
-        case .noEAmusementPass: return NSLocalizedString("Alert.Import.Error.Subtitle.NoEAmusementPass", comment: "")
-        case .noPlayData: return NSLocalizedString("Alert.Import.Error.Subtitle.NoPlayData", comment: "")
-        case .serverError: return NSLocalizedString("Alert.Import.Error.Subtitle.ServerError", comment: "")
-        case .maintenance: return NSLocalizedString("Alert.Import.Error.Subtitle.Maintenance", comment: "")
+            NotificationCenter.default.post(name: .dataImported, object: nil)
         }
     }
 }

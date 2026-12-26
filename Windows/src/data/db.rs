@@ -182,6 +182,7 @@ impl Default for LevelScore {
 
 #[derive(Clone, Debug, Default)]
 pub struct IidxRecord {
+    #[allow(dead_code)]
     pub id: i64,
     pub version: String,
     pub title: String,
@@ -377,12 +378,21 @@ pub fn iidx_tower_entries() -> Vec<TowerEntry> {
 
 // MARK: Generic groups
 
+pub fn has_group_on_day(game: Game, version: Option<i32>, import_date: i64) -> bool {
+    let bucket = day_bucket(import_date);
+    let candidates = match game {
+        Game::IidxArcade | Game::IidxInfinitas => iidx_groups(game, version),
+        _ => groups(group_tables(game).0).into_iter().filter(|group| version.is_none() || group.version == version).collect(),
+    };
+    candidates.iter().any(|group| (bucket.start..bucket.next).contains(&group.import_date))
+}
+
 pub fn prepare_group(connection: &Connection, table: &str, records: &str, import_date: i64, version: i32) -> rusqlite::Result<String> {
     let bucket = day_bucket(import_date);
     let existing: Option<String> = connection
         .query_row(
-            &format!("SELECT id FROM {table} WHERE import_date >= ?1 AND import_date < ?2 LIMIT 1"),
-            params![bucket.start, bucket.next],
+            &format!("SELECT id FROM {table} WHERE version IS ?1 AND import_date >= ?2 AND import_date < ?3 LIMIT 1"),
+            params![version, bucket.start, bucket.next],
             |row| row.get(0),
         )
         .optional()?;
@@ -447,6 +457,7 @@ pub fn delete_all(game: Game) {
 
 #[derive(Clone, Debug, Default)]
 pub struct SdvxRecord {
+    #[allow(dead_code)]
     pub id: i64,
     pub title: String,
     pub difficulty: String,
@@ -572,6 +583,7 @@ pub fn sdvx_volforce_history() -> Vec<(i64, f64)> {
 
 #[derive(Clone, Debug, Default)]
 pub struct PolarisRecord {
+    #[allow(dead_code)]
     pub id: i64,
     pub title: String,
     pub music_id: String,
@@ -649,6 +661,7 @@ pub fn polaris_rate_history(title: &str, difficulty: &str) -> Vec<(i64, f64)> {
 
 #[derive(Clone, Debug, Default)]
 pub struct DdrRecord {
+    #[allow(dead_code)]
     pub id: i64,
     pub song_index: String,
     pub title: String,
@@ -941,13 +954,6 @@ pub struct SdvxInChart {
     pub level: i32,
 }
 
-impl SdvxInChart {
-    pub fn page_url(&self) -> String {
-        let folder: String = self.code.chars().take(2).collect();
-        format!("https://sdvx.in/{folder}/{}{}.htm", self.code, self.slot)
-    }
-}
-
 pub fn replace_sdvx_in_charts(charts: &[SdvxInChart]) -> rusqlite::Result<()> {
     let mut connection = conn();
     let transaction = connection.transaction()?;
@@ -976,26 +982,6 @@ pub fn sdvx_in_charts() -> Vec<SdvxInChart> {
         .unwrap_or_default()
 }
 
-pub fn sdvx_in_chart(title_compact: &str, slot: &str) -> Option<SdvxInChart> {
-    conn()
-        .query_row(
-            "SELECT code, slot, title, title_compact, level FROM sdvx_in_chart WHERE title_compact = ?1 AND slot = ?2",
-            params![title_compact, slot],
-            |row| {
-                Ok(SdvxInChart {
-                    code: row.get(0)?,
-                    slot: row.get(1)?,
-                    title: row.get(2)?,
-                    title_compact: row.get(3)?,
-                    level: row.get(4)?,
-                })
-            },
-        )
-        .optional()
-        .ok()
-        .flatten()
-}
-
 #[derive(Clone, Debug, Default)]
 pub struct NotesRadar {
     pub title: String,
@@ -1006,10 +992,10 @@ pub struct NotesRadar {
     pub values: [f64; 6],
 }
 
-pub fn replace_notes_radar(play_type: &str, entries: &[NotesRadar]) -> rusqlite::Result<()> {
+pub fn replace_all_notes_radar(entries: &[NotesRadar]) -> rusqlite::Result<()> {
     let mut connection = conn();
     let transaction = connection.transaction()?;
-    transaction.execute("DELETE FROM notes_radar WHERE play_type = ?1", params![play_type])?;
+    transaction.execute("DELETE FROM notes_radar", [])?;
     {
         let mut statement = transaction.prepare(
             "INSERT OR REPLACE INTO notes_radar (title, title_compact, play_type, difficulty, note_count, notes, chord,

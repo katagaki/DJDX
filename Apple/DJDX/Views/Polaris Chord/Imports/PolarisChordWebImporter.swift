@@ -44,22 +44,7 @@ struct PolarisChordWebViewForImporter: UIViewRepresentable,
     @AppStorage(wrappedValue: PolarisChordVersion.polarisChord, "Global.PolarisChord.Version")
     var polarisChordVersion: PolarisChordVersion
 
-    let webView: WKWebView = {
-        let contentController = WKUserContentController()
-        contentController.addUserScript(
-            WKUserScript(source: loginPageDarkModeUserScript,
-                         injectionTime: .atDocumentStart,
-                         forMainFrameOnly: false)
-        )
-        contentController.addUserScript(
-            WKUserScript(source: otpAutofillUserScript,
-                         injectionTime: .atDocumentStart,
-                         forMainFrameOnly: false)
-        )
-        let configuration = WKWebViewConfiguration()
-        configuration.userContentController = contentController
-        return WKWebView(frame: .zero, configuration: configuration)
-    }()
+    let webView = makeImporterWebView()
 
     func makeUIView(context: Context) -> WKWebView {
         webView.navigationDelegate = context.coordinator
@@ -86,24 +71,28 @@ struct PolarisChordWebViewForImporter: UIViewRepresentable,
             message: "Alert.Importing.Text"
         )
         let importer = PolarisChordImporter()
-        for await progress in await importer.importJSON(
-            json: jsonString,
-            to: importToDate,
-            version: polarisChordVersion
-        ) {
-            if let currentFileProgress = progress.currentFileProgress,
-               let currentFileTotal = progress.currentFileTotal,
-               currentFileTotal > 0 {
-                let percentage = (currentFileProgress * 100) / currentFileTotal
-                await MainActor.run {
-                    progressReporter.updateProgress(percentage)
+        do {
+            let committed = try await importer.importJSON(
+                json: jsonString,
+                to: importToDate,
+                version: polarisChordVersion
+            ) { progress in
+                if let currentFileProgress = progress.currentFileProgress,
+                   let currentFileTotal = progress.currentFileTotal,
+                   currentFileTotal > 0 {
+                    let percentage = (currentFileProgress * 100) / currentFileTotal
+                    Task { @MainActor in progressReporter.updateProgress(percentage) }
                 }
             }
-        }
-        await MainActor.run {
+            guard committed > 0 else {
+                stopProcessing(with: .noPlayData)
+                return
+            }
             dismiss()
             progressReporter.hide()
             didImportSucceed = true
+        } catch {
+            stopProcessing(with: .serverError)
         }
     }
 
@@ -116,14 +105,6 @@ struct PolarisChordWebViewForImporter: UIViewRepresentable,
 }
 
 class PolarisChordCoordinatorForImporter: NSObject, WKNavigationDelegate {
-    let cleanupJS = """
-\(globalJSFunctions)
-
-\(globalCleanup)
-
-\(loginPageCleanup)
-"""
-
     var delegate: PolarisChordUpdateScoreDataDelegate
     var version: PolarisChordVersion
     let loadingState: WebImporterLoadingState
@@ -149,7 +130,7 @@ class PolarisChordCoordinatorForImporter: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish _: WKNavigation!) {
         guard let webViewURL = webView.url else { return }
         let urlString = webViewURL.absoluteString
-        webView.evaluateJavaScript(self.cleanupJS) { _, _ in
+        webView.evaluateJavaScript(importerCleanupJS) { _, _ in
             if urlString.starts(with: self.version.musicDataPageURL().absoluteString) {
                 webView.layer.opacity = 0.0
                 webView.isUserInteractionEnabled = false

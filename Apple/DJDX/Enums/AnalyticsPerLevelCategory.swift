@@ -25,15 +25,6 @@ enum AnalyticsPerLevelCategory: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    var iconColor: Color {
-        switch self {
-        case .clearRate: return .purple
-        case .clearRateTrend: return .cyan
-        case .djLevel: return .pink
-        case .djLevelTrend: return .teal
-        }
-    }
-
     static var defaultVisible: Set<AnalyticsPerLevelCategory> {
         [.clearRate, .clearRateTrend]
     }

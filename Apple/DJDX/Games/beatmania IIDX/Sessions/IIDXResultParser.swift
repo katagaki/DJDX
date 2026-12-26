@@ -301,17 +301,7 @@ enum IIDXResultParser {
         guard exScore > 0, let notes, notes > 0 else { return nil }
         let maxScore = notes * 2
         guard exScore <= maxScore else { return nil }
-        let rate = Double(exScore) / Double(maxScore)
-        switch rate {
-        case (8.0 / 9.0)...: return IIDXDJLevel.djAAA.rawValue
-        case (7.0 / 9.0)...: return IIDXDJLevel.djAA.rawValue
-        case (6.0 / 9.0)...: return IIDXDJLevel.djA.rawValue
-        case (5.0 / 9.0)...: return IIDXDJLevel.djB.rawValue
-        case (4.0 / 9.0)...: return IIDXDJLevel.djC.rawValue
-        case (3.0 / 9.0)...: return IIDXDJLevel.djD.rawValue
-        case (2.0 / 9.0)...: return IIDXDJLevel.djE.rawValue
-        default: return IIDXDJLevel.djF.rawValue
-        }
+        return IIDXDJLevel.level(score: exScore, maxScore: maxScore).rawValue
     }
 
     private static func headlineNumber(_ text: String?) -> Int? {
@@ -379,7 +369,7 @@ enum IIDXResultParser {
                     guard song.title.count == 1, let count = song.noteCounts[level] else { return false }
                     if count == notes { return true }
                     return !song.title.contains(where: { $0.isLetter || $0.isNumber })
-                        && editRatio(String(count), String(notes)) <= 0.25
+                        && String(count).editRatio(to: String(notes)) <= 0.25
                 }
                 if glyphs.count == 1 { return (glyphs.first, nil) }
             }
@@ -395,13 +385,13 @@ enum IIDXResultParser {
                     if needle.count >= 3, needle.contains(where: { !$0.isASCII }),
                        song.compact.hasSuffix(needle) { return true }
                     if needle.count >= 7, abs(song.compact.count - needle.count) <= 1,
-                       editRatio(song.compact, needle) <= 0.15 { return true }
+                       song.compact.editRatio(to: needle) <= 0.15 { return true }
                     guard needle.count >= 6, song.compact.count > needle.count else { return false }
                     let words = needle.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
                     if words.filter({ $0.count >= 3 && song.compact.contains($0) }).count >= 2 { return true }
                     return song.compact.contains(needle) || song.compact.contains(needle.dropLast())
-                        || editRatio(String(song.compact.suffix(needle.count)), needle) <= 0.2
-                        || editRatio(String(song.compact.suffix(needle.count - 1)), String(needle.dropLast())) <= 0.15
+                        || String(song.compact.suffix(needle.count)).editRatio(to: needle) <= 0.2
+                        || String(song.compact.suffix(needle.count - 1)).editRatio(to: String(needle.dropLast())) <= 0.15
                 }
             }
             if fragments.count == 1 { return (fragments.first, nil) }
@@ -413,7 +403,7 @@ enum IIDXResultParser {
                            || ($0.count >= 10 && candidate.compact.count >= 10
                                && $0.hasSuffix(String(candidate.compact.prefix(3).reversed())))
                            || (level == .leggendaria && !Set($0).isDisjoint(with: candidate.compact)
-                               && editRatio($0, candidate.compact) <= 0.8))
+                               && $0.editRatio(to: candidate.compact) <= 0.8))
                    }),
                    !songs.contains(where: { needles.contains($0.compact) }) {
                     return (candidate, nil)
@@ -460,7 +450,7 @@ enum IIDXResultParser {
             }
             let matches = candidates.filter {
                 let name = $0.artist.compact
-                return name == artist || (artist.count >= 8 && editRatio(name, artist) <= 0.2)
+                return name == artist || (artist.count >= 8 && name.editRatio(to: artist) <= 0.2)
             }
             if matches.count == 1 { return (matches.first, nil) }
         }
@@ -477,7 +467,7 @@ enum IIDXResultParser {
             if let artist = artist?.compact, artist.count >= 3 {
                 let matching = chart.filter {
                     let name = $0.artist.compact
-                    return name == artist || (artist.count >= 5 && editRatio(name, artist) <= 0.20)
+                    return name == artist || (artist.count >= 5 && name.editRatio(to: artist) <= 0.20)
                 }
                 if matching.count == 1 { return (matching.first, nil) }
             }
@@ -486,7 +476,7 @@ enum IIDXResultParser {
                     let name = song.compact.replacingOccurrences(of: "æ", with: "ae").filter { $0.isLetter || $0.isNumber }
                     return needles.contains { needle in
                         let letters = needle.filter { $0.isLetter || $0.isNumber }
-                        return letters.count >= 7 && editRatio(letters, name) <= 0.35
+                        return letters.count >= 7 && letters.editRatio(to: name) <= 0.35
                     }
                 }
                 if similar.count == 1 { return (similar.first, nil) }
@@ -640,16 +630,6 @@ enum IIDXResultParser {
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
         return lines.max { $0.count < $1.count } ?? text.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private static func editRatio(_ lhs: String, _ rhs: String) -> Double {
-        let distance = levenshtein(Array(lhs), Array(rhs))
-        let longest = max(lhs.count, rhs.count)
-        return longest == 0 ? 0.0 : Double(distance) / Double(longest)
-    }
-
-    private static func levenshtein(_ lhs: [Character], _ rhs: [Character]) -> Int {
-        levenshtein(lhs, rhs, maxDistance: max(lhs.count, rhs.count)) ?? max(lhs.count, rhs.count)
     }
 
     private static func levenshtein(_ lhs: [Character], _ rhs: [Character], maxDistance: Int) -> Int? {
@@ -809,14 +789,6 @@ enum IIDXResultParser {
         let mapped = String(cleaned.map(confusedDigit))
         guard mapped.allSatisfy({ $0.isNumber }), let value = Int(mapped) else { return nil }
         return (1...12).contains(value) ? value : nil
-    }
-
-    private static func normalize(_ text: String) -> String {
-        text.uppercased()
-            .replacingOccurrences(of: " ", with: "")
-            .replacingOccurrences(of: "-", with: "")
-            .replacingOccurrences(of: ":", with: "")
-            .replacingOccurrences(of: "\n", with: "")
     }
 }
 

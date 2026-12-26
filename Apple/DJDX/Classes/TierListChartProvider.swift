@@ -52,10 +52,6 @@ enum TierListChartProvider {
         (Int(level.prefix { $0.isNumber }) ?? 0, level)
     }
 
-    static func sortedLevels(in charts: [TierListChart]) -> [String] {
-        Set(charts.map(\.level)).sorted { levelSortKey($0) < levelSortKey($1) }
-    }
-
     static func charts(
         for game: Game,
         playType: TierListPlayType,
@@ -82,15 +78,9 @@ enum TierListChartProvider {
         let records = await reader.songRecords(
             for: importGroup.id, playType: playType == .double ? .double : .single
         )
-        let levels: [(IIDXLevel, String)] = [
-            (.beginner, "BEGINNER"),
-            (.normal, "NORMAL"),
-            (.hyper, "HYPER"),
-            (.another, "ANOTHER"),
-            (.leggendaria, "LEGGENDARIA")
-        ]
         return records.flatMap { record in
-            levels.compactMap { level, name -> TierListChart? in
+            IIDXLevel.sorted.compactMap { level -> TierListChart? in
+                let name = ChartCatalog.iidxDifficultyName(for: level)
                 guard let score = record.score(for: level), score.difficulty > 0 else { return nil }
                 let djLevel = score.djLevel == "---" ? "" : score.djLevel
                 return TierListChart(
@@ -98,7 +88,7 @@ enum TierListChartProvider {
                     title: record.title,
                     level: String(score.difficulty),
                     difficultyLabel: String(name.prefix(1)),
-                    difficultyColor: iidxColor(for: level),
+                    difficultyColor: level.chartColor,
                     lampLabel: IIDXClearType.abbreviation(for: score.clearType),
                     lampColor: IIDXClearType.color(for: score.clearType),
                     grade: djLevel,
@@ -107,17 +97,6 @@ enum TierListChartProvider {
                     songVersion: record.version
                 )
             }
-        }
-    }
-
-    static func iidxColor(for level: IIDXLevel) -> Color {
-        switch level {
-        case .beginner: .green
-        case .normal: .blue
-        case .hyper: .orange
-        case .another: .red
-        case .leggendaria: .purple
-        default: .primary
         }
     }
 

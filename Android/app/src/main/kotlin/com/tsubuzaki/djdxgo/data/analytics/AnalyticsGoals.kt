@@ -323,7 +323,7 @@ class AnalyticsGoalEvaluator(
     }
 
     private fun sdvxValue(records: List<SDVXSongRecord>, goal: AnalyticsGoal): Double = when (goal.kind) {
-        AnalyticsGoalKind.RATING -> volforce(records)
+        AnalyticsGoalKind.RATING -> SDVXVolforce.total(records)
         AnalyticsGoalKind.CLEAR_COUNT -> countAtOrAbove(
             records, SDVXClearType.sorted.filter { it != SDVXClearType.NO_PLAY }.map { it.value }, goal,
             { it.clearType }, { it.level.toDoubleOrNull()?.toInt() ?: 0 }
@@ -338,7 +338,7 @@ class AnalyticsGoalEvaluator(
         val result = goals.associate { it.id to mutableListOf<AnalyticsGoalPoint>() }
         database.ddrDao().importGroups().sortedBy { it.importDate }.forEach { group ->
             goals.groupBy { it.playStyle }.forEach { (playStyle, styleGoals) ->
-                val records = ddrRepository.songRecordsForGroup(group.id, DDRPlayStyle.fromValue(playStyle))
+                val records = ddrRepository.songRecords(group.id, DDRPlayStyle.fromValue(playStyle))
                 if (records.isEmpty()) return@forEach
                 styleGoals.forEach { goal ->
                     result.getValue(goal.id).add(AnalyticsGoalPoint(group.importDate, ddrValue(records, goal)))
@@ -374,7 +374,5 @@ class AnalyticsGoalEvaluator(
 
     companion object {
         private const val DDR_FLARE_SKILL_CHARTS = 90
-
-        fun volforce(records: List<SDVXSongRecord>): Double = SDVXVolforce.total(records)
     }
 }

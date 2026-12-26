@@ -74,7 +74,6 @@ fun openIIDXIntent(context: Context): Intent =
 
 @Composable
 fun WidgetContainer(
-    padding: Float = WIDGET_PADDING,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val context = LocalContext.current
@@ -85,7 +84,7 @@ fun WidgetContainer(
                 .appWidgetBackground()
                 .cornerRadius(16.dp)
                 .background(GlanceTheme.colors.widgetBackground)
-                .padding(padding.dp)
+                .padding(WIDGET_PADDING.dp)
                 .clickable(actionStartActivity(openIIDXIntent(context))),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalAlignment = Alignment.CenterVertically,
@@ -120,6 +119,6 @@ fun WidgetBitmap(bitmap: android.graphics.Bitmap, modifier: GlanceModifier = Gla
 }
 
 @Composable
-fun widgetContentSize(padding: Float = WIDGET_PADDING): DpSize = LocalSize.current.inset(padding)
+fun widgetContentSize(): DpSize = LocalSize.current.inset(WIDGET_PADDING)
 
 const val WIDGET_PADDING = 12f

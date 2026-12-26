@@ -7,9 +7,6 @@ struct DJDXStudioApp: App {
     init() {
         SelfTest.runIfRequested()
         let m = model
-        // Prefer a saved root, but ignore it if it no longer validates (e.g. an
-        // older layout from before the Inputs/Training restructure), then try
-        // the default location.
         let candidates = [ProjectRootStore.load(), ProjectRootStore.fallback].compactMap { $0 }
         if let root = candidates.first(where: { ProjectPaths(root: $0).looksValid }) {
             m.configure(root: root)

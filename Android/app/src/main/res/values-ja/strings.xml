@@ -92,6 +92,7 @@
     <string name="lamp_receive_hint">もう一方のデバイスに表示されたQRコードを読み取ってください。</string>
     <string name="lamp_receive_camera_denied">受け取るには、設定でカメラへのアクセスを許可してください。</string>
     <string name="lamp_receive_invalid">このQRコードにはコントリビューターIDが含まれていません。</string>
+    <string name="lamp_save_failed">コントリビューターIDをこのデバイスに保存できませんでした。</string>
     <string name="lamp_received_title">このコントリビューターIDを使用しますか？</string>
     <string name="lamp_received_use">使用</string>
     <string name="lamp_received_message">もう一方のデバイスと一致していることを確認してください。\n\nコントリビューターID：%1$s</string>

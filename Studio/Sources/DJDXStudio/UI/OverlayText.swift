@@ -2,8 +2,6 @@ import SwiftUI
 import AppKit
 
 extension GraphicsContext {
-    // Draws a class tag with a translucent dark backing pill so the coloured
-    // text stays legible over busy result-screen backgrounds.
     func drawTag(_ tag: String, color: Color, topLeft: CGPoint,
                  fontSize: CGFloat = 11, bold: Bool = false) {
         let text = Text(tag).font(.system(size: fontSize, weight: bold ? .bold : .regular))
@@ -16,8 +14,6 @@ extension GraphicsContext {
         draw(resolved, at: CGPoint(x: rect.minX + padX, y: rect.midY), anchor: .leading)
     }
 
-    // Keep the hue for colour-coding but raise brightness so darker class
-    // colours stay readable against the dark backing pill.
     private static func readable(_ color: Color,
                                  minBrightness: CGFloat = 1.0,
                                  maxSaturation: CGFloat = 0.6) -> Color {

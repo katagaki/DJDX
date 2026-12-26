@@ -1,10 +1,6 @@
 import SwiftUI
 import AppKit
 
-// Reports trackpad/mouse scroll deltas to SwiftUI without ever becoming the
-// mouse hit-target — `hitTest` returns nil so click-drag gestures (box editing,
-// option-pan) pass straight through. Scroll events are picked up via a local
-// event monitor, filtered to the cursor being inside this view's bounds.
 struct ScrollCatcher: NSViewRepresentable {
     var onScroll: (CGSize) -> Void
 
@@ -39,8 +35,7 @@ struct ScrollCatcher: NSViewRepresentable {
             }
         }
 
-        // Never intercept mouse events; we only care about scroll. The monitor
-        // is torn down in viewDidMoveToWindow when the view leaves its window.
+        // Clicks and drags must reach the editor underneath.
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 }

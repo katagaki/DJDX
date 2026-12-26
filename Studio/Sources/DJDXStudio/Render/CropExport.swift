@@ -3,15 +3,6 @@ import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
 
-// Slices the DJ-level glyph and numeric-field regions out of the labelled
-// result-screen photos and writes them as JPEGs under Outputs/crops/. These are
-// the raw material the user moves into Inputs/DJLevels and Inputs/DigitDetector
-// to label in those workspaces — closing the loop from one trained model's
-// detections into the next model's training inputs.
-//
-// Swift port of prepare_dataset.py's emit_crops_to_outputs: the class lists and
-// the {stem}__{boxIndex}.jpg naming match it, so crops land with the same names
-// the existing Inputs already use and a re-run overwrites cleanly.
 enum CropExport {
     // Result-detector classes whose crops feed the two reader models. Keep in
     // sync with DJLEVEL_CLASSES / NUMERIC_CLASSES in prepare_dataset.py.
@@ -36,10 +27,6 @@ enum CropExport {
         case failure(String)
     }
 
-    // Crop every DJ-level / numeric box from each labelled result image into
-    // Outputs/crops/{DJLevels,DigitDetector}/{stem}__{boxIndex}.jpg. The two
-    // output subfolders are wiped first so the result reflects only the current
-    // labels (no stale crops from boxes since deleted or renumbered).
     static func exportReaderCrops(
         labels: [String: [Box]], resultsDir: URL, cropsDir: URL, quality: CGFloat = 0.92
     ) -> Outcome {
@@ -56,8 +43,6 @@ enum CropExport {
         }
 
         var summary = Summary()
-        // Sort names so crop numbering and the contributing-image count are
-        // deterministic across runs.
         let names = labels.keys.sorted {
             $0.localizedStandardCompare($1) == .orderedAscending
         }

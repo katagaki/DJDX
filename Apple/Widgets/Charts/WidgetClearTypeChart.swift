@@ -1,16 +1,16 @@
 import Charts
 import SwiftUI
 
+private let widgetClearTypeOrder = [
+    "FULLCOMBO CLEAR", "CLEAR", "EASY CLEAR", "ASSIST CLEAR",
+    "HARD CLEAR", "EX HARD CLEAR", "FAILED"
+]
+
 struct WidgetClearTypePieChart: View {
     let data: [String: Int]
 
-    private static let clearTypeOrder = [
-        "FULLCOMBO CLEAR", "CLEAR", "EASY CLEAR", "ASSIST CLEAR",
-        "HARD CLEAR", "EX HARD CLEAR", "FAILED"
-    ]
-
     var body: some View {
-        let filteredData = Self.clearTypeOrder.filter { (data[$0] ?? 0) > 0 }
+        let filteredData = widgetClearTypeOrder.filter { (data[$0] ?? 0) > 0 }
         if !filteredData.isEmpty {
             Chart(filteredData, id: \.self) { clearType in
                 SectorMark(angle: .value(clearType, data[clearType] ?? 0))
@@ -25,13 +25,8 @@ struct WidgetClearTypePieChart: View {
 struct WidgetClearTypeBarChart: View {
     let data: [String: Int]
 
-    private static let clearTypeOrder = [
-        "FULLCOMBO CLEAR", "CLEAR", "EASY CLEAR", "ASSIST CLEAR",
-        "HARD CLEAR", "EX HARD CLEAR", "FAILED"
-    ]
-
     var body: some View {
-        let filteredData = Self.clearTypeOrder.filter { (data[$0] ?? 0) > 0 }
+        let filteredData = widgetClearTypeOrder.filter { (data[$0] ?? 0) > 0 }
         if !filteredData.isEmpty {
             Chart(filteredData, id: \.self) { clearType in
                 BarMark(
@@ -52,18 +47,13 @@ struct WidgetClearTypeTrendChart: View {
     let trendData: [String: [Int: [String: Int]]]
     let level: Int
 
-    private static let clearTypeOrder = [
-        "FULLCOMBO CLEAR", "CLEAR", "EASY CLEAR", "ASSIST CLEAR",
-        "HARD CLEAR", "EX HARD CLEAR", "FAILED"
-    ]
-
     var body: some View {
         let sortedKeys = trendData.keys.sorted()
         if !sortedKeys.isEmpty {
             Chart(sortedKeys, id: \.self) { dateKey in
                 let dataForLevel = trendData[dateKey]?[level] ?? [:]
                 let date = Date(timeIntervalSince1970: Double(dateKey) ?? 0)
-                ForEach(Self.clearTypeOrder.reversed(), id: \.self) { clearType in
+                ForEach(widgetClearTypeOrder.reversed(), id: \.self) { clearType in
                     let count = dataForLevel[clearType] ?? 0
                     AreaMark(
                         x: .value("Date", date),

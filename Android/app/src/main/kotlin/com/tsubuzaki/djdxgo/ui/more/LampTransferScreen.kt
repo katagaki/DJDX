@@ -94,6 +94,11 @@ fun LampTransferScreen(onBack: () -> Unit) {
     var mode by remember { mutableStateOf(TransferMode.OVERVIEW) }
     var received by remember { mutableStateOf<LampIdentity?>(null) }
     var isReceivedInvalid by remember { mutableStateOf(false) }
+    var isSaveFailed by remember { mutableStateOf(false) }
+
+    fun save(newIdentity: LampIdentity) {
+        if (LampKeyStore.save(context, newIdentity)) identity = newIdentity else isSaveFailed = true
+    }
 
     BackHandler(enabled = mode != TransferMode.OVERVIEW) { mode = TransferMode.OVERVIEW }
 
@@ -132,10 +137,7 @@ fun LampTransferScreen(onBack: () -> Unit) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 FilledTonalButton(
-                                    onClick = {
-                                        val newIdentity = LampIdentity.generate()
-                                        if (LampKeyStore.save(context, newIdentity)) identity = newIdentity
-                                    },
+                                    onClick = { save(LampIdentity.generate()) },
                                     modifier = Modifier.padding(top = 12.dp)
                                 ) { Text(stringResource(R.string.lamp_create_identity)) }
                             }
@@ -180,7 +182,7 @@ fun LampTransferScreen(onBack: () -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (LampKeyStore.save(context, newIdentity)) identity = newIdentity
+                    save(newIdentity)
                     received = null
                 }) {
                     Text(
@@ -190,6 +192,13 @@ fun LampTransferScreen(onBack: () -> Unit) {
                 }
             },
             dismissButton = { TextButton(onClick = { received = null }) { Text(stringResource(android.R.string.cancel)) } }
+        )
+    }
+    if (isSaveFailed) {
+        AlertDialog(
+            onDismissRequest = { isSaveFailed = false },
+            title = { Text(stringResource(R.string.lamp_save_failed)) },
+            confirmButton = { TextButton(onClick = { isSaveFailed = false }) { Text(stringResource(android.R.string.ok)) } }
         )
     }
     if (isReceivedInvalid) {
@@ -322,6 +331,7 @@ private fun TransferScanner(onScanned: (String) -> Unit, onClose: () -> Unit) {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     var isDenied by remember { mutableStateOf(false) }
+    var isUnavailable by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasPermission = granted
         isDenied = !granted
@@ -340,7 +350,6 @@ private fun TransferScanner(onScanned: (String) -> Unit, onClose: () -> Unit) {
         var provider: ProcessCameraProvider? = null
         providerFuture.addListener({
             if (isFinished) return@addListener
-            val cameraProvider = providerFuture.get().also { provider = it }
             val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
             val analysis = ImageAnalysis.Builder()
                 .setResolutionSelector(
@@ -364,8 +373,13 @@ private fun TransferScanner(onScanned: (String) -> Unit, onClose: () -> Unit) {
                     }
                 }
             }
-            cameraProvider.unbindAll()
-            cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+            try {
+                val cameraProvider = providerFuture.get().also { provider = it }
+                cameraProvider.unbindAll()
+                cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+            } catch (_: Exception) {
+                isUnavailable = true
+            }
         }, mainExecutor)
         onDispose {
             isFinished = true
@@ -375,7 +389,14 @@ private fun TransferScanner(onScanned: (String) -> Unit, onClose: () -> Unit) {
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-        if (hasPermission) {
+        if (isUnavailable) {
+            Text(
+                stringResource(R.string.sessions_camera_unavailable_message),
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.Center).padding(32.dp)
+            )
+        } else if (hasPermission) {
             AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
             Text(
                 stringResource(R.string.lamp_receive_hint),

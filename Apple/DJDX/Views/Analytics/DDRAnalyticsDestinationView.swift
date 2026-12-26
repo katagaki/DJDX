@@ -12,7 +12,9 @@ struct DDRAnalyticsDestinationView: View {
         Group {
             switch path {
             case .clearBreakdownDetail:
-                DDRClearBreakdownDetailView(clearTypePerLevel: model.clearTypePerLevel)
+                ClearBreakdownDetailView(clearTypePerLevel: model.clearTypePerLevel,
+                                         order: DDRSongRecord.clearBreakdownOrder,
+                                         color: { DDRSongRecord.clearColor(for: $0) })
                     .navigationTitle("Analytics.DDR.ClearBreakdown")
                     .navigationTransition(.zoom(sourceID: "DDR.clearBreakdown", in: namespace))
             case .rankBreakdownDetail:
@@ -28,75 +30,6 @@ struct DDRAnalyticsDestinationView: View {
         }
         .appBackgroundGradient()
         .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-struct DDRClearBreakdownDetailView: View {
-    let clearTypePerLevel: [Int: OrderedDictionary<String, Int>]
-
-    var populatedLevels: [Int] {
-        clearTypePerLevel.filter { _, counts in
-            counts.values.contains(where: { $0 > 0 })
-        }.keys.sorted()
-    }
-
-    var body: some View {
-        List {
-            if populatedLevels.isEmpty {
-                Text("Analytics.NoData")
-                    .foregroundStyle(.secondary)
-                    .listRowBackground(Color.clear)
-            } else {
-                Section {
-                    ForEach(populatedLevels, id: \.self) { level in
-                        DDRClearTypeLevelRow(counts: clearTypePerLevel[level] ?? [:], level: level)
-                            .listRowBackground(Color.clear)
-                    }
-                } header: {
-                    Text("Shared.Level")
-                        .sectionListHeader()
-                }
-            }
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-    }
-}
-
-struct DDRClearTypeLevelRow: View {
-    let counts: OrderedDictionary<String, Int>
-    let level: Int
-
-    var total: Int { counts.values.reduce(0, +) }
-
-    var segments: [(type: String, count: Int)] {
-        DDRSongRecord.clearBreakdownOrder.compactMap { type in
-            let count = counts[type] ?? 0
-            return count > 0 ? (type, count) : nil
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6.0) {
-            HStack {
-                LevelNumberBadge(level: String(level))
-                Spacer()
-                Text("Shared.SongCount.\(total)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-            GeometryReader { geometry in
-                HStack(spacing: 0.0) {
-                    ForEach(segments, id: \.type) { segment in
-                        DDRSongRecord.clearColor(for: segment.type)
-                            .frame(width: geometry.size.width * CGFloat(segment.count) / CGFloat(max(total, 1)))
-                    }
-                }
-            }
-            .frame(height: 16.0)
-        }
-        .padding(.vertical, 4.0)
     }
 }
 

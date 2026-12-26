@@ -1,5 +1,6 @@
 package com.tsubuzaki.djdxgo.ui.games
 
+import com.tsubuzaki.djdxgo.ui.iidx.rememberSetting
 import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.ui.share.ShareCardSheet
 import com.tsubuzaki.djdxgo.ui.share.toShareCardEntry
@@ -17,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -42,7 +42,6 @@ import com.tsubuzaki.djdxgo.data.ddr.DDRPlayStyle
 import com.tsubuzaki.djdxgo.data.ddr.DDRRank
 import com.tsubuzaki.djdxgo.data.ddr.DDRSongRecord
 import com.tsubuzaki.djdxgo.data.setSetting
-import com.tsubuzaki.djdxgo.data.settingFlow
 import com.tsubuzaki.djdxgo.ui.theme.DDRColors
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
@@ -64,18 +63,15 @@ fun DDRScoresScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val playStyleValue by context
-        .settingFlow(SettingsKeys.ddrPlayStyle, DDRPlayStyle.SINGLE.value)
-        .collectAsState(DDRPlayStyle.SINGLE.value)
+    val playStyleValue by rememberSetting(SettingsKeys.ddrPlayStyle, DDRPlayStyle.SINGLE.value)
     val playStyle = DDRPlayStyle.fromValue(playStyleValue)
 
-    val scoreAvailableOnly by context.settingFlow(SettingsKeys.ddrScoreAvailableOnly, true)
-        .collectAsState(true)
+    val scoreAvailableOnly by rememberSetting(SettingsKeys.ddrScoreAvailableOnly, true)
 
-    var selectedDateEpoch by rememberSaveable { mutableLongStateOf(Instant.now().epochSecond) }
     var records by remember { mutableStateOf(listOf<DDRSongRecord>()) }
     var isLoaded by remember { mutableStateOf(false) }
     val dataVersion by container.dataVersion.collectAsState()
+    val selectedDateEpoch = remember(dataVersion) { Instant.now().epochSecond }
     LaunchedEffect(selectedDateEpoch, playStyle, dataVersion, scoreAvailableOnly) {
         records = withContext(Dispatchers.IO) {
             container.ddrRepository.songRecords(
@@ -87,21 +83,14 @@ fun DDRScoresScreen(
         isLoaded = true
     }
 
-    val sortMode by context.settingFlow(SettingsKeys.ddrSortMode, SORT_TITLE)
-        .collectAsState(SORT_TITLE)
-    val sortDescending by context.settingFlow(SettingsKeys.ddrSortDescending, false)
-        .collectAsState(false)
-    val difficultyFilters by context.settingFlow(SettingsKeys.ddrDifficultyFilters, emptySet())
-        .collectAsState(emptySet())
-    val levelFilters by context.settingFlow(SettingsKeys.ddrLevelFilters, emptySet())
-        .collectAsState(emptySet())
-    val clearLampFilters by context.settingFlow(SettingsKeys.ddrClearLampFilters, emptySet())
-        .collectAsState(emptySet())
-    val rankFilters by context.settingFlow(SettingsKeys.ddrRankFilters, emptySet())
-        .collectAsState(emptySet())
+    val sortMode by rememberSetting(SettingsKeys.ddrSortMode, SORT_TITLE)
+    val sortDescending by rememberSetting(SettingsKeys.ddrSortDescending, false)
+    val difficultyFilters by rememberSetting(SettingsKeys.ddrDifficultyFilters, emptySet())
+    val levelFilters by rememberSetting(SettingsKeys.ddrLevelFilters, emptySet())
+    val clearLampFilters by rememberSetting(SettingsKeys.ddrClearLampFilters, emptySet())
+    val rankFilters by rememberSetting(SettingsKeys.ddrRankFilters, emptySet())
 
-    val scoreDataVisible by context.settingFlow(SettingsKeys.sectionScoreDataVisible, true)
-        .collectAsState(true)
+    val scoreDataVisible by rememberSetting(SettingsKeys.sectionScoreDataVisible, true)
 
     var query by rememberSaveable { mutableStateOf("") }
     var showFilterSheet by remember { mutableStateOf(false) }
@@ -159,9 +148,9 @@ fun DDRScoresScreen(
                         HorizontalDivider()
                     }
                 }
-                items(displayed, key = { it.id }) { record ->
+                items(displayed, key = { if (it.id != 0L) it.id else "${it.title}|${it.difficulty}" }) { record ->
                     DDRScoreRow(record = record) {
-                        onOpenSong(record.songIndex, selectedDateEpoch, record.style, record.difficulty)
+                        onOpenSong(record.songIndex.ifEmpty { record.title }, selectedDateEpoch, record.style, record.difficulty)
                     }
                     HorizontalDivider()
                 }
@@ -177,7 +166,7 @@ fun DDRScoresScreen(
             searchResults = searchResults,
             searchResultContent = { record ->
                 DDRScoreRow(record = record) {
-                    onOpenSong(record.songIndex, selectedDateEpoch, record.style, record.difficulty)
+                    onOpenSong(record.songIndex.ifEmpty { record.title }, selectedDateEpoch, record.style, record.difficulty)
                 }
             },
             sortOptions = listOf(

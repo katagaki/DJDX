@@ -4,6 +4,11 @@
     "ja": "譜面インデックス",
     "zh-Hant": "譜面索引"
   },
+  "Windows.DeleteWebData.Failed": {
+    "en": "Some web data is still in use. Close and reopen DJDX, then try again.",
+    "ja": "Webデータの一部が使用中です。DJDXを開き直してから、もう一度お試しください。",
+    "zh-Hant": "部分網頁資料仍在使用中。請重新開啟 DJDX 後再試一次。"
+  },
   "Windows.Settings": {
     "en": "Settings",
     "ja": "設定",

@@ -12,7 +12,6 @@ struct DDRScoreFilterSheet: View {
     let availableLevels: [Int]
     let availableClearLamps: [String]
     let availableRanks: [String]
-    var onReset: () -> Void
 
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.overviewKey) var isOverviewVisible: Bool
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.goalsKey) var isGoalsVisible: Bool
@@ -40,7 +39,6 @@ struct DDRScoreFilterSheet: View {
         levelsToShow = []
         clearLampsToShow = []
         ranksToShow = []
-        onReset()
     }
 
     var body: some View {
@@ -178,14 +176,6 @@ struct DDRScoreFilterSheet: View {
             FilterTextChip(title: Text("Analytics.Section.ScoreData"), isOn: isScoreDataVisible) {
                 isScoreDataVisible.toggle()
             }
-        }
-    }
-
-    func toggle<Element: Hashable>(_ element: Element, in binding: Binding<Set<Element>>) {
-        if binding.wrappedValue.contains(element) {
-            binding.wrappedValue.remove(element)
-        } else {
-            binding.wrappedValue.insert(element)
         }
     }
 }

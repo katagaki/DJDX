@@ -1,6 +1,5 @@
 import Foundation
 
-/// The gameplay clock is independent of when HealthKit becomes ready to collect samples.
 nonisolated struct SessionElapsedClock: Codable, Equatable, Sendable {
     private(set) var runningStart: Date
     private(set) var pausedElapsed: TimeInterval?

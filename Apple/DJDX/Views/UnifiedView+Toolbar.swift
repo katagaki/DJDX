@@ -7,18 +7,13 @@ extension UnifiedView {
         Menu {
             Section {
                 Picker("Game", selection: $selectedGame) {
-                    ForEach(Game.allCases.filter { $0.isAvailable }) { game in
-                        if let iconResource = game.iconResource {
-                            Label {
-                                Text(game.displayName)
-                            } icon: {
-                                Image(iconResource)
-                            }
-                            .tag(game)
-                        } else {
+                    ForEach(Game.allCases) { game in
+                        Label {
                             Text(game.displayName)
-                                .tag(game)
+                        } icon: {
+                            Image(game.iconResource)
                         }
+                        .tag(game)
                     }
                 }
             }
@@ -58,12 +53,10 @@ extension UnifiedView {
             }
         } label: {
             HStack(spacing: 4.0) {
-                if let icon = selectedGame.iconResource {
-                    Image(icon)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 24, height: 24)
-                }
+                Image(selectedGame.iconResource)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 24, height: 24)
                 Text(selectedGame.shortName)
                     .fontWeight(.bold)
                     .tint(.primary)

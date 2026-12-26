@@ -179,9 +179,9 @@ class ProfileRepository(private val context: Context) {
                 if (label == "SP") spRadar = radar else if (label == "DP") dpRadar = radar
             }
             context.settingsDataStore.edit { preferences ->
-                preferences.setOrRemove(Keys.iidxDJName, djName)
-                preferences.setOrRemove(Keys.iidxSPRank, spRank)
-                preferences.setOrRemove(Keys.iidxDPRank, dpRank)
+                djName?.let { preferences[Keys.iidxDJName] = it }
+                spRank?.let { preferences[Keys.iidxSPRank] = it }
+                dpRank?.let { preferences[Keys.iidxDPRank] = it }
                 spRadar?.let { preferences.setRadar("SP", it) }
                 dpRadar?.let { preferences.setRadar("DP", it) }
             }
@@ -347,13 +347,6 @@ class ProfileRepository(private val context: Context) {
         this[Keys.radar(playType, "Charge")] = radar.charge
         this[Keys.radar(playType, "Scratch")] = radar.scratch
         this[Keys.radar(playType, "Soflan")] = radar.soflan
-    }
-
-    private fun androidx.datastore.preferences.core.MutablePreferences.setOrRemove(
-        key: Preferences.Key<String>,
-        value: String?
-    ) {
-        if (value != null) this[key] = value else remove(key)
     }
 
     private fun ddrFlareIconFile(style: DDRPlayStyle) = "DDRProfile.FlareIcon.${style.value}.png"

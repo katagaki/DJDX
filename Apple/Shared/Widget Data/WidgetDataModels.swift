@@ -52,28 +52,22 @@ struct WidgetRadarData: Codable, Sendable {
 struct WidgetRadarSnapshot: Codable, Sendable {
     let spData: WidgetRadarData?
     let dpData: WidgetRadarData?
-    let lastUpdated: Date
 }
 
 struct WidgetClearTypeSnapshot: Codable, Sendable {
     let dataPerDifficulty: [Int: [String: Int]]
     let trendData: [String: [Int: [String: Int]]]
-    let playType: String
-    let lastUpdated: Date
 }
 
 struct WidgetDJLevelSnapshot: Codable, Sendable {
     let dataPerDifficulty: [Int: [String: Int]]
     let trendData: [String: [Int: [String: Int]]]
-    let playType: String
-    let lastUpdated: Date
 }
 
 struct WidgetTowerSnapshot: Codable, Sendable {
     let totalKeyCount: Int
     let totalScratchCount: Int
     let latestEntries: [WidgetTowerEntry]
-    let lastUpdated: Date
 }
 
 struct WidgetTowerEntry: Codable, Sendable {

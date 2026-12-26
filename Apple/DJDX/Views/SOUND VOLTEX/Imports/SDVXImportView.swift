@@ -92,7 +92,7 @@ struct SDVXImportView: View {
                         importPath = NavigationPath()
                     }
                 },
-                message: { Text(errorMessage(for: autoImportFailedReason ?? .serverError)) }
+                message: { Text((autoImportFailedReason ?? .serverError).message) }
             )
             .onChange(of: didImportSucceed) { _, newValue in
                 if newValue {
@@ -101,7 +101,7 @@ struct SDVXImportView: View {
                     NotificationCenter.default.post(name: .dataImported, object: nil)
                     Task {
                         await reloadImportGroups()
-                        if let importGroupID = await fetcher.importGroupID(for: importToDate) {
+                        if let importGroupID = await fetcher.importGroupID(for: importToDate, version: sdvxVersion) {
                             summaryTarget = ImportSummaryTarget(id: importGroupID)
                         }
                     }
@@ -213,9 +213,7 @@ struct SDVXImportView: View {
                 await importer.deleteImportGroup(id: group.id)
             }
             await reloadImportGroups()
-            await MainActor.run {
-                NotificationCenter.default.post(name: .dataImported, object: nil)
-            }
+            NotificationCenter.default.post(name: .dataImported, object: nil)
         }
     }
 
@@ -228,16 +226,23 @@ struct SDVXImportView: View {
     }
 
     private func performSampleImport() async {
-        for await progress in await importer.importSampleCSV(to: importToDate, version: sdvxVersion) {
-            if let current = progress.currentFileProgress,
-               let total = progress.currentFileTotal, total > 0 {
-                let percentage = (current * 100) / total
-                await MainActor.run { importProgress.updateProgress(percentage) }
-            }
-        }
-        await MainActor.run {
-            didImportSucceed = true
+        guard await !importer.hasScores(on: importToDate, version: sdvxVersion) else {
             importProgress.hide()
+            autoImportFailedReason = .scoresAlreadyImported
+            isAutoImportFailed = true
+            return
+        }
+        do {
+            let committed = try await importer.importSampleCSV(to: importToDate, version: sdvxVersion) { progress in
+                if let current = progress.currentFileProgress,
+                   let total = progress.currentFileTotal, total > 0 {
+                    let percentage = (current * 100) / total
+                    Task { @MainActor in importProgress.updateProgress(percentage) }
+                }
+            }
+            finishImport(succeeded: committed > 0)
+        } catch {
+            finishImport(failedReason: .serverError)
         }
     }
 
@@ -250,36 +255,43 @@ struct SDVXImportView: View {
     }
 
     private func performCSVImport(from urls: [URL]) async {
+        var totalCommitted = 0
         for url in urls {
             let accessing = url.startAccessingSecurityScopedResource()
             defer { if accessing { url.stopAccessingSecurityScopedResource() } }
             guard let csvString = try? String(contentsOf: url, encoding: .utf8) else { continue }
-            for await progress in await importer.importCSV(
-                csv: csvString,
-                to: importToDate,
-                version: sdvxVersion
-            ) {
-                if let current = progress.currentFileProgress,
-                   let total = progress.currentFileTotal, total > 0 {
-                    let percentage = (current * 100) / total
-                    await MainActor.run { importProgress.updateProgress(percentage) }
+            do {
+                totalCommitted += try await importer.importCSV(
+                    csv: csvString,
+                    to: importToDate,
+                    version: sdvxVersion
+                ) { progress in
+                    if let current = progress.currentFileProgress,
+                       let total = progress.currentFileTotal, total > 0 {
+                        let percentage = (current * 100) / total
+                        Task { @MainActor in importProgress.updateProgress(percentage) }
+                    }
                 }
+            } catch {
+                finishImport(failedReason: .serverError)
+                return
             }
         }
-        await MainActor.run {
-            didImportSucceed = true
+        finishImport(succeeded: totalCommitted > 0)
+    }
+
+    private func finishImport(succeeded: Bool) {
+        if succeeded {
             importProgress.hide()
+            didImportSucceed = true
+        } else {
+            finishImport(failedReason: .noPlayData)
         }
     }
 
-    func errorMessage(for reason: ImportFailedReason) -> String {
-        switch reason {
-        case .noPremiumCourse: return NSLocalizedString("Alert.Import.Error.Subtitle.NoPremiumCourse", comment: "")
-        case .noPremiumPass: return NSLocalizedString("Alert.Import.Error.Subtitle.NoPremiumPass", comment: "")
-        case .noEAmusementPass: return NSLocalizedString("Alert.Import.Error.Subtitle.NoEAmusementPass", comment: "")
-        case .noPlayData: return NSLocalizedString("Alert.Import.Error.Subtitle.NoPlayData", comment: "")
-        case .serverError: return NSLocalizedString("Alert.Import.Error.Subtitle.ServerError", comment: "")
-        case .maintenance: return NSLocalizedString("Alert.Import.Error.Subtitle.Maintenance", comment: "")
-        }
+    private func finishImport(failedReason: ImportFailedReason) {
+        importProgress.hide()
+        autoImportFailedReason = failedReason
+        isAutoImportFailed = true
     }
 }

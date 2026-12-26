@@ -107,6 +107,9 @@ fun IIDXScoresScreen(
 
     val dataVersion by container.dataVersion.collectAsState()
 
+    LaunchedEffect(dataVersion) {
+        if (!isTimeTravelling) selectedDateEpoch = System.currentTimeMillis() / 1000L
+    }
     LaunchedEffect(selectedDateEpoch, playTypeValue, dataVersion, scoreAvailableOnly) {
         records = withContext(Dispatchers.IO) {
             val played = container.iidxRepository.songRecords(selectedDateEpoch, playType)
@@ -176,6 +179,34 @@ fun IIDXScoresScreen(
         }
     }
 
+    @Composable
+    fun ScoreRow(entry: IIDXScoreEntry) {
+        IIDXScoreRow(
+            record = entry.record,
+            level = entry.level,
+            score = entry.score,
+            scoreRate = scoreRate(
+                entry.score.score,
+                songs[entry.record.title.compact]?.noteCount(playType, entry.level)
+            ),
+            genreVisible = genreVisible,
+            artistVisible = artistVisible,
+            levelVisible = levelVisible,
+            djLevelVisible = djLevelVisible,
+            scoreRateVisible = scoreRateVisible,
+            scoreVisible = scoreVisible,
+            lastPlayDateVisible = lastPlayDateVisible,
+            onClick = {
+                onOpenSong(
+                    entry.record.title,
+                    entry.record.playType,
+                    entry.level.code,
+                    selectedDateEpoch
+                )
+            }
+        )
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -207,30 +238,7 @@ fun IIDXScoresScreen(
                     }
                 ) { index ->
                     val entry = entries[index]
-                    IIDXScoreRow(
-                        record = entry.record,
-                        level = entry.level,
-                        score = entry.score,
-                        scoreRate = scoreRate(
-                            entry.score.score,
-                            songs[entry.record.title.compact]?.noteCount(playType, entry.level)
-                        ),
-                        genreVisible = genreVisible,
-                        artistVisible = artistVisible,
-                        levelVisible = levelVisible,
-                        djLevelVisible = djLevelVisible,
-                        scoreRateVisible = scoreRateVisible,
-                        scoreVisible = scoreVisible,
-                        lastPlayDateVisible = lastPlayDateVisible,
-                        onClick = {
-                            onOpenSong(
-                                entry.record.title,
-                                entry.record.playType,
-                                entry.level.code,
-                                selectedDateEpoch
-                            )
-                        }
-                    )
+                    ScoreRow(entry)
                     HorizontalDivider()
                 }
             }
@@ -245,30 +253,7 @@ fun IIDXScoresScreen(
             onQueryChange = { searchTerm = it },
             searchResults = searchEntries,
             searchResultContent = { entry ->
-                IIDXScoreRow(
-                    record = entry.record,
-                    level = entry.level,
-                    score = entry.score,
-                    scoreRate = scoreRate(
-                        entry.score.score,
-                        songs[entry.record.title.compact]?.noteCount(playType, entry.level)
-                    ),
-                    genreVisible = genreVisible,
-                    artistVisible = artistVisible,
-                    levelVisible = levelVisible,
-                    djLevelVisible = djLevelVisible,
-                    scoreRateVisible = scoreRateVisible,
-                    scoreVisible = scoreVisible,
-                    lastPlayDateVisible = lastPlayDateVisible,
-                    onClick = {
-                        onOpenSong(
-                            entry.record.title,
-                            entry.record.playType,
-                            entry.level.code,
-                            selectedDateEpoch
-                        )
-                    }
-                )
+                ScoreRow(entry)
             },
             sortOptions = IIDXSortMode.entries.map { mode ->
                 SortOption(mode.value, stringResource(mode.labelRes))

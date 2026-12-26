@@ -1,5 +1,6 @@
 package com.tsubuzaki.djdxgo.ui.analytics
 
+import com.tsubuzaki.djdxgo.ui.common.MetaDivider
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -22,7 +23,6 @@ import com.tsubuzaki.djdxgo.ui.common.IIDXDJLevelText
 import com.tsubuzaki.djdxgo.ui.common.LevelNumberBadge
 import com.tsubuzaki.djdxgo.ui.common.OutlinedText
 import com.tsubuzaki.djdxgo.ui.common.PlaylineBadge
-import com.tsubuzaki.djdxgo.ui.games.MetadataDivider
 import com.tsubuzaki.djdxgo.ui.theme.DDRColors
 import com.tsubuzaki.djdxgo.ui.theme.SDVXColors
 import com.tsubuzaki.djdxgo.ui.theme.gameFont
@@ -43,7 +43,7 @@ fun AnalyticsGoalTitle(goal: AnalyticsGoal, style: TextStyle, modifier: Modifier
             } else {
                 PlaylineBadge(text = stringResource(R.string.goals_level_all))
             }
-            MetadataDivider()
+            MetaDivider()
             GoalThresholdText(goal, style)
         }
         goal.subtitle?.let {

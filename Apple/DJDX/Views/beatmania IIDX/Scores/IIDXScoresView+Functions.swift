@@ -30,7 +30,7 @@ extension IIDXScoresView {
         let id = UUID()
         requestID = id
         Task {
-            let (unified, songCompactTitles, noteCounts, clearRates) = await Self.fetchDisplayData(
+            let (unified, songCompactTitles, clearRates) = await Self.fetchDisplayData(
                 actor: actor, version: version, filters: filters, sortOptions: sortOptions
             )
             guard requestID == id else { return }
@@ -39,7 +39,6 @@ extension IIDXScoresView {
                 self.songRecordClearRates = clearRates
                 self.songRecords = unified.records
                 self.songCompactTitles = songCompactTitles
-                self.songNoteCounts = noteCounts
                 filterSongRecords()
                 dataState = .presenting
             }
@@ -49,7 +48,7 @@ extension IIDXScoresView {
     nonisolated private static func fetchDisplayData(
         actor: IIDXReader, version: IIDXVersion, filters: FilterOptions, sortOptions: SortOptions
     ) async -> (
-        IIDXUnifiedScores, [String: IIDXSong], [String: IIDXNoteCount], [IIDXSongRecord: [IIDXLevel: Float]]
+        IIDXUnifiedScores, [String: IIDXSong], [IIDXSongRecord: [IIDXLevel: Float]]
     ) {
         let includesSessions = version.includesSessions
         var query = filters
@@ -80,18 +79,23 @@ extension IIDXScoresView {
         if !filters.versions.isEmpty {
             unified.records.removeAll { !filters.versions.contains($0.version) }
         }
-        let songCompactTitles = await songCompactTitlesTask
+        var songCompactTitles = await songCompactTitlesTask
         let noteCounts = songCompactTitles.compactMapValues { filters.playType == .single ? $0.spNoteCount : $0.dpNoteCount }
-        var noteCountsByMatchKey: [String: IIDXNoteCount] = [:]
-        for song in songCompactTitles.values {
-            if let noteCount = filters.playType == .single ? song.spNoteCount : song.dpNoteCount {
-                noteCountsByMatchKey[SongTitleMatcher.key(for: song.title)] = noteCount
-            }
+        var songsByMatchKey: [String: IIDXSong] = [:]
+        for song in songCompactTitles.values
+        where (filters.playType == .single ? song.spNoteCount : song.dpNoteCount) != nil {
+            songsByMatchKey[SongTitleMatcher.key(for: song.title)] = song
         }
         var clearRates: [IIDXSongRecord: [IIDXLevel: Float]] = [:]
         for songRecord in unified.records {
-            guard let song = noteCounts[songRecord.titleCompact()]
-                ?? noteCountsByMatchKey[SongTitleMatcher.key(for: songRecord.title)] else { continue }
+            let compactTitle = songRecord.titleCompact()
+            if noteCounts[compactTitle] == nil,
+               let matchedSong = songsByMatchKey[SongTitleMatcher.key(for: songRecord.title)] {
+                songCompactTitles[compactTitle] = matchedSong
+            }
+            guard let matchedSong = songCompactTitles[compactTitle],
+                  let song = filters.playType == .single
+                    ? matchedSong.spNoteCount : matchedSong.dpNoteCount else { continue }
             var scoreRates: [IIDXLevel: Float] = [:]
             for score in songRecord.scores() {
                 if let noteCount = song.noteCount(for: score.level), noteCount > 0 {
@@ -100,15 +104,11 @@ extension IIDXScoresView {
             }
             clearRates[songRecord] = scoreRates
         }
-        return (unified, songCompactTitles, noteCounts, clearRates)
+        return (unified, songCompactTitles, clearRates)
     }
 
     func refreshDisplayedEntries() {
         displayedEntries = levelEntries(from: searchResults ?? songRecords ?? [])
-    }
-
-    private var noteCounts: [String: IIDXNoteCount] {
-        songCompactTitles.compactMapValues { $0.spNoteCount }
     }
 
     func filterSongRecords() {
@@ -214,21 +214,7 @@ extension IIDXScoresView {
     }
 
     func noteCount(for songRecord: IIDXSongRecord, of level: IIDXLevel) -> Int? {
-        let compactTitle = songRecord.titleCompact()
-        let keyPath: KeyPath<IIDXNoteCount, Int?>?
-        switch level {
-        case .beginner: keyPath = \.beginnerNoteCount
-        case .normal: keyPath = \.normalNoteCount
-        case .hyper: keyPath = \.hyperNoteCount
-        case .another: keyPath = \.anotherNoteCount
-        case .leggendaria: keyPath = \.leggendariaNoteCount
-        default: keyPath = nil
-        }
-        if let keyPath,
-           let song = songCompactTitles[compactTitle] {
-            return (songRecord.playType == .single ? song.spNoteCount : song.dpNoteCount)?[keyPath: keyPath]
-        } else {
-            return nil
-        }
+        guard let song = songCompactTitles[songRecord.titleCompact()] else { return nil }
+        return (songRecord.playType == .single ? song.spNoteCount : song.dpNoteCount)?.noteCount(for: level)
     }
 }

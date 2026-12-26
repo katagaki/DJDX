@@ -3,6 +3,7 @@ import SwiftUI
 struct SessionHeartRateDetailView: View {
     let session: IIDXPlaySession
     let plays: [CapturedPlay]
+    let points: [SessionHeartRatePoint]
 
     @State private var samples: [SessionHeartRateSample] = []
     @State private var selectedDate: Date?
@@ -83,14 +84,6 @@ struct SessionHeartRateDetailView: View {
         }
         .padding(.horizontal)
         .padding(.vertical, 12.0)
-    }
-
-    private var points: [SessionHeartRatePoint] {
-        plays.compactMap { play in
-            guard let heartRate = play.heartRate else { return nil }
-            return SessionHeartRatePoint(id: play.id, date: play.captureDate, min: heartRate.min, max: heartRate.max)
-        }
-        .sorted { $0.date < $1.date }
     }
 
     private var chartStats: [ChartHeartRate] {

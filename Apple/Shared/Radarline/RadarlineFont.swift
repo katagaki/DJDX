@@ -2,12 +2,7 @@ import CoreText
 import SwiftUI
 
 enum RadarlineFont {
-    private static let registered: Void = {
-        let urls = Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? []
-        for url in urls where url.lastPathComponent.hasPrefix("Radarline-") {
-            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
-        }
-    }()
+    private static let registered: Void = ScorelineFont.register(prefix: "Radarline-")
 
     static func name(weight: ScorelineFont.Weight, width: ScorelineFont.Width) -> String {
         _ = registered

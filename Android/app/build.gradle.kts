@@ -48,17 +48,8 @@ android {
     }
 
     buildTypes {
-        debug {
-            isDebuggable = true
-        }
         release {
-            isDebuggable = false
-            isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("release")
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
         }
     }
     buildFeatures {
@@ -77,33 +68,24 @@ kotlin {
 }
 
 dependencies {
-    // Kotlin & Coroutines
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 
-    // AndroidX Core
     implementation(libs.core.ktx)
     implementation(libs.lifecycle.runtime.ktx)
-    implementation(libs.lifecycle.viewmodel.compose)
 
-    // DataStore
     implementation(libs.datastore.preferences)
 
-    // Glance
     implementation(libs.glance.appwidget)
 
-    // WebView
     implementation(libs.webkit)
 
-    // HTML parsing
     implementation(libs.jsoup)
 
-    // Room
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
 
-    // CameraX
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.view)
@@ -113,10 +95,8 @@ dependencies {
     implementation(libs.mlkit.text.recognition.japanese)
     implementation(libs.onnxruntime.android)
 
-    // QR codes
     implementation(libs.zxing.core)
 
-    // Compose
     implementation(libs.activity.compose)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
@@ -124,6 +104,5 @@ dependencies {
     implementation(libs.material3)
     implementation(libs.navigation.compose)
 
-    // Testing
     testImplementation(libs.junit)
 }

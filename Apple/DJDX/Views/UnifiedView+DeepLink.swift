@@ -26,7 +26,7 @@ extension UnifiedView {
             isPresentingImport = false
             let type = value(for: "type")?.lowercased()
             let game = value(for: "game")?.lowercased()
-            guard let game, let target = Self.game(named: game), target.isAvailable else { return }
+            guard let game, let target = Self.game(named: game) else { return }
             if type == "detail" {
                 guard let songName = value(for: "songName"), !songName.isEmpty else { return }
                 let reference = ChartReference(game: target,
@@ -71,11 +71,9 @@ extension UnifiedView {
 
         case "prune":
             Task {
-                let report = await StoragePruner.prune()
-                await MainActor.run {
-                    storageReport = report
-                    isPruneCompleted = true
-                }
+                guard let report = await ICloudBackupManager.pruneStorage() else { return }
+                storageReport = report
+                isPruneCompleted = true
             }
 
         case "tierlist":

@@ -1,9 +1,7 @@
 import Foundation
 import CoreGraphics
 import ImageIO
-import UniformTypeIdentifiers
 
-// Supported input formats (decision Q4): the common iPhone-photo types.
 enum SupportedImage {
     static let extensions: Set<String> = ["jpg", "jpeg", "heic"]
 
@@ -31,14 +29,18 @@ enum ImageDecoder {
             kCGImageSourceCreateThumbnailFromImageIfAbsent: false,
             kCGImageSourceShouldCacheImmediately: true,
         ]
-        return CGImageSourceCreateImageAtIndex(src, 0, options as CFDictionary)
-    }
-
-    static func pixelSize(_ url: URL) -> CGSize? {
-        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
-              let w = props[kCGImagePropertyPixelWidth] as? Int,
-              let h = props[kCGImagePropertyPixelHeight] as? Int else { return nil }
-        return CGSize(width: w, height: h)
+        let properties = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any]
+        guard let orientation = properties?[kCGImagePropertyOrientation] as? Int, orientation != 1,
+              let width = properties?[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties?[kCGImagePropertyPixelHeight] as? Int else {
+            return CGImageSourceCreateImageAtIndex(src, 0, options as CFDictionary)
+        }
+        let uprightOptions: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(width, height),
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(src, 0, uprightOptions as CFDictionary)
     }
 }

@@ -79,19 +79,8 @@ struct ImportSummaryView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    if #available(iOS 26.0, *) {
-                        Button(role: .close) {
-                            dismiss()
-                        }
-                    } else {
-                        Button {
-                            dismiss()
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .tint(.primary)
-                                .font(.title2)
-                                .symbolRenderingMode(.hierarchical)
-                        }
+                    Button(role: .close) {
+                        dismiss()
                     }
                 }
             }

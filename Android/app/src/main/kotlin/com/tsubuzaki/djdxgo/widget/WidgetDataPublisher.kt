@@ -46,12 +46,10 @@ class WidgetDataPublisher(
     private suspend fun publish(playType: IIDXPlayType) {
         val analytics = IIDXAnalytics.levelCounts(dao, playType, IIDXFilterOptions())
         val snapshot = WidgetSnapshot(
-            playType = playType.value,
             radar = profileRepository.cachedIIDXRadar(playType.code),
             clearType = analytics.clearTypeCounts(),
             djLevel = analytics.djLevelCounts(),
             tower = analytics.towerSnapshot(),
-            lastUpdated = System.currentTimeMillis() / 1000L
         )
         WidgetSnapshotStore.write(context, snapshot, profileRepository.iidxQproFile)
         updateAllWidgets(context)

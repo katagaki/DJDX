@@ -29,6 +29,8 @@ enum ICloudBackupManager {
         case iCloudUnavailable
         case documentsUnavailable
         case downloadTimedOut
+        case invalidBackup
+        case imageMetadataUnavailable
     }
 
     static var isEnabled: Bool {
@@ -115,6 +117,10 @@ enum ICloudBackupManager {
             return "iCloud Documents container could not be opened."
         case BackupError.downloadTimedOut:
             return "Backup did not finish downloading from iCloud."
+        case BackupError.invalidBackup:
+            return "Backup archive is empty or incomplete."
+        case BackupError.imageMetadataUnavailable:
+            return "Session image metadata could not be read."
         default:
             let nsError = error as NSError
             return "\(nsError.domain) \(nsError.code): \(nsError.localizedDescription)"
@@ -123,11 +129,12 @@ enum ICloudBackupManager {
 
     static func backUp() async throws {
         defer { PostBackupPruneBackgroundTask.schedule() }
-        try await operationCoordinator.backUp()
+        try await operationCoordinator.run { try await createBackup() }
     }
 
-    static func pruneAfterBackup() async -> StorageReport {
-        await operationCoordinator.pruneStorage()
+    @discardableResult
+    static func pruneStorage() async -> StorageReport? {
+        try? await operationCoordinator.run { await StoragePruner.prune() }
     }
 
     static func createBackup() async throws {
@@ -175,7 +182,7 @@ enum ICloudBackupManager {
     static func exportArchive() async -> URL? {
         await Task.detached(priority: .userInitiated) { () -> URL? in
             do {
-                return try await operationCoordinator.exportArchive()
+                return try await operationCoordinator.run { try await createExportArchive() }
             } catch {
                 return nil
             }
@@ -201,35 +208,15 @@ enum ICloudBackupManager {
     }
 
     static func restore(onProgress: @escaping @Sendable (Int) -> Void) async throws {
-        try await Task.detached(priority: .userInitiated) {
+        try await operationCoordinator.run {
             let fileManager = FileManager.default
             let backupFolder = try backupFolderURL(in: fileManager)
-            let archiveURL = backupFolder.appendingPathComponent(dataArchiveName)
-            onProgress(10)
-            guard await ensureDownloaded(archiveURL, timeout: 600.0) else {
-                throw BackupError.downloadTimedOut
-            }
-            onProgress(70)
             let containerURL = SharedContainer.containerURL
-
-            let extractionURL = fileManager.temporaryDirectory
-                .appendingPathComponent("DJDXRestore-\(UUID().uuidString)", isDirectory: true)
-            defer { try? fileManager.removeItem(at: extractionURL) }
-            try ZipArchive.unzip(fileAt: archiveURL, to: extractionURL)
-            onProgress(90)
-
-            let restoreRootURL = try unwrappedRoot(of: extractionURL, using: fileManager)
-            for item in try fileManager.contentsOfDirectory(
-                at: restoreRootURL, includingPropertiesForKeys: nil, options: .skipsHiddenFiles
-            ) {
-                let destinationURL = containerURL.appendingPathComponent(item.lastPathComponent)
-                if fileManager.fileExists(atPath: destinationURL.path) {
-                    try fileManager.removeItem(at: destinationURL)
-                }
-                try fileManager.moveItem(at: item, to: destinationURL)
-            }
-            try await restoreSessionImages(
-                from: backupFolder, to: containerURL, using: fileManager
+            try await restore(
+                from: backupFolder,
+                to: containerURL,
+                using: fileManager,
+                onProgress: onProgress
             )
             applyDefaultsSnapshot(from: containerURL)
             // A pre-334 backup has the old flat layout (e.g. Qpro.png at the root, no Images/).
@@ -237,7 +224,121 @@ enum ICloudBackupManager {
             await IIDXSessionCaptureProcessor.shared.invalidateSongCandidates()
             await SDVXSessionCaptureProcessor.shared.invalidateSongCandidates()
             onProgress(100)
-        }.value
+        }
+    }
+
+    static func restore(
+        from backupFolder: URL,
+        to containerURL: URL,
+        manifestURL: URL? = imagesManifestURL,
+        using fileManager: FileManager = .default,
+        ensureDownloaded: @escaping @Sendable (URL, TimeInterval) async -> Bool = ensureDownloaded,
+        onProgress: @escaping @Sendable (Int) -> Void = { _ in }
+    ) async throws {
+        let archiveURL = backupFolder.appendingPathComponent(dataArchiveName)
+        onProgress(10)
+        guard await ensureDownloaded(archiveURL, 600.0) else {
+            throw BackupError.downloadTimedOut
+        }
+        onProgress(50)
+
+        let extractionURL = fileManager.temporaryDirectory
+            .appendingPathComponent("DJDXRestore-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fileManager.removeItem(at: extractionURL) }
+        try ZipArchive.unzip(fileAt: archiveURL, to: extractionURL)
+
+        let restoreRootURL = try unwrappedRoot(of: extractionURL, using: fileManager)
+        let dataItems = try fileManager.contentsOfDirectory(
+            at: restoreRootURL, includingPropertiesForKeys: nil, options: .skipsHiddenFiles
+        )
+        guard !dataItems.isEmpty else {
+            throw BackupError.invalidBackup
+        }
+        onProgress(60)
+
+        let restoredManifest = try await stageSessionImages(
+            from: backupFolder,
+            to: restoreRootURL,
+            using: fileManager,
+            ensureDownloaded: ensureDownloaded
+        )
+        onProgress(90)
+
+        try replaceContainerContents(
+            from: restoreRootURL,
+            to: containerURL,
+            using: fileManager
+        )
+        saveImagesManifest(restoredManifest, to: manifestURL)
+    }
+
+    static func replaceContainerContents(
+        from restoreRootURL: URL,
+        to containerURL: URL,
+        using fileManager: FileManager
+    ) throws {
+        try fileManager.createDirectory(at: containerURL, withIntermediateDirectories: true)
+        let stagedItems = try fileManager.contentsOfDirectory(
+            at: restoreRootURL, includingPropertiesForKeys: nil, options: .skipsHiddenFiles
+        )
+        let stagedNames = Set(stagedItems.map(\.lastPathComponent))
+        let rollbackURL = fileManager.temporaryDirectory
+            .appendingPathComponent("DJDXRestoreRollback-\(UUID().uuidString)", isDirectory: true)
+        try fileManager.createDirectory(at: rollbackURL, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: rollbackURL) }
+
+        var movedOriginals: [String] = []
+        var installedNew: [String] = []
+
+        var sidecarsToHide: [String] = []
+        for name in stagedNames where name.hasSuffix(".db") {
+            for suffix in ["-wal", "-shm"] {
+                let sidecar = name + suffix
+                if !stagedNames.contains(sidecar),
+                   fileManager.fileExists(atPath: containerURL.appendingPathComponent(sidecar).path) {
+                    sidecarsToHide.append(sidecar)
+                }
+            }
+        }
+
+        do {
+            for sidecar in sidecarsToHide {
+                try fileManager.moveItem(
+                    at: containerURL.appendingPathComponent(sidecar),
+                    to: rollbackURL.appendingPathComponent(sidecar)
+                )
+                movedOriginals.append(sidecar)
+            }
+
+            for item in stagedItems {
+                let name = item.lastPathComponent
+                let destinationURL = containerURL.appendingPathComponent(name)
+                if fileManager.fileExists(atPath: destinationURL.path) {
+                    try fileManager.moveItem(
+                        at: destinationURL,
+                        to: rollbackURL.appendingPathComponent(name)
+                    )
+                    movedOriginals.append(name)
+                }
+                try fileManager.moveItem(at: item, to: destinationURL)
+                installedNew.append(name)
+            }
+        } catch {
+            for name in installedNew.reversed() {
+                try? fileManager.removeItem(at: containerURL.appendingPathComponent(name))
+            }
+            for name in movedOriginals.reversed() {
+                let destinationURL = containerURL.appendingPathComponent(name)
+                if fileManager.fileExists(atPath: destinationURL.path) {
+                    try? fileManager.removeItem(at: destinationURL)
+                }
+                try? fileManager.moveItem(
+                    at: rollbackURL.appendingPathComponent(name),
+                    to: destinationURL
+                )
+            }
+            throw error
+        }
     }
 
 }
@@ -262,7 +363,9 @@ extension ICloudBackupManager {
         return archiveURL
     }
 
-    static let workingFilePrefixes = ["Export-", "DJDXStaging-", "DJDXBackup-", "DJDXRestore-"]
+    static let workingFilePrefixes = [
+        "Export-", "DJDXStaging-", "DJDXBackup-", "DJDXRestore-", "DJDXRestoreRollback-"
+    ]
 
     static func removeStaleWorkingFiles(using fileManager: FileManager) {
         guard let items = try? fileManager.contentsOfDirectory(
@@ -314,7 +417,7 @@ extension ICloudBackupManager {
         return isFullyDownloaded(url)
     }
 
-    private static func isFullyDownloaded(_ url: URL) -> Bool {
+    static func isFullyDownloaded(_ url: URL) -> Bool {
         guard FileManager.default.fileExists(atPath: url.path) else { return false }
         guard let status = try? url.resourceValues(
             forKeys: [.ubiquitousItemDownloadingStatusKey]

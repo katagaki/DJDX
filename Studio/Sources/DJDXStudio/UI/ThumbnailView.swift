@@ -1,9 +1,6 @@
 import SwiftUI
 import ImageIO
 
-// Small, cached image thumbnail for sidebar rows. The crop workspaces (DJ Level,
-// DigitDetector) list hundreds–thousands of tiny images; decoding a downscaled
-// thumbnail (not the full image) and caching it keeps scrolling cheap.
 enum ThumbnailLoader {
     // NSCache is internally thread-safe, so a shared instance is fine to touch
     // from the detached decode and the main-actor lookup. CGImage is a class.

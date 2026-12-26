@@ -170,21 +170,9 @@ enum IIDXVersion: Int, Codable, CaseIterable {
         })
     }
 
-    func loginPageRedirectURL() -> URL {
-        return URL(string: """
-https://p.eagate.573.jp/gate/p/login.html?path=https%3A%2F%2Fp.eagate.573.jp%2Fgame%2F2dx%2F\(self.rawValue)%2Fdjdata%2Fscore_download.html
-""")!
-    }
-
     func loginPageRedirectURL(style: String) -> URL {
         return URL(string: """
 https://p.eagate.573.jp/gate/p/login.html?path=https%3A%2F%2Fp.eagate.573.jp%2Fgame%2F2dx%2F\(self.rawValue)%2Fdjdata%2Fscore_download.html%3Fstyle%3D\(style)
-""")!
-    }
-
-    func loginPageURL() -> URL {
-        return URL(string: """
-https://my1.konami.net/ja/signin
 """)!
     }
 
@@ -211,13 +199,6 @@ https://p.eagate.573.jp/game/2dx/\(self.rawValue)/error/error.html
 https://p.eagate.573.jp/game/2dx/\(self.rawValue)/djdata/status.html
 """)!
     }
-
-    func towerURL() -> URL {
-        return URL(string: """
-https://p.eagate.573.jp/game/2dx/\(self.rawValue)/djdata/tower.html
-""")!
-    }
-
     func bemaniWikiLatestVersionPageURL() -> URL {
         switch self {
         case .epolis:

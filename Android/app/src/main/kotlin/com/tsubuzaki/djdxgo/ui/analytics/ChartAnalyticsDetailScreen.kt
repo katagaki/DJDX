@@ -79,7 +79,7 @@ fun ChartAnalyticsDetailScreen(
             .padding(padding)
         when (detail) {
             Routes.CHART_DETAIL_CLEAR_BREAKDOWN -> LevelBreakdownDetail(
-                spec, analytics.clearTypePerLevel, spec.clearKeys, isClear = true, modifier = modifier
+                spec, analytics.clearTypePerLevel, modifier
             )
             Routes.CHART_DETAIL_GRADE_BREAKDOWN -> DifficultyBreakdownDetail(spec, analytics, modifier)
             Routes.CHART_DETAIL_TREND -> TrendDetail(analytics.trend, spec.trendColor, spec.trendFormat, modifier)
@@ -120,8 +120,6 @@ fun ChartAnalyticsDetailScreen(
 private fun LevelBreakdownDetail(
     spec: ChartGameSpec,
     perLevel: Map<Int, Map<String, Int>>,
-    keys: List<String>,
-    isClear: Boolean,
     modifier: Modifier
 ) {
     val darkTheme = isSystemInDarkTheme()
@@ -136,10 +134,8 @@ private fun LevelBreakdownDetail(
         } else {
             item {
                 ChartLegend(
-                    items = keys.map {
-                        it to (if (isClear) spec.clearColor(it, darkTheme) else spec.gradeColor(it, darkTheme))
-                    },
-                    label = { key -> if (isClear) spec.ClearLabel(key, 11.sp) else spec.GradeLabel(key, 11.sp) }
+                    items = spec.clearKeys.map { it to spec.clearColor(it, darkTheme) },
+                    label = { key -> spec.ClearLabel(key, 11.sp) }
                 )
             }
             item { SectionHeader(title = stringResource(R.string.analytics_level), inset = 0.dp) }
@@ -147,15 +143,9 @@ private fun LevelBreakdownDetail(
         items(populated) { level ->
             val counts = perLevel[level].orEmpty()
             LevelBreakdownRow(
-                label = "LEVEL $level",
+                level = level,
                 total = counts.values.sum(),
-                segments = keys.map {
-                    ChartSegment(
-                        it,
-                        counts[it] ?: 0,
-                        if (isClear) spec.clearColor(it, darkTheme) else spec.gradeColor(it, darkTheme)
-                    )
-                }
+                segments = spec.clearKeys.map { ChartSegment(it, counts[it] ?: 0, spec.clearColor(it, darkTheme)) }
             )
         }
     }
@@ -227,10 +217,11 @@ private fun NewEntriesList(
                     Text(text = entry.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
                     changes(entry)
                 }
-                ChartLevelLabel(
-                    difficulty = spec.difficultyLabel(entry.difficulty),
-                    color = spec.difficultyColor(entry.difficulty),
-                    level = entry.level
+                LevelBadge(
+                    name = spec.difficultyLabel(entry.difficulty),
+                    level = entry.level,
+                    tint = spec.difficultyColor(entry.difficulty),
+                    layout = LevelBadgeLayout.HORIZONTAL
                 )
             }
             HorizontalDivider()
@@ -269,9 +260,4 @@ private fun ChangeRow(
             Text(text = suffix, style = scoreline(LineSize.caption), color = Palette.orange)
         }
     }
-}
-
-@Composable
-private fun ChartLevelLabel(difficulty: String, color: Color, level: String) {
-    LevelBadge(name = difficulty, level = level, tint = color, layout = LevelBadgeLayout.HORIZONTAL)
 }

@@ -100,18 +100,6 @@ internal object SessionBitmaps {
         return Letterbox(output, left, top, width, height)
     }
 
-    fun stacked(top: Bitmap, bottom: Bitmap): Pair<Bitmap, Double> {
-        val pad = STACK_PADDING
-        val height = top.height + bottom.height + pad * 3
-        val output = Bitmap.createBitmap(maxOf(top.width, bottom.width) + pad * 2, height, Bitmap.Config.ARGB_8888)
-        Canvas(output).apply {
-            drawColor(Color.BLACK)
-            drawBitmap(top, pad.toFloat(), pad.toFloat(), null)
-            drawBitmap(bottom, pad.toFloat(), (pad * 2 + top.height).toFloat(), null)
-        }
-        return output to (bottom.height + 1.5 * pad) / height
-    }
-
     fun stacked(images: List<Bitmap>): Pair<Bitmap, List<RegionBox>> {
         val pad = STACK_PADDING
         val width = images.maxOf { it.width } + pad * 2

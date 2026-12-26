@@ -47,29 +47,6 @@
         }
       }
     },
-    "Watch.Widget.Radar" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NOTES RADAR"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ノーツレーダー"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "譜面雷達"
-          }
-        }
-      }
-    },
     "Watch.Widget.Start" : {
       "extractionState" : "manual",
       "localizations" : {

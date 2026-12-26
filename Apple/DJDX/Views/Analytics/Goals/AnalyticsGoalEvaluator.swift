@@ -127,7 +127,7 @@ enum AnalyticsGoalEvaluator {
     static func ddrValue(_ records: [DDRSongRecord], goal: AnalyticsGoal) -> Double {
         switch goal.kind {
         case .rating:
-            return Double(records.map(\.flareSkill).sorted(by: >).prefix(90).reduce(0, +))
+            return Double(DDRFlareSkill.total(records))
         case .clearCount:
             return Double(countAtOrAbove(records, ranking: DDRSongRecord.clearLampOrder, goal: goal,
                                          value: \.clearKind) { $0.level })

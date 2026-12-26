@@ -5,77 +5,89 @@ actor PolarisChordImporter {
 
     typealias DB = PolarisChordPlayDataDatabase
 
+    static func validRecords(from jsonRows: [[String: Any]]) -> [PolarisChordSongRecord] {
+        ImportValidation.validPolarisChordRecords(from: jsonRows)
+    }
+
     func importJSON(
         json jsonString: String,
         to importToDate: Date,
-        version: PolarisChordVersion
-    ) -> AsyncStream<ImportProgress> {
-        let (stream, continuation) = AsyncStream.makeStream(of: ImportProgress.self)
+        version: PolarisChordVersion,
+        onProgress: (@Sendable (ImportProgress) -> Void)? = nil
+    ) throws -> Int {
         guard let data = jsonString.data(using: .utf8),
               let parsed = try? JSONSerialization.jsonObject(with: data),
               let rows = parsed as? [[String: Any]] else {
             debugPrint("[PolarisChordImport] payload is not a JSON array; aborting import")
-            continuation.finish()
-            return stream
+            return 0
         }
-        saveStringToFile(jsonString, appending: "-PolarisChord")
-        debugPrint("[PolarisChordImport] parsed rows:", rows.count)
-        importRows(rows, to: importToDate, version: version, continuation: continuation)
-        continuation.finish()
-        return stream
+        let records = Self.validRecords(from: rows)
+        guard !records.isEmpty else {
+            debugPrint("[PolarisChordImport] payload has no valid records; aborting import")
+            return 0
+        }
+        ImportFileArchive.save(jsonString, suffix: "-PolarisChord", type: .json)
+        debugPrint("[PolarisChordImport] parsed rows:", records.count)
+        return try importRecords(records, to: importToDate, version: version, onProgress: onProgress)
     }
 
-    func importRows(
-        _ jsonRows: [[String: Any]],
+    func importRecords(
+        _ records: [PolarisChordSongRecord],
         to importToDate: Date,
         version: PolarisChordVersion,
-        continuation: AsyncStream<ImportProgress>.Continuation
-    ) {
-        guard let database = try? DB.shared.getWriteConnection() else { return }
-        let importGroupID = prepareImportGroup(
-            database: database,
-            importToDate: importToDate,
-            version: version
-        )
-
-        let total = jsonRows.count
-        var processed = 0
-        var skipped = 0
-        try? database.transaction {
-            for jsonRow in jsonRows {
-                let record = PolarisChordSongRecord(jsonRow: jsonRow)
-                guard !record.title.isEmpty else { skipped += 1; continue }
-                Self.insertSongRecord(database: database, record: record, importGroupID: importGroupID)
-                processed += 1
-                continuation.yield(.init(nil, nil, processed, total))
-            }
-        }
-        debugPrint("[PolarisChordImport] inserted:", processed, "skipped:", skipped,
-                   "importGroupID:", importGroupID)
+        onProgress: (@Sendable (ImportProgress) -> Void)? = nil
+    ) throws -> Int {
+        guard !records.isEmpty else { return 0 }
+        let database = try DB.shared.getWriteConnection()
+        let committed = try Self.commitRecords(records, to: importToDate, version: version, in: database)
+        onProgress?(.init(nil, nil, committed, committed))
+        debugPrint("[PolarisChordImport] inserted:", committed)
+        return committed
     }
 
-    func prepareImportGroup(
+    static func commitRecords(
+        _ records: [PolarisChordSongRecord],
+        to importToDate: Date,
+        version: PolarisChordVersion,
+        in database: Connection
+    ) throws -> Int {
+        guard !records.isEmpty else { return 0 }
+        try database.transaction {
+            let importGroupID = try Self.prepareImportGroup(
+                database: database,
+                importToDate: importToDate,
+                version: version
+            )
+            for record in records {
+                try Self.insertSongRecord(database: database, record: record, importGroupID: importGroupID)
+            }
+        }
+        return records.count
+    }
+
+    static func prepareImportGroup(
         database: Connection,
         importToDate: Date,
         version: PolarisChordVersion
-    ) -> String {
+    ) throws -> String {
         let startOfDay = Calendar.current.startOfDay(for: importToDate)
         let startOfNextDay = Calendar.current.date(byAdding: .day, value: 1, to: startOfDay)!
 
         let query = DB.importGroupTable
             .filter(DB.igImportDate >= startOfDay.timeIntervalSince1970
-                    && DB.igImportDate < startOfNextDay.timeIntervalSince1970)
+                    && DB.igImportDate < startOfNextDay.timeIntervalSince1970
+                    && DB.igVersion == version.rawValue)
             .limit(1)
 
-        if let row = try? database.pluck(query) {
+        if let row = try database.pluck(query) {
             let existingID = row[DB.igID]
             let deleteQuery = DB.songRecordTable.filter(DB.srImportGroupID == existingID)
-            _ = try? database.run(deleteQuery.delete())
+            try database.run(deleteQuery.delete())
             return existingID
         }
 
         let newID = UUID().uuidString
-        _ = try? database.run(DB.importGroupTable.insert(
+        try database.run(DB.importGroupTable.insert(
             DB.igID <- newID,
             DB.igImportDate <- importToDate.timeIntervalSince1970,
             DB.igVersion <- version.rawValue
@@ -87,8 +99,8 @@ actor PolarisChordImporter {
         database: Connection,
         record: PolarisChordSongRecord,
         importGroupID: String
-    ) {
-        _ = try? database.run(DB.songRecordTable.insert(
+    ) throws {
+        try database.run(DB.songRecordTable.insert(
             DB.srImportGroupID <- importGroupID,
             DB.srTitle <- record.title,
             DB.srMusicID <- record.musicID,
@@ -112,16 +124,5 @@ actor PolarisChordImporter {
         guard let database = try? DB.shared.getWriteConnection() else { return }
         _ = try? database.run(DB.songRecordTable.filter(DB.srImportGroupID == id).delete())
         _ = try? database.run(DB.importGroupTable.filter(DB.igID == id).delete())
-    }
-
-    func saveStringToFile(_ contents: String, appending suffix: String? = nil) {
-        guard let documentsDirectoryURL = FileManager
-            .default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-        let dateFormatter = DateFormatter()
-        dateFormatter.dateFormat = "yyyy-MM-dd-HH-mm-ss"
-        let dateString = dateFormatter.string(from: .now)
-        let fileName = "\(dateString)\(suffix ?? "").json"
-        let fileURL = documentsDirectoryURL.appendingPathComponent(fileName, conformingTo: .json)
-        try? contents.write(to: fileURL, atomically: true, encoding: .utf8)
     }
 }

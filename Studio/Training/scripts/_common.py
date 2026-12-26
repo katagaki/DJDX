@@ -6,8 +6,6 @@ from pathlib import Path
 
 import yaml
 
-# Layout: scripts/ live under Training/; inputs/ and outputs/ are shared dirs
-# at the repo root (one level above Training/), beside the Swift studio app.
 TRAINING_DIR = Path(__file__).resolve().parents[1]   # the Training/ folder
 REPO_ROOT = TRAINING_DIR.parent                       # repo root (studio app lives here)
 DATA_DIR = REPO_ROOT / "Inputs"
@@ -20,8 +18,6 @@ DJLEVELS_DIR = DATA_DIR / "DJLevels"
 DIGIT_DIR = DATA_DIR / "DigitDetector"
 
 OUTPUT_DIR = REPO_ROOT / "Outputs"
-# Result-detector export dumps reader-training crops here; the user then copies
-# them into the matching Inputs/ subfolder to label in DJ Level / DigitDetector mode.
 CROPS_OUT_DIR = OUTPUT_DIR / "crops"
 
 LABELS_DIR = TRAINING_DIR / "labels"
@@ -30,8 +26,6 @@ AUTO_SEED_FILE = LABELS_DIR / "auto_seed.json"       # OCR-derived seeds
 DJLEVEL_LABELS_FILE = LABELS_DIR / "djlevel_labels.json"  # DJ level ({name: "AAA"})
 DIGIT_LABELS_FILE = LABELS_DIR / "digit_labels.json"      # digit detector (per-digit bbox)
 
-# All generated/derived artefacts live under Outputs/ (re-derivable from labels +
-# scripts); Training/ holds only source: scripts, schema.yaml, and hand labels/.
 DATASET_DIR = OUTPUT_DIR / "dataset"               # result detector YOLO dataset
 DIGIT_DATASET_DIR = OUTPUT_DIR / "digit_dataset"   # digit detector YOLO dataset
 MODELS_DIR = OUTPUT_DIR / "models"                 # YOLO training runs (weights, plots)
@@ -54,13 +48,7 @@ def iter_images(root: Path = RESULTS_DIR) -> Iterable[Path]:
 
 
 def load_upright(path: Path):
-    """Open an image and apply its EXIF orientation so pixels are upright.
-
-    Some phone photos store landscape pixels with an EXIF orientation tag
-    (e.g. tag 6 = rotate 90° CW). Tools that read raw pixels see them
-    sideways. Normalising here keeps OCR, training, prediction, and
-    rendering all consistent. Returns an RGB PIL.Image with no EXIF.
-    """
+    # Phone photos can store rotated pixels with an EXIF orientation tag.
     from PIL import Image, ImageOps
 
     im = Image.open(path)
@@ -68,12 +56,7 @@ def load_upright(path: Path):
 
 
 def best_device() -> str:
-    """Pick the fastest available training device.
-
-    Ultralytics only auto-selects CUDA-or-CPU; it never picks Apple's MPS
-    backend on its own, so on Apple Silicon it silently falls back to CPU.
-    Return "mps" when Metal is available so training uses the GPU.
-    """
+    # Ultralytics never selects Apple's MPS backend on its own.
     import torch
 
     if torch.cuda.is_available():

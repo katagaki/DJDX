@@ -9,13 +9,11 @@ struct SessionActivityAttributes: ActivityAttributes {
         var lastClearType: String?
         var lastScore: Int?
         var lastResultSummary: String?
-        var bestThisSession: String?
         var heartRate: Int?
         var activeCalories: Int?
         var isPaused: Bool = false
         var pausedElapsed: TimeInterval?
         var runningStart: Date?
-        var isProcessing: Bool
     }
 
     var sessionID: String

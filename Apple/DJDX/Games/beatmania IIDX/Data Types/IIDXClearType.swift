@@ -1,7 +1,6 @@
 import SwiftUI
 
 enum IIDXClearType: String, Codable {
-    case all = "Shared.All"
     case fullComboClear = "FULLCOMBO CLEAR"
     case clear = "CLEAR"
     case easyClear = "EASY CLEAR"
@@ -23,15 +22,7 @@ enum IIDXClearType: String, Codable {
         .noPlay
     ]
 
-    static let sortedWithoutNoPlay: [IIDXClearType] = [
-        .fullComboClear,
-        .clear,
-        .easyClear,
-        .assistClear,
-        .hardClear,
-        .exHardClear,
-        .failed
-    ]
+    static let sortedWithoutNoPlay = sorted.filter { $0 != .noPlay }
 
     static let ascending: [IIDXClearType] = [
         .noPlay,
@@ -52,7 +43,6 @@ enum IIDXClearType: String, Codable {
         sortedWithoutNoPlay.map({ $0.rawValue })
     }
 
-    // Short label for compact per-level stat rows.
     static func abbreviation(for clearType: String) -> String {
         switch clearType {
         case "FULLCOMBO CLEAR": return "F-COMBO"
@@ -81,10 +71,6 @@ enum IIDXClearType: String, Codable {
 
     static var chartColorDomain: [String] {
         sortedStrings
-    }
-
-    static var chartColorRange: [Color] {
-        sortedStrings.map { color(for: $0) }
     }
 
     static func chartColorRange(phase: Double) -> [Color] {

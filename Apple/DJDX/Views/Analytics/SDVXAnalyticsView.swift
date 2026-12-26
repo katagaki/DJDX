@@ -1,7 +1,5 @@
-import Charts
 import OrderedCollections
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct SDVXAnalyticsView: View {
 
@@ -54,6 +52,15 @@ struct SDVXAnalyticsView: View {
             loadVisibleCards()
             isOverviewCollapsed = isOverviewCollapsedStored
             isLastPlayCollapsed = isLastPlayCollapsedStored
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .analyticsLayoutReset)) { _ in
+            withAnimation(.smooth.speed(2.0)) {
+                isEditing = false
+                cardOrder = SDVXAnalyticsCard.defaultOrder
+                visibleCards = SDVXAnalyticsCard.defaultVisible
+                isOverviewCollapsed = false
+                isLastPlayCollapsed = false
+            }
         }
         .onChange(of: isEditing) { _, isEditing in
             if !isEditing {
@@ -117,9 +124,9 @@ struct SDVXAnalyticsView: View {
                                           seed: cardOrder.firstIndex(of: cardType) ?? 0) {
                                 toggleCard(cardType)
                             }
-                            .sdvxCardDraggable(cardType, editing: isEditing,
-                                               draggedCard: $draggedCard, cardOrder: $cardOrder,
-                                               onReorder: saveCardOrder)
+                            .sectionedCardDraggable(cardType, editing: isEditing,
+                                                    draggedCard: $draggedCard, cardOrder: $cardOrder,
+                                                    onReorder: saveCardOrder)
                     }
                     .padding(.horizontal)
                 }
@@ -154,9 +161,9 @@ struct SDVXAnalyticsView: View {
                                                   seed: cardOrder.firstIndex(of: cardType) ?? 0) {
                                         toggleCard(cardType)
                                     }
-                                    .sdvxCardDraggable(cardType, editing: isEditing,
-                                                       draggedCard: $draggedCard, cardOrder: $cardOrder,
-                                                       onReorder: saveCardOrder)
+                                    .sectionedCardDraggable(cardType, editing: isEditing,
+                                                            draggedCard: $draggedCard, cardOrder: $cardOrder,
+                                                            onReorder: saveCardOrder)
                             }
                         }
                         .padding(.horizontal)
@@ -203,10 +210,6 @@ struct SDVXAnalyticsView: View {
     func lastPlayCountCard(for cardType: SDVXAnalyticsCard) -> some View {
         let count = lastPlayCount(for: cardType)
         CountTile(count: count, title: cardType.titleText, railColor: cardType.iconColor)
-    }
-
-    var cardCornerRadius: CGFloat {
-        return 20.0
     }
 
     func lastPlayCount(for cardType: SDVXAnalyticsCard) -> Int {
@@ -257,7 +260,6 @@ struct SDVXAnalyticsView: View {
 
     // MARK: - Overview card content
 
-    // Aggregate clear-type counts across all difficulty categories
     var totalClearCounts: OrderedDictionary<String, Int> {
         var totals: OrderedDictionary<String, Int> = OrderedDictionary(
             uniqueKeys: SDVXClearType.sortedStringsWithoutNoPlay,
@@ -335,7 +337,6 @@ struct SDVXSuggestionsSection: View {
     @EnvironmentObject var navigationManager: NavigationManager
 
     @Bindable var model: SDVXAnalyticsModel
-    var analyticsNamespace: Namespace.ID
 
     @State var isShowingShareCard: Bool = false
 
@@ -349,7 +350,7 @@ struct SDVXSuggestionsSection: View {
             AnalyticsSuggestionPreviewRows(items: model.volforceSuggestions) { suggestion in
                 navigationManager.push(SDVXScoresPath.scoreViewer(songRecord: suggestion.record))
             } row: { suggestion in
-                SDVXVolforceSuggestionRow(namespace: analyticsNamespace, suggestion: suggestion)
+                SDVXVolforceSuggestionRow(suggestion: suggestion)
             }
         }
         .sheet(isPresented: $isShowingShareCard) {

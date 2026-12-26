@@ -12,9 +12,7 @@ final class WidgetDataReader: Sendable {
         let aggregate = aggregate(versionRaw: versionRaw, playTypeRaw: playTypeRaw)
         return WidgetClearTypeSnapshot(
             dataPerDifficulty: aggregate.clearTypeData,
-            trendData: aggregate.clearTypeTrends,
-            playType: playTypeRaw,
-            lastUpdated: .now
+            trendData: aggregate.clearTypeTrends
         )
     }
 
@@ -22,9 +20,7 @@ final class WidgetDataReader: Sendable {
         let aggregate = aggregate(versionRaw: versionRaw, playTypeRaw: playTypeRaw)
         return WidgetDJLevelSnapshot(
             dataPerDifficulty: aggregate.djLevelData,
-            trendData: aggregate.djLevelTrends,
-            playType: playTypeRaw,
-            lastUpdated: .now
+            trendData: aggregate.djLevelTrends
         )
     }
 
@@ -38,13 +34,14 @@ final class WidgetDataReader: Sendable {
     private func aggregate(versionRaw: Int, playTypeRaw: String) -> Aggregate {
         var clearTypeData: [Int: [String: Int]] = [:]
         var djLevelData: [Int: [String: Int]] = [:]
-        if let currentID = currentImportGroupID() {
+        let versionGroups = versionImportGroups(versionRaw: versionRaw)
+        let startOfNextDay = Calendar.current.startOfDay(for: .now.addingTimeInterval(86400.0))
+        if let currentID = versionGroups.last(where: { $0.date < startOfNextDay })?.id {
             let counts = aggregatedCounts(for: [currentID], playTypeRaw: playTypeRaw)
             clearTypeData = counts.clearType[currentID] ?? [:]
             djLevelData = counts.djLevel[currentID] ?? [:]
         }
 
-        let versionGroups = versionImportGroups(versionRaw: versionRaw)
         let ids = versionGroups.map(\.id)
         let idToDate = Dictionary(uniqueKeysWithValues: versionGroups.map { ($0.id, $0.date) })
         let trends = aggregatedCounts(for: ids, playTypeRaw: playTypeRaw)
@@ -80,8 +77,7 @@ final class WidgetDataReader: Sendable {
         return WidgetTowerSnapshot(
             totalKeyCount: totalKeys,
             totalScratchCount: totalScratch,
-            latestEntries: latestEntries,
-            lastUpdated: .now
+            latestEntries: latestEntries
         )
     }
 
@@ -113,41 +109,10 @@ final class WidgetDataReader: Sendable {
             )
         }
 
-        return WidgetRadarSnapshot(spData: spData, dpData: dpData, lastUpdated: .now)
+        return WidgetRadarSnapshot(spData: spData, dpData: dpData)
     }
 
     // MARK: - Queries
-
-    private func currentImportGroupID() -> String? {
-        guard let connection = try? database.getReadConnection() else { return nil }
-        let table = IIDXPlayDataDatabase.importGroupTable
-        let importDate = IIDXPlayDataDatabase.igImportDate
-        let id = IIDXPlayDataDatabase.igID
-
-        let selectedDate = Date.now
-        let startOfDay = Calendar.current.startOfDay(for: selectedDate)
-        let startOfNextDay = Calendar.current.date(byAdding: .day, value: 1, to: startOfDay)!
-
-        let dayQuery = table
-            .filter(importDate >= startOfDay.timeIntervalSince1970
-                    && importDate < startOfNextDay.timeIntervalSince1970)
-            .order(importDate.asc)
-            .limit(1)
-        if let row = try? connection.pluck(dayQuery) {
-            return row[id]
-        }
-
-        guard let rows = try? connection.prepare(table.order(importDate.asc)) else { return nil }
-        var closest: String?
-        for row in rows {
-            if Date(timeIntervalSince1970: row[importDate]) <= selectedDate {
-                closest = row[id]
-            } else {
-                break
-            }
-        }
-        return closest
-    }
 
     private func versionImportGroups(versionRaw: Int) -> [(id: String, date: Date)] {
         guard let connection = try? database.getReadConnection() else { return [] }

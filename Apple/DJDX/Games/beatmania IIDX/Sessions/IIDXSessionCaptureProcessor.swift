@@ -74,7 +74,6 @@ actor IIDXSessionCaptureProcessor {
                 }
                 regions = try await IIDXResultReader.detect(imageData: imageData)
             }
-            IIDXSessionImageStore.shared.writeRecognizedText(recognizedText(from: regions), id: playID)
             let parse = IIDXResultParser.heal(IIDXResultParser.parse(regions: regions, songs: await songs))
             play.apply(parse)
             play.processedAt = .now
@@ -84,8 +83,7 @@ actor IIDXSessionCaptureProcessor {
                 && !recognitionFailed
                 && play.hasConfidentResult
             play.state = acceptable ? .done : .needsReview
-            database.updatePlay(play)
-            notify(playID)
+            save(play)
         } catch {
             fail(play, message: error.localizedDescription)
         }
@@ -97,24 +95,16 @@ actor IIDXSessionCaptureProcessor {
         play.state = .failed
         play.parseError = message
         play.processedAt = .now
-        database.updatePlay(play)
-        notify(play.id)
+        save(play)
     }
 
-    private static let titleRegionLabels: Set<String> = ["song_title", "song_artist"]
-
-    private func recognizedText(from regions: [DetectedRegion]) -> RecognizedTextResult {
-        func box(_ region: DetectedRegion) -> RecognizedTextBox {
-            RecognizedTextBox(
-                text: region.text.replacingOccurrences(of: "\n", with: " "),
-                originX: region.box.minX, originY: region.box.minY,
-                width: region.box.width, height: region.box.height
-            )
+    private func save(_ play: IIDXCapturedPlay) {
+        if let current = database.play(id: play.id) {
+            play.minHeartRate = current.minHeartRate
+            play.maxHeartRate = current.maxHeartRate
         }
-        return RecognizedTextResult(
-            numeric: regions.filter { !Self.titleRegionLabels.contains($0.label) }.map(box),
-            title: regions.filter { Self.titleRegionLabels.contains($0.label) }.map(box)
-        )
+        database.updatePlay(play)
+        notify(play.id)
     }
 
     private func currentSongCandidates() async -> [IIDXSongCandidate] {

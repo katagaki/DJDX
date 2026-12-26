@@ -138,21 +138,17 @@ struct WebViewForSDVXIn: UIViewRepresentable {
     func updateUIView(_: WKWebView, context _: Context) {
     }
 
-    func updateState(_ isReady: Bool) {
-        if isReady {
-            webView.layer.opacity = 1.0
-            isLoading = false
-        } else {
-            webView.layer.opacity = 0.0
-        }
+    func updateState() {
+        webView.layer.opacity = 1.0
+        isLoading = false
     }
 
     class Coordinator: NSObject, WKNavigationDelegate {
 
-        var updateState: (Bool) -> Void
+        var updateState: () -> Void
         var hasRevealed: Bool = false
 
-        init(updateState: @escaping (Bool) -> Void) {
+        init(updateState: @escaping () -> Void) {
             self.updateState = updateState
             super.init()
         }
@@ -160,7 +156,7 @@ struct WebViewForSDVXIn: UIViewRepresentable {
         func reveal() {
             guard !hasRevealed else { return }
             hasRevealed = true
-            updateState(true)
+            updateState()
         }
 
         func webView(_: WKWebView, didStartProvisionalNavigation _: WKNavigation!) {

@@ -58,7 +58,11 @@ struct RewindAnalyzer: Sendable {
         let calendar = Calendar.current
         guard let yearStart = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
               let yearEnd = calendar.date(byAdding: .year, value: 1, to: yearStart) else { return nil }
-        let groups = await importGroups()
+        var groups = await importGroups()
+        if game.isIIDXFamily {
+            let groupIDs = await IIDXReader().importGroupIDs(containing: iidxPlayType)
+            groups.removeAll { !groupIDs.contains($0.id) }
+        }
         let groupsInYear = groups.filter { $0.date >= yearStart && $0.date < yearEnd }
         guard let firstGroup = groupsInYear.first, let lastGroup = groupsInYear.last else { return nil }
 
@@ -142,7 +146,6 @@ struct RewindAnalyzer: Sendable {
             activeMonths: Set(groupsInYear.map { calendar.component(.month, from: $0.date) }),
             firstImportDate: firstGroup.date,
             lastImportDate: lastGroup.date,
-            hasBaseline: preYearGroup != nil,
             lampUpgradeCount: lampUpgrades.count,
             newClearCount: newClearCount,
             lampsByType: Self.counts(of: lampUpgrades.map(\.chart), by: \.lamp, rank: \.lampRank),
@@ -221,8 +224,7 @@ struct RewindAnalyzer: Sendable {
             keys: entries.reduce(0) { $0 + $1.keyCount },
             scratches: entries.reduce(0) { $0 + $1.scratchCount },
             activeDays: notesPerDay.count,
-            busiestDay: busiest?.key,
-            busiestDayNotes: busiest?.value ?? 0
+            busiestDay: busiest?.key
         )
     }
 

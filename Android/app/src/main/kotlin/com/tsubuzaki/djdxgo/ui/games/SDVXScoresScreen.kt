@@ -1,5 +1,6 @@
 package com.tsubuzaki.djdxgo.ui.games
 
+import com.tsubuzaki.djdxgo.ui.iidx.rememberSetting
 import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.ui.share.ShareCardSheet
 import com.tsubuzaki.djdxgo.ui.share.toShareCardEntry
@@ -16,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,7 +40,6 @@ import com.tsubuzaki.djdxgo.data.sdvx.SDVXDifficulty
 import com.tsubuzaki.djdxgo.data.sdvx.SDVXGrade
 import com.tsubuzaki.djdxgo.data.sdvx.SDVXSongRecord
 import com.tsubuzaki.djdxgo.data.setSetting
-import com.tsubuzaki.djdxgo.data.settingFlow
 import com.tsubuzaki.djdxgo.ui.theme.SDVXColors
 import java.text.NumberFormat
 import java.time.Instant
@@ -68,13 +67,12 @@ fun SDVXScoresScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val scoreAvailableOnly by context.settingFlow(SettingsKeys.sdvxScoreAvailableOnly, true)
-        .collectAsState(true)
+    val scoreAvailableOnly by rememberSetting(SettingsKeys.sdvxScoreAvailableOnly, true)
 
-    var selectedDateEpoch by rememberSaveable { mutableLongStateOf(Instant.now().epochSecond) }
     var records by remember { mutableStateOf(listOf<SDVXSongRecord>()) }
     var isLoaded by remember { mutableStateOf(false) }
     val dataVersion by container.dataVersion.collectAsState()
+    val selectedDateEpoch = remember(dataVersion) { Instant.now().epochSecond }
     LaunchedEffect(selectedDateEpoch, dataVersion, scoreAvailableOnly) {
         records = withContext(Dispatchers.IO) {
             val played = container.sdvxRepository.songRecords(selectedDateEpoch)
@@ -90,23 +88,15 @@ fun SDVXScoresScreen(
         isLoaded = true
     }
 
-    val sortMode by context.settingFlow(SettingsKeys.sdvxSortMode, SORT_TITLE)
-        .collectAsState(SORT_TITLE)
-    val sortDescending by context.settingFlow(SettingsKeys.sdvxSortDescending, false)
-        .collectAsState(false)
-    val difficultyFilters by context.settingFlow(SettingsKeys.sdvxDifficultyFilters, emptySet())
-        .collectAsState(emptySet())
-    val levelFilters by context.settingFlow(SettingsKeys.sdvxLevelFilters, emptySet())
-        .collectAsState(emptySet())
-    val clearTypeFilters by context.settingFlow(SettingsKeys.sdvxClearTypeFilters, emptySet())
-        .collectAsState(emptySet())
-    val gradeFilters by context.settingFlow(SettingsKeys.sdvxGradeFilters, emptySet())
-        .collectAsState(emptySet())
-    val scoreBelow by context.settingFlow(SettingsKeys.sdvxScoreBelowFilter, 0)
-        .collectAsState(0)
+    val sortMode by rememberSetting(SettingsKeys.sdvxSortMode, SORT_TITLE)
+    val sortDescending by rememberSetting(SettingsKeys.sdvxSortDescending, false)
+    val difficultyFilters by rememberSetting(SettingsKeys.sdvxDifficultyFilters, emptySet())
+    val levelFilters by rememberSetting(SettingsKeys.sdvxLevelFilters, emptySet())
+    val clearTypeFilters by rememberSetting(SettingsKeys.sdvxClearTypeFilters, emptySet())
+    val gradeFilters by rememberSetting(SettingsKeys.sdvxGradeFilters, emptySet())
+    val scoreBelow by rememberSetting(SettingsKeys.sdvxScoreBelowFilter, 0)
 
-    val scoreDataVisible by context.settingFlow(SettingsKeys.sectionScoreDataVisible, true)
-        .collectAsState(true)
+    val scoreDataVisible by rememberSetting(SettingsKeys.sectionScoreDataVisible, true)
 
     var query by rememberSaveable { mutableStateOf("") }
     var showFilterSheet by remember { mutableStateOf(false) }
@@ -164,7 +154,7 @@ fun SDVXScoresScreen(
                         HorizontalDivider()
                     }
                 }
-                items(displayed, key = { it.id }) { record ->
+                items(displayed, key = { if (it.id != 0L) it.id else "${it.title}|${it.difficulty}" }) { record ->
                     SDVXScoreRow(record = record) {
                         onOpenSong(record.title, selectedDateEpoch, record.difficulty)
                     }
@@ -290,7 +280,7 @@ fun SDVXScoresScreen(
     }
 }
 
-private fun unplayedSDVXCatalogRecords(
+internal fun unplayedSDVXCatalogRecords(
     charts: List<com.tsubuzaki.djdxgo.data.external.SDVXInChart>,
     playedRecords: List<SDVXSongRecord>
 ): List<SDVXSongRecord> {

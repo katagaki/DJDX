@@ -212,8 +212,7 @@ struct DDRScoresView<Header: View>: View {
                 ranksToShow: $ranksToShow.animation(.smooth.speed(2.0)),
                 availableLevels: availableLevels,
                 availableClearLamps: availableClearLamps,
-                availableRanks: availableRanks,
-                onReset: {}
+                availableRanks: availableRanks
             )
             .navigationTransition(.zoom(sourceID: "DDRScoreFilterSheet", in: ddrNamespace))
             .presentationDetents([.medium, .large])
@@ -257,11 +256,9 @@ struct DDRScoresView<Header: View>: View {
             for: ddrVersion,
             includeUnplayedCatalog: !isShowingOnlyPlayedCharts
         )
-        await MainActor.run {
-            withAnimation(.smooth.speed(2.0)) {
-                records = latest
-                dataState = .presenting
-            }
+        withAnimation(.smooth.speed(2.0)) {
+            records = latest
+            dataState = .presenting
         }
     }
 }

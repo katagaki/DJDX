@@ -1,8 +1,6 @@
 import Foundation
 
-// On-disk layout, relative to the repo root. The Swift studio app lives at the
-// root; Python training modules live under Training/; inputs/ and outputs/ are
-// shared working dirs. Paths mirror Training/scripts/_common.py.
+// Keep in sync with Training/scripts/_common.py.
 struct ProjectPaths: Equatable {
     let root: URL
 
@@ -14,12 +12,8 @@ struct ProjectPaths: Equatable {
     var outputDir: URL { root.appending(path: "Outputs", directoryHint: .isDirectory) }
     var predictionsFile: URL { outputDir.appending(path: "predictions.json") }
     var previewDir: URL { outputDir.appending(path: "label_preview", directoryHint: .isDirectory) }
-    var modelsDir: URL { outputDir.appending(path: "models", directoryHint: .isDirectory) }
-    // Reader-training crops sliced from Result Detector labels; the user moves
-    // crops/DJLevels and crops/DigitDetector into the matching Inputs/ subfolders.
     var cropsDir: URL { outputDir.appending(path: "crops", directoryHint: .isDirectory) }
 
-    // Per-workspace working dirs/files.
     func dataDir(_ c: WorkspaceConfig) -> URL {
         inputsDir.appending(path: c.inputSubdir, directoryHint: .isDirectory)
     }

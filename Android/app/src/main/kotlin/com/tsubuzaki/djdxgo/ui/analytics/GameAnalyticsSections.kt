@@ -1,5 +1,6 @@
 package com.tsubuzaki.djdxgo.ui.analytics
 
+import com.tsubuzaki.djdxgo.ui.common.CountTile
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -179,7 +180,7 @@ internal val ddrSpec = ChartGameSpec(
     defaultVisible = { it.toSet() },
     clearLabel = { DDRClearLamp.display(it) },
     gradeLabel = { DDRRank.display(it) },
-    clearColor = { value, dark -> DDRColors.clearLampColor(value, dark) },
+    clearColor = { value, dark -> DDRColors.clearColor(value, dark) },
     gradeColor = { value, dark -> DDRColors.rankColor(value, dark) },
     difficultyLabel = { it },
     difficultyColor = { DDRColors.difficultyColor(it) },
@@ -269,13 +270,10 @@ private fun ChartAnalyticsSection(
             ) {
                 CardGrid(shownOverview) { id ->
                     EditableCard(
+                        layout = layout,
+                        id = id,
                         isEditing = isEditing,
-                        isVisible = layout.isVisible(id),
-                        onToggle = { layout.toggleVisible(id) },
-                        canMoveBackward = layout.canMove(id, -1) { it in spec.overviewCards },
-                        canMoveForward = layout.canMove(id, 1) { it in spec.overviewCards },
-                        onMoveBackward = { layout.move(id, -1) { it in spec.overviewCards } },
-                        onMoveForward = { layout.move(id, 1) { it in spec.overviewCards } }
+                        sameSection = { it in spec.overviewCards }
                     ) {
                         if (id == CHART_CARD_TREND) {
                             OverviewCard(
@@ -380,18 +378,15 @@ private fun ChartAnalyticsSection(
                             else -> Routes.chartAnalytics(spec.game, Routes.CHART_DETAIL_NEW_HIGH_SCORES)
                         }
                         EditableCard(
+                            layout = layout,
+                            id = id,
                             isEditing = isEditing,
-                            isVisible = layout.isVisible(id),
-                            onToggle = { layout.toggleVisible(id) },
-                            canMoveBackward = layout.canMove(id, -1) { it in spec.lastPlayCards },
-                            canMoveForward = layout.canMove(id, 1) { it in spec.lastPlayCards },
-                            onMoveBackward = { layout.move(id, -1) { it in spec.lastPlayCards } },
-                            onMoveForward = { layout.move(id, 1) { it in spec.lastPlayCards } },
+                            sameSection = { it in spec.lastPlayCards },
                             modifier = Modifier
                                 .then(if (isEditing) Modifier.widthIn(min = 96.dp) else Modifier)
                                 .fillMaxHeight()
                         ) {
-                            CountCard(
+                            CountTile(
                                 count = lastPlayCount(id),
                                 title = when {
                                     clearType != null -> spec.clearLabel(clearType)

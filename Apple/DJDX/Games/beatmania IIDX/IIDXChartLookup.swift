@@ -59,17 +59,7 @@ struct IIDXChartLookup: Sendable {
 
     static func djLevel(score: Int, clearType: String, noteCount: Int?) -> String {
         guard clearType != "NO PLAY", let noteCount, noteCount > 0 else { return "---" }
-        let ninths = Double(score) * 9.0 / Double(noteCount * 2)
-        switch ninths {
-        case 8...: return "AAA"
-        case 7...: return "AA"
-        case 6...: return "A"
-        case 5...: return "B"
-        case 4...: return "C"
-        case 3...: return "D"
-        case 2...: return "E"
-        default: return "F"
-        }
+        return IIDXDJLevel.level(score: score, maxScore: noteCount * 2).rawValue
     }
 
     // MARK: Loading

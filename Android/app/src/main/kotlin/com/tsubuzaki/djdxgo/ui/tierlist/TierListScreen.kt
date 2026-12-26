@@ -1,5 +1,6 @@
 package com.tsubuzaki.djdxgo.ui.tierlist
 
+import com.tsubuzaki.djdxgo.ui.share.sharePNG
 import android.content.ClipData
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -70,10 +71,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tsubuzaki.djdxgo.AppContainer
-import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.core.content.FileProvider
 import com.tsubuzaki.djdxgo.R
 import com.tsubuzaki.djdxgo.ui.common.BadgeFilterChip
 import com.tsubuzaki.djdxgo.ui.common.LevelBadge
@@ -83,7 +82,6 @@ import com.tsubuzaki.djdxgo.ui.common.SectionHeader
 import com.tsubuzaki.djdxgo.ui.common.cardFillColor
 import com.tsubuzaki.djdxgo.ui.theme.LineSize
 import com.tsubuzaki.djdxgo.ui.theme.playline
-import java.io.File
 import kotlinx.coroutines.launch
 import com.tsubuzaki.djdxgo.data.Game
 import com.tsubuzaki.djdxgo.data.tierlist.TierList
@@ -178,25 +176,10 @@ fun TierListScreen(
             tier to list.charts(tier).map { chartsAtLevel[it] ?: placeholderTierListChart(it, level, game) }
         }
         scope.launch {
-            val uri = withContext(Dispatchers.IO) {
-                runCatching {
-                    val bitmap = TierListImage.render(imageHeading, title, tiers, ::tierColor)
-                    val directory = File(context.cacheDir, "exports").apply { mkdirs() }
-                    val file = File(directory, "TierList-${System.currentTimeMillis() / 1000}.png")
-                    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                }.getOrNull()
+            val isShared = sharePNG(context, "TierList") {
+                withContext(Dispatchers.IO) { TierListImage.render(imageHeading, title, tiers, ::tierColor) }
             }
-            if (uri == null) {
-                Toast.makeText(context, imageFailedMessage, Toast.LENGTH_SHORT).show()
-                return@launch
-            }
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "image/png"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            context.startActivity(Intent.createChooser(intent, null))
+            if (!isShared) Toast.makeText(context, imageFailedMessage, Toast.LENGTH_SHORT).show()
         }
     }
 

@@ -12,7 +12,9 @@ struct SDVXAnalyticsDestinationView: View {
         Group {
             switch path {
             case .clearBreakdownDetail:
-                SDVXClearBreakdownDetailView(clearTypePerLevel: model.clearTypePerLevel)
+                ClearBreakdownDetailView(clearTypePerLevel: model.clearTypePerLevel,
+                                         order: SDVXClearType.sortedStringsWithoutNoPlay,
+                                         color: { SDVXClearType(rawValue: $0)?.color ?? .gray })
                     .navigationTitle("Analytics.SDVX.ClearBreakdown")
                     .navigationTransition(.zoom(sourceID: "SDVX.clearBreakdown", in: namespace))
             case .gradeBreakdownDetail:
@@ -31,47 +33,24 @@ struct SDVXAnalyticsDestinationView: View {
             case .newClearsDetail(let clearType):
                 SDVXNewClearsDetailView(newClears: model.newClears[clearType] ?? [])
                     .navigationTitle(Text(verbatim: clearType))
-                    .navigationTransition(.zoom(
-                        sourceID: transitionID(forClearType: clearType), in: namespace
-                    ))
+                    .navigationTransition(.zoom(sourceID: transitionID, in: namespace))
             case .newGradesDetail(let grade):
                 SDVXNewGradesDetailView(newGrades: model.newGrades[grade] ?? [])
                     .navigationTitle(Text(verbatim: grade))
-                    .navigationTransition(.zoom(sourceID: transitionID(forGrade: grade), in: namespace))
+                    .navigationTransition(.zoom(sourceID: transitionID, in: namespace))
             }
         }
         .appBackgroundGradient()
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    func transitionID(forClearType clearType: String) -> String {
-        switch SDVXClearType(rawValue: clearType) {
-        case .complete: return "SDVX.newClearComplete"
-        case .excessive: return "SDVX.newClearExcessive"
-        case .maxxive: return "SDVX.newClearMaxxive"
-        case .ultimateChain: return "SDVX.newClearUltimateChain"
-        case .perfectUltimateChain: return "SDVX.newClearPerfectUC"
-        default: return "SDVX.newClears"
-        }
-    }
-
-    func transitionID(forGrade grade: String) -> String {
-        switch SDVXGrade(rawValue: grade) {
-        case .s: return "SDVX.newGradeS"
-        case .aaaPlus: return "SDVX.newGradeAAAPlus"
-        case .aaa: return "SDVX.newGradeAAA"
-        case .aaPlus: return "SDVX.newGradeAAPlus"
-        case .aa: return "SDVX.newGradeAA"
-        case .aPlus: return "SDVX.newGradeAPlus"
-        case .a: return "SDVX.newGradeA"
-        default: return "SDVX.newGrades"
-        }
+    private var transitionID: String {
+        SDVXAnalyticsCard.allCases.first { $0.destination == path }?.transitionID ?? ""
     }
 }
 
 // MARK: - Shared label
 
-// Difficulty + level chip, matching the trailing block in SDVXScoreRow.
 struct SDVXLevelLabel: View {
     let difficulty: SDVXDifficulty
     let level: String
@@ -240,75 +219,6 @@ struct SDVXNewHighScoresDetailView: View {
 }
 
 // MARK: - Overview expansion detail views
-
-struct SDVXClearBreakdownDetailView: View {
-    let clearTypePerLevel: [Int: OrderedDictionary<String, Int>]
-
-    var populatedLevels: [Int] {
-        clearTypePerLevel.filter { _, counts in
-            counts.values.contains(where: { $0 > 0 })
-        }.keys.sorted()
-    }
-
-    var body: some View {
-        List {
-            if populatedLevels.isEmpty {
-                Text("Analytics.NoData")
-                    .foregroundStyle(.secondary)
-                    .listRowBackground(Color.clear)
-            } else {
-                Section {
-                    ForEach(populatedLevels, id: \.self) { level in
-                        SDVXClearTypeLevelRow(counts: clearTypePerLevel[level] ?? [:], level: level)
-                            .listRowBackground(Color.clear)
-                    }
-                } header: {
-                    Text("Shared.Level")
-                        .sectionListHeader()
-                }
-            }
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-    }
-}
-
-struct SDVXClearTypeLevelRow: View {
-    let counts: OrderedDictionary<String, Int>
-    let level: Int
-
-    var total: Int { counts.values.reduce(0, +) }
-
-    var segments: [(type: String, count: Int)] {
-        SDVXClearType.sortedStringsWithoutNoPlay.compactMap { type in
-            let count = counts[type] ?? 0
-            return count > 0 ? (type, count) : nil
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6.0) {
-            HStack {
-                LevelNumberBadge(level: String(level))
-                Spacer()
-                Text("Shared.SongCount.\(total)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-            GeometryReader { geometry in
-                HStack(spacing: 0.0) {
-                    ForEach(segments, id: \.type) { segment in
-                        (SDVXClearType(rawValue: segment.type)?.color ?? .gray)
-                            .frame(width: geometry.size.width * CGFloat(segment.count) / CGFloat(max(total, 1)))
-                    }
-                }
-            }
-            .frame(height: 16.0)
-        }
-        .padding(.vertical, 4.0)
-    }
-}
 
 struct SDVXGradeBreakdownDetailView: View {
     let gradePerDifficulty: [SDVXDifficulty: OrderedDictionary<String, Int>]

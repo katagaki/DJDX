@@ -111,34 +111,10 @@ struct IIDXChartInfoSections: View {
         }
     }
 
-    @ViewBuilder
-    private func chartActionLabel(image: Image, label: LocalizedStringKey) -> some View {
-        VStack(spacing: 8.0) {
-            image
-                .resizable()
-                .scaledToFit()
-                .frame(width: 26.0, height: 26.0)
-            Text(label)
-                .font(.caption)
-                .fontWeight(.semibold)
-                .multilineTextAlignment(.center)
-        }
-        .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity)
-        .contentShape(.rect)
-    }
-
     func openYouTube() {
-        switch playType {
-        case .single:
-            let searchQuery: String = "IIDX SP\(level.code()) \(songTitle)"
-                .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
-            openURL(URL(string: "https://youtube.com/results?search_query=\(searchQuery)")!)
-        case .double:
-            let searchQuery: String = "IIDX DP\(level.code()) \(songTitle)"
-                .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
-            openURL(URL(string: "https://youtube.com/results?search_query=\(searchQuery)")!)
-        }
+        let searchQuery = "IIDX \(playType.displayName())\(level.code()) \(songTitle)"
+            .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
+        openURL(URL(string: "https://youtube.com/results?search_query=\(searchQuery)")!)
     }
 }
 

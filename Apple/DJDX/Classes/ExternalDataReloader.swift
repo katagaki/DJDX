@@ -126,9 +126,7 @@ struct ExternalDataReloader {
 
     private static func refreshingInfinitasCharts(_ count: Int) async -> Int {
         await IIDXImporter().refreshInfinitasChartData()
-        await MainActor.run {
-            NotificationCenter.default.post(name: .dataImported, object: nil)
-        }
+        NotificationCenter.default.post(name: .dataImported, object: nil)
         return count
     }
 
@@ -167,6 +165,7 @@ struct ExternalDataReloader {
         }
         let charts = TextageTableParser.charts(titleTableText: titleTableText,
                                                accessTableText: accessTableText)
+        guard !charts.isEmpty else { return await IIDXReader().textageChartCount() }
         await TextageImporter().replaceAllCharts(charts)
         return await IIDXReader().textageChartCount()
     }
@@ -209,7 +208,7 @@ struct ExternalDataReloader {
             }
         }
 
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, !charts.isEmpty else { return }
         await TextageChartViewerImporter().replaceAllCharts(charts)
     }
 
@@ -220,17 +219,28 @@ struct ExternalDataReloader {
         let fileCount = await sdvxInSongFileCount()
 
         progress(0, fileCount)
+        var isComplete = true
         for fileNumber in 1...fileCount {
             guard !Task.isCancelled else { return await SDVXReader().sdvxInChartCount() }
             defer { progress(fileNumber, fileCount) }
             let fileSlug = String(format: "%02d", fileNumber)
             guard let url = URL(string: "https://sdvx.in/sdvx/_/json/songs\(fileSlug).json"),
                   let (data, _) = try? await URLSession.shared.data(from: url),
-                  let songs = try? JSONDecoder().decode([SDVXInSong].self, from: data) else { continue }
-            charts.append(contentsOf: songs.flatMap(\.charts))
+                  let songs = try? JSONDecoder().decode([SDVXInSong].self, from: data) else {
+                isComplete = false
+                continue
+            }
+            let fileCharts = songs.flatMap(\.charts)
+            guard !fileCharts.isEmpty else {
+                isComplete = false
+                continue
+            }
+            charts.append(contentsOf: fileCharts)
         }
 
         guard !Task.isCancelled else { return await SDVXReader().sdvxInChartCount() }
+        let storedCount = await SDVXReader().sdvxInChartCount()
+        guard !charts.isEmpty, isComplete else { return storedCount }
         await SDVXInImporter().replaceAllCharts(charts)
         return await SDVXReader().sdvxInChartCount()
     }
@@ -267,26 +277,38 @@ struct ExternalDataReloader {
 
     // MARK: - BEMANIWiki (beatmania IIDX note counts)
 
+    static func mergedWikiSongs(
+        latestSongs: [IIDXSong]?,
+        existingSongs: [IIDXSong]?,
+        levels: [String: IIDXSongLevels]?
+    ) -> [IIDXSong]? {
+        ImportValidation.mergedWikiIIDXSongs(
+            latestSongs: latestSongs,
+            existingSongs: existingSongs,
+            levels: levels
+        )
+    }
+
     private static func reloadWikiIIDX(version: IIDXVersion, progress: Progress) async -> Int {
         let importer = IIDXImporter()
         progress(0, 2)
-        var iidxSongs: [IIDXSong] = []
-        iidxSongs.append(contentsOf: await songsForLatestVersion(version: version))
+        let latestSongs = await songsForLatestVersion(version: version)
         guard !Task.isCancelled else { return await IIDXReader().bemaniWikiSongCount() }
         progress(1, 2)
-        iidxSongs.append(contentsOf: await songsForExistingVersions(version: version))
+        let existingSongs = await songsForExistingVersions(version: version)
         guard !Task.isCancelled else { return await IIDXReader().bemaniWikiSongCount() }
         let levels = await levelsForLatestVersion(version: version)
         guard !Task.isCancelled else { return await IIDXReader().bemaniWikiSongCount() }
-        for song in iidxSongs {
-            if let entry = levels[song.title.compact] {
-                song.spLevels = entry.single
-                song.dpLevels = entry.double
-            }
+        let storedCount = await IIDXReader().bemaniWikiSongCount()
+        guard let iidxSongs = Self.mergedWikiSongs(
+            latestSongs: latestSongs,
+            existingSongs: existingSongs,
+            levels: levels
+        ) else {
+            return storedCount
         }
         progress(2, 2)
-        await importer.deleteAllSongs()
-        await importer.insertSongs(iidxSongs)
+        guard await importer.replaceAllSongs(iidxSongs) else { return storedCount }
         await Task.detached(priority: .utility) {
             IIDXSessionCaptureProcessor.backfillDifficultiesFromBEMANIWiki()
         }.value
@@ -294,10 +316,10 @@ struct ExternalDataReloader {
         return await IIDXReader().bemaniWikiSongCount()
     }
 
-    private static func songsForLatestVersion(version: IIDXVersion) async -> [IIDXSong] {
+    private static func songsForLatestVersion(version: IIDXVersion) async -> [IIDXSong]? {
         do {
             var iidxSongsFromWiki: [IIDXSong] = []
-            let (data, _) = try await URLSession.shared.data(from: version.bemaniWikiLatestVersionPageURL())
+            let data = try await pageData(from: version.bemaniWikiLatestVersionPageURL())
             if let htmlString = String(bytes: data, encoding: .utf8),
                let htmlDocument = try? SwiftSoup.parse(htmlString),
                let htmlDocumentBody = htmlDocument.body(),
@@ -312,58 +334,50 @@ struct ExternalDataReloader {
                         indexOfHeader..<documentBody.children().count
                     ]))
                     if let tables = try? documentAfterHeader.select("div.ie5") {
-                        for table in tables {
-                            if let tableRows = try? table.select("tr") {
-                                for tableRow in tableRows {
-                                    if let tableRowColumns = try? tableRow.select("td"),
-                                       tableRowColumns.count == 13 {
-                                        let tableColumnData = tableRowColumns.compactMap({ try? $0.text() })
-                                        if tableColumnData.count == 13 {
-                                            iidxSongsFromWiki.append(IIDXSong(tableColumnData))
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        iidxSongsFromWiki = songRowColumns(in: tables).map { IIDXSong($0) }
                     }
                 }
             }
             return iidxSongsFromWiki
         } catch {
             debugPrint(error.localizedDescription)
-            return []
+            return nil
         }
     }
 
-    private static func songsForExistingVersions(version: IIDXVersion) async -> [IIDXSong] {
+    private static func songsForExistingVersions(version: IIDXVersion) async -> [IIDXSong]? {
         do {
             var iidxSongsFromWiki: [IIDXSong] = []
-            let (data, _) = try await URLSession.shared.data(from: version.bemaniWikiExistingVersionsPageURL())
+            let data = try await pageData(from: version.bemaniWikiExistingVersionsPageURL())
             if let htmlString = String(bytes: data, encoding: .utf8),
                let htmlDocument = try? SwiftSoup.parse(htmlString),
                let htmlDocumentBody = htmlDocument.body(),
                let documentContents = try? htmlDocumentBody.select("#contents").first(),
                let documentBody = try? documentContents.select("#body").first(),
                let tables = try? documentBody.select("div.ie5") {
-                for table in tables {
-                    if let tableRows = try? table.select("tr") {
-                        for tableRow in tableRows {
-                            if let tableRowColumns = try? tableRow.select("td"),
-                               tableRowColumns.count == 13 {
-                                let tableColumnData = tableRowColumns.compactMap({ try? $0.text() })
-                                if tableColumnData.count == 13 {
-                                    iidxSongsFromWiki.append(IIDXSong(tableColumnData))
-                                }
-                            }
-                        }
-                    }
-                }
+                iidxSongsFromWiki = songRowColumns(in: tables).map { IIDXSong($0) }
             }
             return iidxSongsFromWiki
         } catch {
             debugPrint(error.localizedDescription)
-            return []
+            return nil
         }
+    }
+
+    private static func songRowColumns(in tables: Elements) -> [[String]] {
+        tables.flatMap { table in
+            ((try? table.select("tr"))?.array() ?? []).compactMap { row in
+                guard let columns = try? row.select("td"), columns.count == 13 else { return nil }
+                let texts = columns.compactMap { try? $0.text() }
+                return texts.count == 13 ? texts : nil
+            }
+        }
+    }
+
+    private static func pageData(from url: URL) async throws -> Data {
+        let (data, response) = try await URLSession.shared.data(from: url)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return data
     }
 
     // MARK: - bm2dx.com
@@ -385,6 +399,8 @@ struct ExternalDataReloader {
                 return 0
             }
 
+            var hasSP = false
+            var hasDP = false
             for (playType, rows) in [("SP", radarSP), ("DP", radarDP)] {
                 for row in rows {
                     guard row.count == 10,
@@ -397,9 +413,10 @@ struct ExternalDataReloader {
                           let peak = row[6] as? Double,
                           let charge = row[7] as? Double,
                           let scratch = row[8] as? Double,
-                          let soflan = row[9] as? Double else { return 0 }
+                          let soflan = row[9] as? Double else { return await IIDXReader().chartRadarDataCount() }
 
                     guard notes + chord + peak + charge + scratch + soflan > 0.0 else { continue }
+                    if playType == "SP" { hasSP = true } else { hasDP = true }
                     allEntries.append(ChartRadarData(
                         title: title,
                         playType: playType,
@@ -410,6 +427,7 @@ struct ExternalDataReloader {
                     ))
                 }
             }
+            guard hasSP && hasDP else { return await IIDXReader().chartRadarDataCount() }
         } catch {
             debugPrint("Failed to fetch BM2DX data: \(error)")
         }
@@ -449,10 +467,10 @@ private struct TextageChartViewerSongsResponse: Decodable {
 
 @MainActor
 extension ExternalDataReloader {
-    static func levelsForLatestVersion(version: IIDXVersion) async -> [String: IIDXSongLevels] {
+    static func levelsForLatestVersion(version: IIDXVersion) async -> [String: IIDXSongLevels]? {
         do {
             var levels: [String: IIDXSongLevels] = [:]
-            let (data, _) = try await URLSession.shared.data(from: version.bemaniWikiLatestVersionPageURL())
+            let data = try await pageData(from: version.bemaniWikiLatestVersionPageURL())
             if let htmlString = String(bytes: data, encoding: .utf8),
                let htmlDocument = try? SwiftSoup.parse(htmlString),
                let htmlDocumentBody = htmlDocument.body(),
@@ -466,15 +484,9 @@ extension ExternalDataReloader {
                     Elements(Array(documentBody.children()[0..<$0]))
                 } ?? documentBody.children()
                 if let tables = try? scope.select("div.ie5") {
-                    for table in tables {
-                        guard let tableRows = try? table.select("tr") else { continue }
-                        for tableRow in tableRows {
-                            guard let tableRowColumns = try? tableRow.select("td"),
-                                  tableRowColumns.count == 13 else { continue }
-                            let columnData = tableRowColumns.compactMap { try? $0.text() }
-                            if let parsed = IIDXSong.parseLevelRow(columnData) {
-                                levels[parsed.compactTitle] = parsed.levels
-                            }
+                    for columns in songRowColumns(in: tables) {
+                        if let parsed = IIDXSong.parseLevelRow(columns) {
+                            levels[parsed.compactTitle] = parsed.levels
                         }
                     }
                 }
@@ -482,7 +494,7 @@ extension ExternalDataReloader {
             return levels
         } catch {
             debugPrint(error.localizedDescription)
-            return [:]
+            return nil
         }
     }
 }

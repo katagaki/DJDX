@@ -11,7 +11,7 @@ extension IIDXSessionWorkoutBridge {
 
     @discardableResult
     func linkWorkout(toSessionID sessionID: String) async -> Bool {
-        guard isEnabled, HKHealthStore.isHealthDataAvailable(),
+        guard HKHealthStore.isHealthDataAvailable(),
               let session = database.session(id: sessionID),
               session.workoutUUID == nil else { return false }
         let end = session.endDate ?? .now
@@ -31,7 +31,7 @@ extension IIDXSessionWorkoutBridge {
 
     func reconcileWorkoutLinks() async {
         flushPendingWorkoutUUIDs()
-        guard isEnabled, HKHealthStore.isHealthDataAvailable() else { return }
+        guard HKHealthStore.isHealthDataAvailable() else { return }
         let horizon = Date.now.addingTimeInterval(-Self.linkLookback)
         let workouts = await djdxWorkouts(
             from: horizon.addingTimeInterval(-Self.linkSearchPadding),

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Article
 import androidx.compose.material.icons.outlined.SmartDisplay
+import com.tsubuzaki.djdxgo.data.SongTitleMatcher
 import com.tsubuzaki.djdxgo.ui.common.ChartCard
 import com.tsubuzaki.djdxgo.ui.common.RailCard
 import androidx.compose.material3.MaterialTheme
@@ -56,8 +57,16 @@ fun SDVXScoreViewerScreen(
     LaunchedEffect(title, dateEpoch) {
         records = withContext(Dispatchers.IO) {
             container.sdvxRepository.importGroupFor(dateEpoch)?.let { group ->
-                container.database.sdvxDao().songRecordsForTitle(group.id, title)
-                    .sortedBy { SDVXDifficulty.fromValue(it.difficulty)?.ordinal ?: Int.MAX_VALUE }
+                val played = container.database.sdvxDao().songRecordsForTitle(group.id, title)
+                val records = if (played.any { it.difficulty == initialDifficulty }) {
+                    played
+                } else {
+                    val titleKey = SongTitleMatcher.key(title)
+                    val allPlayed = container.sdvxRepository.songRecords(group.id)
+                    (allPlayed + unplayedSDVXCatalogRecords(container.externalDataDao.allSDVXInCharts(), allPlayed))
+                        .filter { SongTitleMatcher.key(it.title) == titleKey }
+                }
+                records.sortedBy { SDVXDifficulty.fromValue(it.difficulty)?.ordinal ?: Int.MAX_VALUE }
             } ?: emptyList()
         }
     }
@@ -71,7 +80,7 @@ fun SDVXScoreViewerScreen(
     val record = records.getOrNull(selectedIndex.coerceIn(0, (records.size - 1).coerceAtLeast(0)))
 
     var chart by remember { mutableStateOf<SDVXInChart?>(null) }
-    LaunchedEffect(record?.id) {
+    LaunchedEffect(record) {
         chart = record?.let { current ->
             withContext(Dispatchers.IO) {
                 val slot = SDVXDifficulty.fromValue(current.difficulty)?.sdvxInSlot ?: "m"
@@ -81,7 +90,7 @@ fun SDVXScoreViewerScreen(
     }
 
     var history by remember { mutableStateOf(listOf<Int>()) }
-    LaunchedEffect(record?.id) {
+    LaunchedEffect(record) {
         history = record?.let { current ->
             withContext(Dispatchers.IO) {
                 container.database.sdvxDao().scoreHistory(current.title, current.difficulty).map { it.score }

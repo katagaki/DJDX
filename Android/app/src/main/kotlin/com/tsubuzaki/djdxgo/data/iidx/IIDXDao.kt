@@ -4,7 +4,9 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.RawQuery
+import androidx.room.Transaction
 import androidx.sqlite.db.SupportSQLiteQuery
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -15,14 +17,39 @@ interface IIDXDao {
     @Insert
     suspend fun insertSongRecords(records: List<IIDXSongRecord>)
 
-    @Query("SELECT * FROM IIDXImportGroup ORDER BY importDate DESC")
-    fun importGroupsFlow(): Flow<List<IIDXImportGroup>>
+    @Transaction
+    suspend fun replaceImport(
+        version: Int,
+        startOfDay: Long,
+        startOfNextDay: Long,
+        importDate: Long,
+        playType: String,
+        records: List<IIDXSongRecord>
+    ) {
+        val existing = importGroup(version, startOfDay, startOfNextDay)
+        val groupID = if (existing != null) {
+            deleteSongRecords(existing.id, playType)
+            existing.id
+        } else {
+            val group = IIDXImportGroup(
+                id = UUID.randomUUID().toString(),
+                importDate = importDate,
+                iidxVersion = version
+            )
+            insertImportGroup(group)
+            group.id
+        }
+        insertSongRecords(records.map { it.copy(importGroupID = groupID) })
+    }
+
+    @Transaction
+    suspend fun replaceTowerEntries(entries: List<IIDXTowerEntry>) {
+        deleteAllTowerEntries()
+        insertTowerEntries(entries)
+    }
 
     @Query("SELECT * FROM IIDXImportGroup WHERE iidxVersion = :version ORDER BY importDate DESC")
     fun importGroupsFlow(version: Int): Flow<List<IIDXImportGroup>>
-
-    @Query("SELECT * FROM IIDXImportGroup ORDER BY importDate DESC")
-    suspend fun importGroups(): List<IIDXImportGroup>
 
     @Query("SELECT * FROM IIDXImportGroup WHERE iidxVersion = :version ORDER BY importDate DESC")
     suspend fun importGroups(version: Int): List<IIDXImportGroup>
@@ -53,9 +80,6 @@ interface IIDXDao {
 
     @Query("SELECT * FROM IIDXSongRecord WHERE title = :title AND playType = :playType ORDER BY id")
     suspend fun songRecordsForTitle(title: String, playType: String): List<IIDXSongRecord>
-
-    @Query("SELECT * FROM IIDXSongRecord WHERE title = :title ORDER BY id")
-    suspend fun songRecordsForTitle(title: String): List<IIDXSongRecord>
 
     @Query("DELETE FROM IIDXTowerEntry")
     suspend fun deleteAllTowerEntries()

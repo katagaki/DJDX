@@ -78,7 +78,7 @@ struct CapturedPlayDetailView: View {
                 songField
                 FilterChipGroup(title: Text.attentionTitle("Shared.Level", needsAttention: levelNeedsAttention)) {
                     ForEach(IIDXLevel.sorted, id: \.self) { option in
-                        let tint = IIDXLevelLabel(levelType: option, score: IIDXLevelScore()).foregroundColor()
+                        let tint = option.chartColor
                         FilterChip(isOn: level == option,
                                    isDimmed: level != .unknown && level != option, fill: tint) {
                             level = option

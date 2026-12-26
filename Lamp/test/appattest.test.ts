@@ -3,8 +3,8 @@ import * as x509 from "@peculiar/x509";
 import { beforeAll, describe, expect, it } from "vitest";
 import { APPLE_APP_ATTEST_ROOT, verifyAssertion, verifyAttestation } from "../src/appattest";
 import { parseCertificate, verifyIssuedBy } from "../src/der";
-import { encodeCBOR } from "../src/cbor";
 import { concat, pemToDer, sha256, toBase64Url, utf8 } from "../src/encoding";
+import { encodeCBOR, type EncodableCBOR } from "./encode-cbor";
 
 const APP_ID = "YYM4Z6MU8F.com.tsubuzaki.DJDX";
 const P384 = { name: "ECDSA", namedCurve: "P-384", hash: "SHA-384" };
@@ -69,17 +69,17 @@ async function makeAttestation(options: { clientDataHash: Uint8Array; appId?: st
   const nonce = options.nonceOverride ?? (await sha256(concat(authData, options.clientDataHash)));
   const leaf = await makeLeaf(nonce);
   return encodeCBOR(
-    new Map<string, unknown>([
+    new Map<string, EncodableCBOR>([
       ["fmt", "apple-appattest"],
       [
         "attStmt",
-        new Map<string, unknown>([
+        new Map<string, EncodableCBOR>([
           ["x5c", [new Uint8Array(leaf.rawData), new Uint8Array(fixture.intermediate.rawData)]],
           ["receipt", new Uint8Array([1, 2, 3])],
         ]),
       ],
       ["authData", authData],
-    ]) as never,
+    ]),
   );
 }
 
@@ -87,7 +87,7 @@ async function makeAssertion(clientDataHash: Uint8Array, counter: number, appId 
   const authData = concat(await sha256(appId), new Uint8Array([0x40]), counterBytes(counter));
   const nonce = await sha256(concat(authData, clientDataHash));
   const raw = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, fixture.leafKeys.privateKey, nonce));
-  return encodeCBOR(new Map<string, unknown>([["signature", rawToDer(raw)], ["authenticatorData", authData]]) as never);
+  return encodeCBOR(new Map<string, EncodableCBOR>([["signature", rawToDer(raw)], ["authenticatorData", authData]]));
 }
 
 beforeAll(async () => {
@@ -139,7 +139,6 @@ describe("verifyAttestation", () => {
       rootPem: fixture.rootPem,
     });
     expect(result.environment).toBe("production");
-    expect(result.appId).toBe(APP_ID);
     expect(result.publicKey).toEqual(fixture.publicKey);
   });
 

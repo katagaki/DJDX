@@ -56,8 +56,7 @@ struct ChartNotesSection: View {
     }
 
     private func saveIfNeeded() {
-        guard let note, note != savedNote else { return }
-        database.save(note)
+        guard let note, note != savedNote, database.save(note) else { return }
         savedNote = note
     }
 

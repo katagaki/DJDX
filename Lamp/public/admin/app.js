@@ -236,7 +236,7 @@ function renderChart() {
         "div",
         { class: "card" },
         el("div", { class: "muted" }, `${songKey} · ${query.playType} ${query.difficulty} · ${query.source}`),
-        el("div", { class: "stat" }, `${n} players`, n < 10 ? el("span", { class: "chip warn" }, "Below 10, not published") : null),
+        el("div", { class: "stat" }, `${n} players`, n < 5 ? el("span", { class: "chip warn" }, "Below 5, not published") : null),
         n > 0 ? [bar, legend] : el("div", { class: "muted" }, "No scores"),
       ),
       el(

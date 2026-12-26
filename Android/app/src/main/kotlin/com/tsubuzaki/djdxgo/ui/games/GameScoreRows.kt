@@ -208,24 +208,22 @@ internal fun DDRScoreRow(
         onClick = onClick,
         metadata = if (record.score != 0) {
             {
-                if (record.score != 0) {
-                    GradientScoreText(record.score.toString())
-                    if (record.rank.isNotEmpty()) {
-                        MetaDivider()
-                        Text(
-                            text = DDRRank.display(record.rank),
-                            style = playline(LineSize.caption),
-                            color = DDRColors.rankColor(record.rank, darkTheme),
-                            maxLines = 1
-                        )
-                    }
-                    if (record.clearKind.isNotEmpty()) {
-                        MetaDivider()
-                        ClearTypeLabel(
-                            DDRClearLamp.display(record.clearKind),
-                            DDRColors.clearColor(record.clearKind, darkTheme)
-                        )
-                    }
+                GradientScoreText(record.score.toString())
+                if (record.rank.isNotEmpty()) {
+                    MetaDivider()
+                    Text(
+                        text = DDRRank.display(record.rank),
+                        style = playline(LineSize.caption),
+                        color = DDRColors.rankColor(record.rank, darkTheme),
+                        maxLines = 1
+                    )
+                }
+                if (record.clearKind.isNotEmpty()) {
+                    MetaDivider()
+                    ClearTypeLabel(
+                        DDRClearLamp.display(record.clearKind),
+                        DDRColors.clearColor(record.clearKind, darkTheme)
+                    )
                 }
             }
         } else {

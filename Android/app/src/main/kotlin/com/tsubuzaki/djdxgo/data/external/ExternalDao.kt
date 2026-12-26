@@ -114,9 +114,6 @@ interface ExternalDataDao {
     @Query("SELECT * FROM NotesRadar WHERE titleCompact = :titleCompact AND playType = :playType AND difficulty = :difficulty LIMIT 1")
     suspend fun notesRadar(titleCompact: String, playType: String, difficulty: Int): NotesRadarEntry?
 
-    @Query("SELECT * FROM NotesRadar WHERE playType = :playType")
-    suspend fun notesRadarEntries(playType: String): List<NotesRadarEntry>
-
     @Query("SELECT COUNT(*) FROM NotesRadar")
     suspend fun notesRadarCount(): Int
 
@@ -125,9 +122,6 @@ interface ExternalDataDao {
 
     @Query("DELETE FROM DDRSongMeta")
     suspend fun deleteAllDDRSongMetas()
-
-    @Query("SELECT * FROM DDRSongMeta WHERE titleCompact = :titleCompact LIMIT 1")
-    suspend fun ddrSongMeta(titleCompact: String): DDRSongMeta?
 
     @Query("SELECT * FROM DDRSongMeta")
     suspend fun allDDRSongMetas(): List<DDRSongMeta>

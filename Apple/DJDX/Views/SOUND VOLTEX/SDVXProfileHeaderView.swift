@@ -87,12 +87,11 @@ struct SDVXProfileHeaderView: View {
             guard let htmlString = String(data: htmlData, encoding: .utf8) else { return }
             let document = try SwiftSoup.parse(htmlString)
 
-            // APカード image
             if let imgElement = try document.select("#apcard img").first() {
                 let src = try imgElement.attr("src")
                 if let imageURL = URL(string: src),
-                   let image = await downloadImage(from: imageURL) {
-                    saveImage(image.1, named: "APCard.png")
+                   let image = await ProfileImageCache.download(from: imageURL) {
+                    ProfileImageCache.save(image.1, named: "APCard.png")
                     await MainActor.run { withAnimation { self.apCardImage = image.0 } }
                 }
             }
@@ -112,13 +111,12 @@ struct SDVXProfileHeaderView: View {
                 let forceID = try forceClassElement.attr("id")
                 let forceNumber = forceID.replacingOccurrences(of: "force_", with: "")
                 if !forceNumber.isEmpty, let iconURL = volforceIconURL(for: forceNumber),
-                   let image = await downloadImage(from: iconURL) {
-                    saveImage(image.1, named: "VolforceIcon.png")
+                   let image = await ProfileImageCache.download(from: iconURL) {
+                    ProfileImageCache.save(image.1, named: "VolforceIcon.png")
                     await MainActor.run { withAnimation { self.volforceImage = image.0 } }
                 }
             }
 
-            // VOLFORCE value
             if let forceElement = try document.select("#force_point").first() {
                 let force = try forceElement.text().trimmingCharacters(in: .whitespaces)
                 if !force.isEmpty {
@@ -137,34 +135,10 @@ https://eacache.s.konaminet.jp/game/sdvx/\(sdvxVersion.slug)/images/playdata/pro
 """)
     }
 
-    func downloadImage(from url: URL) async -> (UIImage, Data)? {
-        guard let (data, response) = try? await URLSession.shared.data(for: URLRequest(url: url)),
-              let httpResponse = response as? HTTPURLResponse,
-              (200...299).contains(httpResponse.statusCode),
-              let image = UIImage(data: data) else { return nil }
-        return (image, data)
-    }
-
     func loadCachedProfile() {
-        apCardImage = loadCachedImage(named: "APCard.png")
-        volforceImage = loadCachedImage(named: "VolforceIcon.png")
+        apCardImage = ProfileImageCache.load(named: "APCard.png")
+        volforceImage = ProfileImageCache.load(named: "VolforceIcon.png")
         playerName = UserDefaults.standard.string(forKey: "SDVXProfile.PlayerName")
         volforce = UserDefaults.standard.string(forKey: "SDVXProfile.Volforce")
-    }
-
-    func imageFileURL(named fileName: String) -> URL? {
-        SharedContainer.imagesURL.appendingPathComponent(fileName)
-    }
-
-    func loadCachedImage(named fileName: String) -> UIImage? {
-        guard let fileURL = imageFileURL(named: fileName),
-              FileManager.default.fileExists(atPath: fileURL.path) else { return nil }
-        return UIImage(contentsOfFile: fileURL.path)
-    }
-
-    func saveImage(_ imageData: Data, named fileName: String) {
-        guard let fileURL = imageFileURL(named: fileName) else { return }
-        try? FileManager.default.createDirectory(at: SharedContainer.imagesURL, withIntermediateDirectories: true)
-        try? imageData.write(to: fileURL)
     }
 }

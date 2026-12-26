@@ -1,16 +1,11 @@
 import CoreGraphics
 
-// Letterbox transform between normalised [0,1] image space and view points,
-// with optional zoom (≥1) and pan. Boxes, hit-testing and drag math all read
-// `offset`/`displaySize`, so they keep working unchanged at any zoom level.
 struct EditorGeometry {
     var offset: CGPoint
     var displaySize: CGSize
     var baseSize: CGSize       // fit size at zoom 1, before panning
-    var container: CGSize
 
     init(container: CGSize, imagePixelSize: CGSize, zoom: CGFloat = 1, pan: CGSize = .zero) {
-        self.container = container
         guard imagePixelSize.width > 0, imagePixelSize.height > 0 else {
             offset = .zero; displaySize = container; baseSize = container; return
         }

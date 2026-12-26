@@ -190,8 +190,7 @@ struct SDVXScoresView<Header: View>: View {
                 clearTypesToShow: $clearTypesToShow.animation(.smooth.speed(2.0)),
                 gradesToShow: $gradesToShow.animation(.smooth.speed(2.0)),
                 scoreBelow: $scoreBelow.animation(.smooth.speed(2.0)),
-                availableLevelBuckets: availableLevelBuckets,
-                onReset: {}
+                availableLevelBuckets: availableLevelBuckets
             )
             .navigationTransition(.zoom(sourceID: "SDVXScoreFilterSheet", in: sdvxNamespace))
             .presentationDetents([.medium, .large])
@@ -245,7 +244,7 @@ struct SDVXScoresView<Header: View>: View {
 
     func scoreRow(_ record: SDVXSongRecord) -> some View {
         let baseline = provisional[SDVXUnifiedScores.key(for: record)]
-        return SDVXScoreRow(namespace: sdvxNamespace, record: record) {
+        return SDVXScoreRow(record: record) {
             if let baseline {
                 HStack(spacing: 4.0) {
                     Image(systemName: "camera.fill")
@@ -266,12 +265,10 @@ struct SDVXScoresView<Header: View>: View {
             for: sdvxVersion,
             includeUnplayedCatalog: !isShowingOnlyPlayedCharts
         )
-        await MainActor.run {
-            withAnimation(.smooth.speed(2.0)) {
-                records = latest.records
-                provisional = latest.provisional
-                dataState = .presenting
-            }
+        withAnimation(.smooth.speed(2.0)) {
+            records = latest.records
+            provisional = latest.provisional
+            dataState = .presenting
         }
     }
 }

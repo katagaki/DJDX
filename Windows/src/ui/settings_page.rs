@@ -101,7 +101,13 @@ impl AppView {
         self.external.running = Some(source);
         self.external.error = None;
         cx.notify();
-        let task = cx.background_spawn(async move { external::download(source) });
+        let task = cx.background_spawn(async move {
+            let result = external::download(source);
+            if result.is_ok() && matches!(source, Source::BemaniWiki | Source::Textage) {
+                crate::data::import::refresh_infinitas_chart_data();
+            }
+            result
+        });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             this.update(cx, |this, cx| {
@@ -202,7 +208,11 @@ impl AppView {
                     true,
                     action(|this, _, cx| {
                         this.web = None;
-                        std::fs::remove_dir_all(settings::data_dir().join("WebView")).ok();
+                        if let Err(error) = std::fs::remove_dir_all(settings::data_dir().join("WebView"))
+                            && error.kind() != std::io::ErrorKind::NotFound
+                        {
+                            this.alert(t("Alert.DeleteData.Web.Title"), t("Windows.DeleteWebData.Failed"), cx);
+                        }
                         cx.notify();
                     }),
                     cx,

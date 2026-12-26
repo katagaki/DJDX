@@ -19,7 +19,6 @@
     <string name="tower_height_cm">%1$d cm</string>
     <string name="tower_keys_caption">7 keypresses = 1 cm</string>
     <string name="tower_scratch_caption">1 scratch = 1 cm</string>
-    <string name="tower_back">Back</string>
     <string name="analytics_last_play">Last Play</string>
     <string name="analytics_new_record">NEW RECORD</string>
     <string name="analytics_section_overview">Overview</string>

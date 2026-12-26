@@ -22,7 +22,7 @@ import json
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))  # Training/scripts: shared _common/_ocr
-from _common import DATA_DIR, OUTPUT_DIR
+from _common import RESULTS_DIR, OUTPUT_DIR
 from _ocr import ocr_images
 
 PRED_PATH = OUTPUT_DIR / "predictions.json"
@@ -136,7 +136,7 @@ def main() -> None:
     if not targets:
         raise SystemExit("no matching images in predictions.json")
 
-    ocr = ocr_images([DATA_DIR / t for t in targets])
+    ocr = ocr_images([RESULTS_DIR / t for t in targets])
     ocr = {p.name: regs for p, regs in ocr.items()}
 
     tally = {"miss_delta": 0, "judges": 0, "song": 0}

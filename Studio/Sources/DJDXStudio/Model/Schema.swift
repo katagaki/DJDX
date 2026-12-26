@@ -1,8 +1,6 @@
 import Foundation
 import Yams
 
-// The parts of training/schema.yaml the app needs. schema.yaml stays the
-// single source of truth (decision Q1); read with Yams, not duplicated.
 struct Schema: Sendable, Equatable {
     var detectorClasses: [String]
     var rankClasses: [String]
@@ -13,8 +11,6 @@ struct Schema: Sendable, Equatable {
 
     static let unlabeledText = "unlabeled_text"
 
-    // Fallback hotkey pool for classes that aren't their own key: number row,
-    // then QWERTY, then the home row (see AppModel.hotkeys).
     static let classHotkeyOrder = Array("1234567890qwertyuiopasdfghjkl")
 
     static let placeholder = Schema(

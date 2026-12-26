@@ -13,8 +13,6 @@ struct IIDXScoreRow<Accessory: View>: View {
     @AppStorage(wrappedValue: false, "ScoresView.LastPlayDateVisible") var isLastPlayDateVisible: Bool
     @AppStorage(wrappedValue: IIDXVersion.zinrai, "Global.IIDX.Version") var iidxVersion: IIDXVersion
 
-    var namespace: Namespace.ID
-
     var songRecord: IIDXSongRecord
     var level: IIDXLevel
     var score: IIDXLevelScore
@@ -28,9 +26,8 @@ struct IIDXScoreRow<Accessory: View>: View {
     var isAccessoryInline: Bool = false
     var verticalPadding: CGFloat = 8.0
 
-    init(namespace: Namespace.ID, songRecord: IIDXSongRecord, level: IIDXLevel, score: IIDXLevelScore,
+    init(songRecord: IIDXSongRecord, level: IIDXLevel, score: IIDXLevelScore,
          scoreRate: Float? = nil, scoreDelta: Int? = nil, @ViewBuilder accessory: () -> Accessory) {
-        self.namespace = namespace
         self.songRecord = songRecord
         self.level = level
         self.score = score
@@ -45,7 +42,6 @@ struct IIDXScoreRow<Accessory: View>: View {
                 .conditionalShadow(.black.opacity(0.2), radius: 1.0, x: 2.0)
 
             HStack(alignment: .center, spacing: 0.0) {
-                // Song Info
                 VStack(alignment: .leading, spacing: 2.0) {
                     if showsGenre && isGenreVisible && !songRecord.genre.isEmpty {
                         Text(songRecord.genre)
@@ -69,7 +65,6 @@ struct IIDXScoreRow<Accessory: View>: View {
                             .strokeText(color: .black.opacity(0.7), width: 0.35)
                             .squashedHorizontally()
                     }
-                    // Metadata Row
                     let showsAnyScoreField = isDJLevelVisible || isScoreRateVisible
                         || (showsScore && isScoreVisible) || (showsLastPlayDate && isLastPlayDateVisible)
                     if showsMetadata, (score.score != 0 && showsAnyScoreField) || isAccessoryInline {
@@ -139,7 +134,6 @@ struct IIDXScoreRow<Accessory: View>: View {
             }
             .padding([.top, .bottom], verticalPadding)
 
-            // Level
             if isLevelVisible {
                 IIDXLevelLabel(layout: .horizontal, levelType: level, score: score)
                     .padding([.top, .bottom], verticalPadding)
@@ -159,9 +153,9 @@ struct IIDXScoreRow<Accessory: View>: View {
 }
 
 extension IIDXScoreRow where Accessory == EmptyView {
-    init(namespace: Namespace.ID, songRecord: IIDXSongRecord, level: IIDXLevel, score: IIDXLevelScore,
+    init(songRecord: IIDXSongRecord, level: IIDXLevel, score: IIDXLevelScore,
          scoreRate: Float? = nil, scoreDelta: Int? = nil) {
-        self.init(namespace: namespace, songRecord: songRecord, level: level, score: score,
+        self.init(songRecord: songRecord, level: level, score: score,
                   scoreRate: scoreRate, scoreDelta: scoreDelta) { EmptyView() }
     }
 }

@@ -56,7 +56,7 @@ fun DDRScoreViewerScreen(
     val record = records.getOrNull(selectedIndex.coerceIn(0, (records.size - 1).coerceAtLeast(0)))
 
     var history by remember { mutableStateOf(listOf<Int>()) }
-    LaunchedEffect(record?.id) {
+    LaunchedEffect(record) {
         history = record?.let { current ->
             withContext(Dispatchers.IO) {
                 container.database.ddrDao()
@@ -129,14 +129,12 @@ fun DDRScoreViewerScreen(
                     HistoryGuide(value, DDRColors.rankColor(rank, darkTheme), 0.7f - index * 0.1f)
                 }
             )
-            record?.let { current ->
-                ChartNotesCard(
-                    repository = container.chartNotesRepository,
-                    game = Game.DANCE_DANCE_REVOLUTION,
-                    title = current.title,
-                    chart = "${current.style}-${current.difficulty}"
-                )
-            }
+            ChartNotesCard(
+                repository = container.chartNotesRepository,
+                game = Game.DANCE_DANCE_REVOLUTION,
+                title = current.title,
+                chart = "${current.style}-${current.difficulty}"
+            )
         }
     }
 }

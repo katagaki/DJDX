@@ -11,7 +11,6 @@ struct SDVXScoreFilterSheet: View {
     @Binding var gradesToShow: Set<SDVXGrade>
     @Binding var scoreBelow: Int
     let availableLevelBuckets: [Double]
-    var onReset: () -> Void
 
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.overviewKey) var isOverviewVisible: Bool
     @AppStorage(wrappedValue: true, AnalyticsSectionVisibility.lastPlayKey) var isLastPlayVisible: Bool
@@ -42,7 +41,6 @@ struct SDVXScoreFilterSheet: View {
         clearTypesToShow = []
         gradesToShow = []
         scoreBelow = 0
-        onReset()
     }
 
     var body: some View {
@@ -195,14 +193,6 @@ struct SDVXScoreFilterSheet: View {
             FilterTextChip(title: Text("Analytics.Section.ScoreData"), isOn: isScoreDataVisible) {
                 isScoreDataVisible.toggle()
             }
-        }
-    }
-
-    func toggle<Element: Hashable>(_ element: Element, in binding: Binding<Set<Element>>) {
-        if binding.wrappedValue.contains(element) {
-            binding.wrappedValue.remove(element)
-        } else {
-            binding.wrappedValue.insert(element)
         }
     }
 }

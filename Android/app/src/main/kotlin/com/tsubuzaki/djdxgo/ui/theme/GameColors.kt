@@ -40,7 +40,6 @@ object Palette {
     val purple = Color(0xFFAF52DE)
     val pink = Color(0xFFFF2D55)
     val gray = Color(0xFF8E8E93)
-    val lime = Color(0xFFA6E22E)
 }
 
 object IIDXColors {
@@ -361,9 +360,6 @@ object DDRColors {
         "fail" -> Palette.gray
         else -> Palette.gray
     }
-
-    fun clearLampColor(clearKind: String, darkTheme: Boolean): Color =
-        if (clearKind == "noclear") Palette.gray else clearColor(clearKind, darkTheme)
 
     fun rankColor(rankStem: String, darkTheme: Boolean): Color = when {
         rankStem.startsWith("aaa") -> Palette.yellow

@@ -1,19 +1,12 @@
 import { devSignIn, requireAdmin, requireSameOrigin } from "../access";
 import type { Env } from "../env";
-import { DIFFICULTIES, PLAY_TYPES, normalizeSongKey } from "../games/iidx";
+import { normalizeSongKey } from "../games/iidx";
 import { HttpError, json, nowSeconds, parseJSON, readBody, requireString } from "../http";
 import { servePage } from "../pages";
 import { rebuildAllSnapshots, rebuildSnapshots } from "../snapshots";
-import { requireGameAndSource } from "./scores";
+import { chartFields, requireGameAndSource } from "./scores";
 
 const REPORT_STATUSES = ["open", "resolved", "dismissed"];
-
-function chartFields(payload: Record<string, unknown>): { songKey: string; playType: string; difficulty: string } {
-  const songKey = normalizeSongKey(requireString(payload.title, "title", 200));
-  if (!PLAY_TYPES.includes(payload.playType as (typeof PLAY_TYPES)[number])) throw new HttpError(400, "invalid_field", "playType");
-  if (!DIFFICULTIES.includes(payload.difficulty as (typeof DIFFICULTIES)[number])) throw new HttpError(400, "invalid_field", "difficulty");
-  return { songKey, playType: payload.playType as string, difficulty: payload.difficulty as string };
-}
 
 type SourceRef = { game: string; source: string };
 
@@ -57,7 +50,7 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
   const reportMatch = path.match(/^\/reports\/(\d+)$/);
   if (method === "PATCH" && reportMatch) {
     const payload = parseJSON(await readBody(request));
-    if (!["resolved", "dismissed", "open"].includes(payload.status as string)) throw new HttpError(400, "invalid_field", "status");
+    if (!REPORT_STATUSES.includes(payload.status as string)) throw new HttpError(400, "invalid_field", "status");
     const reopened = payload.status === "open";
     const result = await env.DB.prepare("UPDATE reports SET status = ?, resolved_at = ?, resolved_by = ? WHERE id = ?")
       .bind(payload.status, reopened ? null : nowSeconds(), reopened ? null : admin, Number(reportMatch[1]))

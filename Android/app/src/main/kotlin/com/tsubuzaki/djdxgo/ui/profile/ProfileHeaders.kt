@@ -101,7 +101,6 @@ fun IIDXProfileHeader(container: AppContainer, playType: IIDXPlayType, modifier:
                         data = radar,
                         fontSize = with(density) { 7.dp.toSp() },
                         lineHeight = with(density) { 8.dp.toSp() },
-                        showsTotal = false
                     )
                 } else {
                     RadarChart(

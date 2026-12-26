@@ -12,31 +12,31 @@ extension AnalyticsView {
         case .clearTypeOverall, .gradeBreakdown, .progressTrend, .scoreProgressTrend, .towerRecent, .towerTotals:
             EmptyView()
         case .newClears:
-            newClearsCard
+            summaryCard(cardType, opens: .newClearsDetail, transitionID: "NewClears")
         case .newAssistClears:
-            newAssistClearsCard
+            summaryCard(cardType, opens: .newAssistClearsDetail, transitionID: "NewAssistClears")
         case .newEasyClears:
-            newEasyClearsCard
+            summaryCard(cardType, opens: .newEasyClearsDetail, transitionID: "NewEasyClears")
         case .newFullComboClear:
-            newFullComboClearCard
+            summaryCard(cardType, opens: .newFullComboClearDetail, transitionID: "NewFullComboClear")
         case .newHardClear:
-            newHardClearCard
+            summaryCard(cardType, opens: .newHardClearDetail, transitionID: "NewHardClear")
         case .newExHardClear:
-            newExHardClearCard
+            summaryCard(cardType, opens: .newExHardClearDetail, transitionID: "NewExHardClear")
         case .newFailed:
-            newFailedCard
+            summaryCard(cardType, opens: .newFailedDetail, transitionID: "NewFailed")
         case .newHighScores:
-            newHighScoresCard
+            summaryCard(cardType, opens: .newHighScoresDetail, transitionID: "NewHighScores")
         case .newClearLamps:
-            newClearLampsCard
+            summaryCard(cardType, opens: .newClearLampsDetail, transitionID: "NewClearLamps")
         case .newScoreUpdates:
-            newScoreUpdatesCard
+            summaryCard(cardType, opens: .newScoreUpdatesDetail, transitionID: "NewScoreUpdates")
         case .newAAA:
-            newAAACard
+            summaryCard(cardType, opens: .newAAADetail, transitionID: "NewAAA")
         case .newAA:
-            newAACard
+            summaryCard(cardType, opens: .newAADetail, transitionID: "NewAA")
         case .newA:
-            newACard
+            summaryCard(cardType, opens: .newADetail, transitionID: "NewA")
         }
     }
 
@@ -61,7 +61,7 @@ extension AnalyticsView {
 
     func progressCard(_ kind: IIDXProgressKind) -> some View {
         Button {
-            if !isEditingCards && !model.progressPerImportGroup.isEmpty {
+            if !isEditing && !model.progressPerImportGroup.isEmpty {
                 navigationManager.push(AnalyticsPath.progressDetail(kind: kind))
             }
         } label: {
@@ -86,186 +86,20 @@ extension AnalyticsView {
         .matchedTransitionSource(id: kind.transitionID, in: analyticsNamespace)
     }
 
-    var newClearsCard: some View {
+    func summaryCard(
+        _ cardType: AnalyticsCardType, opens path: AnalyticsPath, transitionID: String
+    ) -> some View {
         Button {
-            if !isEditingCards {
-                navigationManager.push(AnalyticsPath.newClearsDetail)
+            if !isEditing {
+                navigationManager.push(path)
             }
         } label: {
-            AnalyticsCardView(cardType: .newClears, headerPlacement: .bottom) {
-                NewClearsCard(newClears: $model.newClears)
+            AnalyticsCardView(cardType: cardType, headerPlacement: .bottom) {
+                NewEntryCountView(count: summaryCount(for: cardType))
             }
         }
         .buttonStyle(AnalyticsCardButtonStyle())
-        .matchedTransitionSource(id: "NewClears", in: analyticsNamespace)
-    }
-
-    var newAssistClearsCard: some View {
-        Button {
-            if !isEditingCards {
-                navigationManager.push(AnalyticsPath.newAssistClearsDetail)
-            }
-        } label: {
-            AnalyticsCardView(cardType: .newAssistClears, headerPlacement: .bottom) {
-                NewClearsCard(newClears: $model.newAssistClears)
-            }
-        }
-        .buttonStyle(AnalyticsCardButtonStyle())
-        .matchedTransitionSource(id: "NewAssistClears", in: analyticsNamespace)
-    }
-
-    var newEasyClearsCard: some View {
-        Button {
-            if !isEditingCards {
-                navigationManager.push(AnalyticsPath.newEasyClearsDetail)
-            }
-        } label: {
-            AnalyticsCardView(cardType: .newEasyClears, headerPlacement: .bottom) {
-                NewClearsCard(newClears: $model.newEasyClears)
-            }
-        }
-        .buttonStyle(AnalyticsCardButtonStyle())
-        .matchedTransitionSource(id: "NewEasyClears", in: analyticsNamespace)
-    }
-
-    var newFullComboClearCard: some View {
-        Button {
-            if !isEditingCards {
-                navigationManager.push(AnalyticsPath.newFullComboClearDetail)
-            }
-        } label: {
-            AnalyticsCardView(cardType: .newFullComboClear, headerPlacement: .bottom) {
-                NewClearsCard(newClears: $model.newFullComboClears)
-            }
-        }
-        .buttonStyle(AnalyticsCardButtonStyle())
-        .matchedTransitionSource(id: "NewFullComboClear", in: analyticsNamespace)
-    }
-
-    var newHardClearCard: some View {
-        Button {
-            if !isEditingCards {
-                navigationManager.push(AnalyticsPath.newHardClearDetail)
-            }
-        } label: {
-            AnalyticsCardView(cardType: .newHardClear, headerPlacement: .bottom) {
-                NewClearsCard(newClears: $model.newHardClears)
-            }
-        }
-        .buttonStyle(AnalyticsCardButtonStyle())
-        .matchedTransitionSource(id: "NewHardClear", in: analyticsNamespace)
-    }
-
-    var newExHardClearCard: some View {
-        Button {
-            if !isEditingCards {
-                navigationManager.push(AnalyticsPath.newExHardClearDetail)
-            }
-        } label: {
-            AnalyticsCardView(cardType: .newExHardClear, headerPlacement: .bottom) {
-                NewClearsCard(newClears: $model.newExHardClears)
-            }
-        }
-        .buttonStyle(AnalyticsCardButtonStyle())
-        .matchedTransitionSource(id: "NewExHardClear", in: analyticsNamespace)
-    }
-
-    var newFailedCard: some View {
-        Button {
-            if !isEditingCards {
-                navigationManager.push(AnalyticsPath.newFailedDetail)
-            }
-        } label: {
-            AnalyticsCardView(cardType: .newFailed, headerPlacement: .bottom) {
-                NewClearsCard(newClears: $model.newFailed)
-            }
-        }
-        .buttonStyle(AnalyticsCardButtonStyle())
-        .matchedTransitionSource(id: "NewFailed", in: analyticsNamespace)
-    }
-
-    var newHighScoresCard: some View {
-        Button {
-            if !isEditingCards {
-                navigationManager.push(AnalyticsPath.newHighScoresDetail)
-            }
-        } label: {
-            AnalyticsCardView(cardType: .newHighScores, headerPlacement: .bottom) {
-                NewHighScoresCard(newHighScores: $model.newHighScores)
-            }
-        }
-        .buttonStyle(AnalyticsCardButtonStyle())
-        .matchedTransitionSource(id: "NewHighScores", in: analyticsNamespace)
-    }
-
-    var newClearLampsCard: some View {
-        Button {
-            if !isEditingCards {
-                navigationManager.push(AnalyticsPath.newClearLampsDetail)
-            }
-        } label: {
-            AnalyticsCardView(cardType: .newClearLamps, headerPlacement: .bottom) {
-                NewClearsCard(newClears: $model.newClearLamps)
-            }
-        }
-        .buttonStyle(AnalyticsCardButtonStyle())
-        .matchedTransitionSource(id: "NewClearLamps", in: analyticsNamespace)
-    }
-
-    var newScoreUpdatesCard: some View {
-        Button {
-            if !isEditingCards {
-                navigationManager.push(AnalyticsPath.newScoreUpdatesDetail)
-            }
-        } label: {
-            AnalyticsCardView(cardType: .newScoreUpdates, headerPlacement: .bottom) {
-                NewHighScoresCard(newHighScores: $model.newScoreUpdates)
-            }
-        }
-        .buttonStyle(AnalyticsCardButtonStyle())
-        .matchedTransitionSource(id: "NewScoreUpdates", in: analyticsNamespace)
-    }
-
-    var newAAACard: some View {
-        Button {
-            if !isEditingCards {
-                navigationManager.push(AnalyticsPath.newAAADetail)
-            }
-        } label: {
-            AnalyticsCardView(cardType: .newAAA, headerPlacement: .bottom) {
-                NewDJLevelsCard(newDJLevels: $model.newAAA)
-            }
-        }
-        .buttonStyle(AnalyticsCardButtonStyle())
-        .matchedTransitionSource(id: "NewAAA", in: analyticsNamespace)
-    }
-
-    var newAACard: some View {
-        Button {
-            if !isEditingCards {
-                navigationManager.push(AnalyticsPath.newAADetail)
-            }
-        } label: {
-            AnalyticsCardView(cardType: .newAA, headerPlacement: .bottom) {
-                NewDJLevelsCard(newDJLevels: $model.newAA)
-            }
-        }
-        .buttonStyle(AnalyticsCardButtonStyle())
-        .matchedTransitionSource(id: "NewAA", in: analyticsNamespace)
-    }
-
-    var newACard: some View {
-        Button {
-            if !isEditingCards {
-                navigationManager.push(AnalyticsPath.newADetail)
-            }
-        } label: {
-            AnalyticsCardView(cardType: .newA, headerPlacement: .bottom) {
-                NewDJLevelsCard(newDJLevels: $model.newA)
-            }
-        }
-        .buttonStyle(AnalyticsCardButtonStyle())
-        .matchedTransitionSource(id: "NewA", in: analyticsNamespace)
+        .matchedTransitionSource(id: transitionID, in: analyticsNamespace)
     }
 
     // MARK: - Per-Level Card Views
@@ -315,7 +149,7 @@ extension AnalyticsView {
 
     func clearTypeForLevelCard(difficulty: Int) -> some View {
         Button {
-            if !isEditingCards && model.clearTypePerDifficulty[difficulty] != nil {
+            if !isEditing && model.clearTypePerDifficulty[difficulty] != nil {
                 navigationManager.push(AnalyticsPath.clearTypeForLevel(difficulty: difficulty))
             }
         } label: {
@@ -325,11 +159,6 @@ extension AnalyticsView {
                 showsBar: true,
                 segments: clearTypeSegments(difficulty: difficulty)
             ) {
-                TrendsClearTypeGraph(graphData: $model.clearTypePerImportGroup,
-                                     difficulty: .constant(difficulty))
-                    .chartLegend(.hidden)
-                    .chartYAxis(.hidden)
-                    .chartXAxis(.hidden)
             }
         }
         .buttonStyle(AnalyticsCardButtonStyle())
@@ -338,7 +167,7 @@ extension AnalyticsView {
 
     func clearTypeTrendsForLevelCard(difficulty: Int) -> some View {
         Button {
-            if !isEditingCards && model.clearTypePerImportGroup.count > 0 {
+            if !isEditing && model.clearTypePerImportGroup.count > 0 {
                 navigationManager.push(AnalyticsPath.clearTypeTrendsForLevel(difficulty: difficulty))
             }
         } label: {
@@ -363,7 +192,7 @@ extension AnalyticsView {
 
     func djLevelForLevelCard(difficulty: Int) -> some View {
         Button {
-            if !isEditingCards && model.djLevelPerDifficulty[difficulty] != nil {
+            if !isEditing && model.djLevelPerDifficulty[difficulty] != nil {
                 navigationManager.push(AnalyticsPath.djLevelForLevel(difficulty: difficulty))
             }
         } label: {
@@ -373,11 +202,6 @@ extension AnalyticsView {
                 showsBar: true,
                 segments: djLevelSegments(difficulty: difficulty)
             ) {
-                TrendsDJLevelGraph(graphData: $model.djLevelPerImportGroup,
-                                   difficulty: .constant(difficulty))
-                    .chartLegend(.hidden)
-                    .chartYAxis(.hidden)
-                    .chartXAxis(.hidden)
             }
         }
         .buttonStyle(AnalyticsCardButtonStyle())
@@ -386,7 +210,7 @@ extension AnalyticsView {
 
     func djLevelTrendsForLevelCard(difficulty: Int) -> some View {
         Button {
-            if !isEditingCards && model.djLevelPerImportGroup.count > 0 {
+            if !isEditing && model.djLevelPerImportGroup.count > 0 {
 
                 navigationManager.push(AnalyticsPath.djLevelTrendsForLevel(difficulty: difficulty))
             }

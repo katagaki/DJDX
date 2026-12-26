@@ -4,21 +4,9 @@ struct StackedBreakdownItem: Identifiable {
     let label: String
     let value: Int
     let style: AnyShapeStyle
-    var labelView: AnyView?
+    let labelView: AnyView
 
     var id: String { label }
-
-    init(label: String, value: Int, color: Color) {
-        self.label = label
-        self.value = value
-        self.style = AnyShapeStyle(color)
-    }
-
-    init(label: String, value: Int, style: AnyShapeStyle) {
-        self.label = label
-        self.value = value
-        self.style = style
-    }
 
     init(label: String, value: Int, style: AnyShapeStyle, @ViewBuilder labelView: () -> some View) {
         self.label = label
@@ -71,12 +59,7 @@ struct StackedBreakdownBar: View {
                                 .fill(item.style)
                                 .frame(width: 6.0, height: 6.0)
                             Group {
-                                if let labelView = item.labelView {
-                                    labelView
-                                } else {
-                                    Text(verbatim: item.label)
-                                        .foregroundStyle(.secondary)
-                                }
+                                item.labelView
                             }
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)

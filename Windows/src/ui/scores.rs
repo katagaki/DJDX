@@ -231,15 +231,6 @@ impl AppView {
         if self.game.is_iidx() { IidxRowOptions::load().height() } else { 58.0 }
     }
 
-    pub fn row_title(&self, row: Row) -> &str {
-        match (row, self.game) {
-            (Row::Iidx { record, .. }, _) => &self.data.iidx[record].title,
-            (Row::Index(index), Game::SoundVoltex) => &self.data.sdvx[index].title,
-            (Row::Index(index), Game::PolarisChord) => &self.data.polaris[index].title,
-            (Row::Index(index), _) => &self.data.ddr[index].title,
-        }
-    }
-
     fn render_row(&self, index: usize, options: &IidxRowOptions, cx: &mut Context<Self>, p: &Pal) -> AnyElement {
         let Some(row) = self.rows.get(index).copied() else { return div().into_any_element() };
         let content = match (row, self.game) {

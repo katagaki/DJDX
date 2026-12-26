@@ -3,7 +3,9 @@ package com.tsubuzaki.djdxgo.data.sdvx
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import com.tsubuzaki.djdxgo.data.ScoreHistoryPoint
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -13,6 +15,30 @@ interface SDVXDao {
 
     @Insert
     suspend fun insertSongRecords(records: List<SDVXSongRecord>)
+
+    @Transaction
+    suspend fun replaceImport(
+        startOfDay: Long,
+        startOfNextDay: Long,
+        importDate: Long,
+        version: Int,
+        records: List<SDVXSongRecord>
+    ) {
+        val existing = importGroup(startOfDay, startOfNextDay)
+        val groupID = if (existing != null) {
+            deleteSongRecords(existing.id)
+            existing.id
+        } else {
+            val group = SDVXImportGroup(
+                id = UUID.randomUUID().toString(),
+                importDate = importDate,
+                version = version
+            )
+            insertImportGroup(group)
+            group.id
+        }
+        insertSongRecords(records.map { it.copy(importGroupID = groupID) })
+    }
 
     @Query("SELECT * FROM SDVXImportGroup ORDER BY importDate DESC")
     fun importGroupsFlow(): Flow<List<SDVXImportGroup>>

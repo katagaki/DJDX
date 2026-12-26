@@ -3,10 +3,6 @@ import Vision
 import CoreML
 import CoreGraphics
 
-// Native CoreML inference on the exported detector .mlpackage — the Swift
-// mirror of scripts/predict.py. Runs the YOLO detector via Vision, then applies
-// the same post-processing (positional filter, per-class NMS, mutually-exclusive
-// prev/now resolution, singleton enforcement) so the output matches predict.py.
 enum CoreMLPipeline {
     struct PipelineError: LocalizedError {
         let message: String
@@ -17,8 +13,6 @@ enum CoreMLPipeline {
     private nonisolated(unsafe) static var cache: [String: VNCoreMLModel] = [:]
     private static let cacheLock = NSLock()
 
-    // Drop cached models so a freshly rebuilt .mlpackage is picked up without
-    // relaunching the app.
     static func invalidateCache() {
         cacheLock.lock(); defer { cacheLock.unlock() }
         cache.removeAll()
@@ -39,18 +33,13 @@ enum CoreMLPipeline {
         return vn
     }
 
-    // Run a detector and return boxes (normalised, top-left). `postProcess`
-    // applies the Result-Detector-specific NMS / positional filters — leave it
-    // OFF for other detectors (e.g. the score reader) whose digit boxes those
-    // class-name-keyed filters would wrongly drop.
-    static func detect(_ cgImage: CGImage, modelURL: URL, schema: Schema,
+    // postProcess filters by Result Detector class names, so leave it off for other models.
+    static func detect(_ cgImage: CGImage, modelURL: URL,
                        confidence: Double = 0.15, postProcess: Bool = true,
                        letterbox: Bool = false) throws -> [Box] {
         let model = try loadDetector(at: modelURL)
         let request = VNCoreMLRequest(model: model)
-        request.imageCropAndScaleOption = letterbox ? .scaleFit : .scaleFill   // matches training letterbox-free square
-                                                        // input (1280² for the v9t result detector);
-                                                        // Vision scales to the model's declared size
+        request.imageCropAndScaleOption = letterbox ? .scaleFit : .scaleFill
 
         let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
         try handler.perform([request])
@@ -74,11 +63,7 @@ enum CoreMLPipeline {
         return postProcess ? DetectionPostProcess.apply(boxes) : boxes
     }
 
-    // Run an image classifier (e.g. the DJ-level rank classifier) and return the
-    // top class + confidence. `classes` is used only as a fallback if the model
-    // emits a raw probability vector instead of named VNClassificationObservations.
-    static func classify(_ cgImage: CGImage, modelURL: URL,
-                         classes: [String]) throws -> (label: String, confidence: Double) {
+    static func classify(_ cgImage: CGImage, modelURL: URL) throws -> (label: String, confidence: Double) {
         let model = try loadDetector(at: modelURL)
         let request = VNCoreMLRequest(model: model)
         request.imageCropAndScaleOption = .scaleFill
@@ -90,27 +75,11 @@ enum CoreMLPipeline {
             .max(by: { $0.confidence < $1.confidence }) {
             return (top.identifier, Double(top.confidence))
         }
-        // Fallback: a raw probability MultiArray → argmax over the schema classes.
-        if let feat = (request.results as? [VNCoreMLFeatureValueObservation])?.first,
-           let arr = feat.featureValue.multiArrayValue {
-            var bestIndex = 0
-            var bestValue = -Double.infinity
-            for i in 0..<arr.count where arr[i].doubleValue > bestValue {
-                bestValue = arr[i].doubleValue
-                bestIndex = i
-            }
-            if classes.indices.contains(bestIndex) {
-                return (classes[bestIndex], bestValue)
-            }
-        }
         throw PipelineError(message: "Classifier returned no result for \(modelURL.lastPathComponent)")
     }
 }
 
-// Ports the cleanup logic from scripts/predict.py so live CoreML output matches
-// the Python predictions the inspector already knows how to show.
 enum DetectionPostProcess {
-    // Field classes that only ever appear in the left result table.
     private static let leftTable: Set<String> = [
         "clear_type_prev", "clear_type_now", "dj_level_prev", "dj_level_now",
         "score_prev", "score_now", "score_delta",
@@ -120,7 +89,6 @@ enum DetectionPostProcess {
     private static let bottomInfo: Set<String> = [
         "song_title", "song_artist", "difficulty_label", "notes_count",
     ]
-    // Mutually exclusive prev/now pairs — never overlap; keep higher conf.
     private static let exclusivePairs: [(String, String)] = [
         ("clear_type_prev", "clear_type_now"),
         ("score_prev", "score_now"),
@@ -188,7 +156,6 @@ enum DetectionPostProcess {
         return boxes.enumerated().filter { !drop.contains($0.offset) }.map(\.element)
     }
 
-    // Every field appears at most once per screen — keep the top-confidence one.
     private static func enforceSingletons(_ boxes: [Box]) -> [Box] {
         var best: [String: Box] = [:]
         for b in boxes {

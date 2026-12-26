@@ -84,19 +84,17 @@ struct ProfileView: View {
         }
     }
 
-    @ViewBuilder
     private var startButton: some View {
-        let button = Button {
+        Button {
             workoutManager.requestStartSession()
         } label: {
             Label("Watch.Session.Start", systemImage: "play.fill")
                 .frame(maxWidth: .infinity)
         }
         .tint(.accentColor)
-        button.buttonStyle(.glass)
+        .buttonStyle(.glass)
     }
 
-    @ViewBuilder
     private var profileHeader: some View {
         HStack(spacing: 10.0) {
             if let data = workoutManager.qproImageData, let uiImage = UIImage(data: data) {

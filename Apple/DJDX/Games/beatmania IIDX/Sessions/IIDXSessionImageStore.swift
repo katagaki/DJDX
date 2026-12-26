@@ -3,19 +3,6 @@ import ImageIO
 import UIKit
 import UniformTypeIdentifiers
 
-struct RecognizedTextBox: Codable, Sendable {
-    let text: String
-    let originX: Double
-    let originY: Double
-    let width: Double
-    let height: Double
-}
-
-struct RecognizedTextResult: Codable, Sendable {
-    var numeric: [RecognizedTextBox]
-    var title: [RecognizedTextBox]
-}
-
 final class IIDXSessionImageStore: @unchecked Sendable {
     static let shared = IIDXSessionImageStore()
 
@@ -83,26 +70,7 @@ final class IIDXSessionImageStore: @unchecked Sendable {
     }
 
     static func decodeUpright(_ imageData: Data, maxDimension: Int = maxDimension) -> CGImage? {
-        guard let source = CGImageSourceCreateWithData(imageData as CFData, nil) else { return nil }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxDimension
-        ]
-        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
-            return nil
-        }
-        return decoded(image)
-    }
-
-    private static func decoded(_ image: CGImage) -> CGImage {
-        guard let context = CGContext(
-            data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
-            space: image.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        ) else { return image }
-        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        return context.makeImage() ?? image
+        IIDXResultReader.uprightCGImage(from: imageData, maxDimension: CGFloat(maxDimension))
     }
 
     static func encode(
@@ -140,19 +108,6 @@ final class IIDXSessionImageStore: @unchecked Sendable {
         let fallback = inFlightImages[filename]
         lock.unlock()
         return fallback
-    }
-
-    func writeRecognizedText(_ result: RecognizedTextResult, id: String) {
-        guard let data = try? JSONEncoder().encode(result) else { return }
-        try? data.write(to: ocrJSONURL(id: id), options: .atomic)
-    }
-
-    func recognizedText(id: String) -> RecognizedTextResult? {
-        guard let data = try? Data(contentsOf: ocrJSONURL(id: id)),
-              let result = try? JSONDecoder().decode(RecognizedTextResult.self, from: data) else {
-            return nil
-        }
-        return result
     }
 
     func delete(filename: String) {

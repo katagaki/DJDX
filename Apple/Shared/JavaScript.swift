@@ -24,12 +24,10 @@ style.type = 'text/css'
 """
 
 let globalCleanup = """
-// テキスト選択を無効化
 var disableSelectionCSS = '*{-webkit-touch-callout:none;-webkit-user-select:none}'
 style.appendChild(document.createTextNode(disableSelectionCSS))
 head.appendChild(style)
 
-// メニューバーを取り除く
 waitForElementToExist('#id_nav_menu_1')
     .then((element) => {
     document.getElementById('id_nav_menu_1').remove()
@@ -49,19 +47,11 @@ waitForElementToExist('#log-on')
     document.getElementById('log-on').remove()
 })
 
-// タイトルバーを取り除く
 waitForElementToExist('#page-title')
     .then((element) => {
     document.getElementById('page-title').remove()
 })
 
-// TOPに戻るを取り除く
-waitForElementToExist('#page-top')
-    .then((element) => {
-    document.getElementById('#page-top').remove()
-})
-
-// フッターを取り除く
 document.body.style.setProperty('margin-bottom', '0', 'important')
 waitForElementToExist('footer').then((element) => {
     document.getElementsByTagName('footer')[0].remove()
@@ -70,12 +60,10 @@ waitForElementToExist('#synalio-iframe').then((element) => {
     document.getElementById('synalio-iframe').remove()
 })
 
-// Cookieバナーを取り除く
 waitForElementToExist('#onetrust-consent-sdk').then((element) => {
     document.getElementById('onetrust-consent-sdk').remove()
 })
 
-// TOPに戻るを取り除く
 waitForElementToExist('#page-top').then((element) => {
     document.getElementById('page-top').remove()
 })
@@ -249,74 +237,6 @@ let otpAutofillUserScript = """
         }
     }, true);
 })();
-"""
-
-let scoreDownloadFetchBody = """
-async function fetchScoreData() {
-    const buttons = Array.from(document.getElementsByClassName('submit_btn'));
-    const button = buttons.find(function(candidate) { return candidate.value === buttonValue; });
-    if (!button) { return 'ERR:maintenance'; }
-    const form = button.form || button.closest('form');
-    if (!form) { return 'ERR:maintenance'; }
-
-    const params = new URLSearchParams();
-    Array.from(form.elements).forEach(function(element) {
-        if (!element.name) { return; }
-        const type = (element.type || '').toLowerCase();
-        if (type === 'submit' || type === 'button' || type === 'reset' || type === 'file') { return; }
-        if ((type === 'checkbox' || type === 'radio') && !element.checked) { return; }
-        params.append(element.name, element.value);
-    });
-    if (button.name) { params.append(button.name, button.value); }
-
-    const action = form.getAttribute('action');
-    const targetURL = action ? new URL(action, document.baseURI).href : location.href;
-    const method = (form.getAttribute('method') || 'POST').toUpperCase();
-
-    let response;
-    if (method === 'GET') {
-        const joiner = targetURL.indexOf('?') === -1 ? '?' : '&';
-        response = await fetch(targetURL + joiner + params.toString(), {
-            method: 'GET',
-            credentials: 'same-origin'
-        });
-    } else {
-        response = await fetch(targetURL, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: params.toString()
-        });
-    }
-
-    const finalURL = response.url || '';
-    if (finalURL.indexOf('/error/error.html') !== -1) {
-        const match = finalURL.match(/[?&]err=([0-9]+)/);
-        return 'ERR:' + (match ? match[1] : 'server');
-    }
-
-    const html = await response.text();
-    const parsed = new DOMParser().parseFromString(html, 'text/html');
-    const node = parsed.getElementById('score_data');
-    if (node) {
-        const value = (node.value !== undefined && node.value !== null && node.value !== '')
-            ? node.value
-            : (node.getAttribute('value') || node.textContent || '');
-        if (value && value.length > 0) { return value; }
-    }
-    if (html.indexOf('/error/error.html') !== -1) { return 'ERR:server'; }
-    return 'ERR:empty';
-}
-
-for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-        return await fetchScoreData();
-    } catch (error) {
-        if (attempt === 2) { return 'ERR:network'; }
-        await new Promise(function(resolve) { setTimeout(resolve, 600 * (attempt + 1)); });
-    }
-}
-return 'ERR:network';
 """
 
 let sdvxScoreDownloadFetchBody = """
@@ -504,78 +424,6 @@ function readScoreData() {
     return 'ERR:empty';
 }
 return readScoreData();
-"""
-
-let iidxTowerCleanup = """
-var injectedCSS = `
-#base {
-    padding-top: 0 !important;
-    background-image: unset !important;
-}
-
-#base::before {
-    top: 0 !important;
-}
-
-#base::after {
-    background: unset !important;
-}
-
-@media screen and (max-width:480px) {
-    #base-inner {
-        padding: 8px 0 8px 0;
-    }
-
-    #error-page {
-        padding: 0 !important;
-    }
-}
-
-@media screen and (min-width:481px) {
-    #base-inner {
-        padding: 20px 0 20px 0;
-    }
-}
-
-@media (prefers-color-scheme: light) {
-    body {
-        background-color: white;
-    }
-}
-
-@media (prefers-color-scheme: dark) {
-    body {
-        background-color: black;
-    }
-
-    #iidx-tower {
-        background: black !important;
-        color: white !important;
-    }
-
-    #iidx-tower table td {
-        background: #1C1C1E;
-        color: white;
-    }
-
-    #iidx-tower table th, #iidx-tower table td {
-        border: 1px solid #46464A;
-    }
-
-    #tower-graph {
-        background: #1C1C1E !important;
-        color: white !important;
-    }
-
-    #tower-graph > .inner > .inner {
-        border-bottom: 1px solid white;
-        border-left: 1px solid white;
-    }
-}
-`
-
-style.appendChild(document.createTextNode(injectedCSS))
-head.appendChild(style)
 """
 
 let konamiIDLoginAutofillUserScript = """

@@ -139,7 +139,6 @@ struct MoreMenu: View {
                 deleteAllWebData()
             }
             Button("Shared.Cancel", role: .cancel) {
-                // Dismisses the alert; no further action needed
             }
         } message: {
             Text("Alert.DeleteData.Web.Subtitle")
@@ -147,7 +146,7 @@ struct MoreMenu: View {
         .alert("Alert.FreeUpSpace.Title", isPresented: $isPresentingFreeUpSpace) {
             Button("Alert.FreeUpSpace.CleanUp") {
                 freeUpSpace(title: "Alert.FreeUpSpace.CleaningUp") {
-                    _ = await StoragePruner.prune()
+                    await ICloudBackupManager.pruneStorage()
                 }
             }
             Button("Alert.FreeUpSpace.CompressPhotos") {
@@ -156,7 +155,6 @@ struct MoreMenu: View {
                 }
             }
             Button("Shared.Cancel", role: .cancel) {
-                // Dismisses the alert; no further action needed
             }
         } message: {
             Text("Alert.FreeUpSpace.Subtitle")
@@ -167,7 +165,6 @@ struct MoreMenu: View {
                 resetLayout()
             }
             Button("Shared.Cancel", role: .cancel) {
-                // Dismisses the alert; no further action needed
             }
         } message: {
             Text("Alert.ResetLayout.Subtitle")
@@ -191,7 +188,6 @@ struct MoreMenu: View {
                 deleteAllScoreData()
             }
             Button("Shared.Cancel", role: .cancel) {
-                // Dismisses the alert; no further action needed
             }
         } message: {
             Text("Alert.DeleteData.Score.Subtitle")
@@ -199,7 +195,6 @@ struct MoreMenu: View {
         .konamiIDEmailAlert(isPresented: $isEditingKonamiIDEmail, entry: $konamiIDEmailEntry)
         .alert("More.Disclaimer", isPresented: $isPresentingDisclaimer) {
             Button("Shared.OK", role: .cancel) {
-                // Dismisses the alert; no further action needed
             }
         } message: {
             Text("More.Disclaimer.NotAffiliated")
@@ -230,7 +225,6 @@ struct MoreMenu: View {
                         ofTypes: record.dataTypes,
                         for: [record],
                         completionHandler: {
-                            // Fire-and-forget removal; nothing to do on completion
                         }
                     )
                 }
@@ -242,9 +236,8 @@ struct MoreMenu: View {
             await importer.deleteAllScoreData()
             await sdvxImporter.deleteAllScoreData()
             await polarisChordImporter.deleteAllScoreData()
-            await MainActor.run {
-                NotificationCenter.default.post(name: .dataImported, object: nil)
-            }
+            await DDRImporter().deleteAllScoreData()
+            NotificationCenter.default.post(name: .dataImported, object: nil)
         }
     }
 
@@ -259,6 +252,12 @@ struct MoreMenu: View {
                      forKey: "Analytics.PerLevelCardOrder")
         defaults.set((try? encoder.encode(PerLevelCardID.defaultVisible)) ?? Data(),
                      forKey: "Analytics.VisiblePerLevelCards")
+        for game in ["SDVX", "DDR", "PolarisChord"] {
+            defaults.set(Data(), forKey: "Analytics.\(game).CardOrder")
+            defaults.set(Data(), forKey: "Analytics.\(game).VisibleCards")
+            defaults.set(false, forKey: "Analytics.\(game).OverviewCollapsed")
+            defaults.set(false, forKey: "Analytics.\(game).LastPlayCollapsed")
+        }
         defaults.set(true, forKey: AnalyticsSectionVisibility.overviewKey)
         defaults.set(true, forKey: AnalyticsSectionVisibility.lastPlayKey)
         defaults.set(true, forKey: AnalyticsSectionVisibility.perLevelKey)

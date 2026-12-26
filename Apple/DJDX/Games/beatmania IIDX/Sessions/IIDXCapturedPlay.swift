@@ -59,10 +59,6 @@ final class IIDXCapturedPlay: Identifiable, @unchecked Sendable {
             && djLevel != IIDXDJLevel.none.rawValue
     }
 
-    func chartKey() -> String {
-        "\((songTitle ?? "").compact)|\(playType.displayName())|\(level.rawValue)"
-    }
-
     func asSongRecord(metadata: [String: IIDXSongMetadata] = [:]) -> IIDXSongRecord {
         let record = IIDXSongRecord()
         record.title = songTitle ?? String(localized: "Sessions.UnknownSong")

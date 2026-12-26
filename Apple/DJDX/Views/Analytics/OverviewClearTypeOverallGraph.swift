@@ -5,7 +5,6 @@ import SwiftUI
 struct OverviewClearTypeOverallGraph: View {
     @Binding var graphData: [Int: OrderedDictionary<String, Int>]
 
-    @State var isInteractive: Bool = false
     var isHorizontal: Bool = false
     var levelLimit: Int?
     var shownLevels: Set<Int> = []
@@ -26,29 +25,6 @@ struct OverviewClearTypeOverallGraph: View {
             return shownLevels.filter { graphData[$0] != nil }.sorted()
         }
         return Array(populatedDifficulties.suffix(levelLimit))
-    }
-
-    var levelDomain: ClosedRange<Double> {
-        if isInteractive {
-            return 0.5...12.5
-        }
-        guard let first = populatedDifficulties.first,
-              let last = populatedDifficulties.last else {
-            return 0.5...12.5
-        }
-        if populatedDifficulties.count == 1 {
-            let lower = max(1, first - 1)
-            let upper = min(12, first + 1)
-            return (Double(lower) - 0.5)...(Double(upper) + 0.5)
-        }
-        return (Double(first) - 0.5)...(Double(last) + 0.5)
-    }
-
-    var axisValues: [Double] {
-        let lower = Int(levelDomain.lowerBound.rounded(.up))
-        let upper = Int(levelDomain.upperBound.rounded(.down))
-        guard lower <= upper else { return [] }
-        return (lower...upper).map(Double.init)
     }
 
     var body: some View {
@@ -112,7 +88,7 @@ struct OverviewClearTypeOverallGraph: View {
                 }
             }
             .chartXAxis {
-                AxisMarks(values: axisValues) { value in
+                AxisMarks(values: (1...12).map(Double.init)) { value in
                     AxisGridLine()
                     AxisTick()
                     if let level = value.as(Double.self) {
@@ -123,7 +99,7 @@ struct OverviewClearTypeOverallGraph: View {
             .chartPlotStyle { plotArea in
                 plotArea.padding(.horizontal, 0.0)
             }
-            .chartXScale(domain: levelDomain)
+            .chartXScale(domain: 0.5...12.5)
             .chartForegroundStyleScale(
                 domain: IIDXClearType.chartColorDomain,
                 range: IIDXClearType.chartColorRange(phase: phase)

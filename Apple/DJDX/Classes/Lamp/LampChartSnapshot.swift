@@ -19,17 +19,6 @@ struct LampChartSnapshot: Equatable, Sendable {
         return weighted / Double(max(players, 1))
     }
 
-    var rates: [Double] {
-        lamps.indices.map { index in
-            Double(lamps[index...].reduce(0, +)) / Double(max(players, 1))
-        }
-    }
-
-    func rate(orBetter clearType: String) -> Double? {
-        guard let index = Self.lampOrder.firstIndex(of: clearType) else { return nil }
-        return rates[index]
-    }
-
     func share(of clearType: String) -> Double {
         guard let index = Self.lampOrder.firstIndex(of: clearType) else { return 0 }
         return Double(lamps[index]) / Double(max(players, 1))
