@@ -167,6 +167,8 @@ struct ICloudBackupSafetyTests {
         try replaceContainerContentsRollsBackOnMidCommitFailure()
         try replaceContainerContentsHandlesFailureAtEveryStep()
         try failedRollbackPreservesRollbackFolderUntilLaunchRecoverySucceeds()
+        try await backupSkipsUncommittedRestoreWithoutOverwritingNewerScores()
+        try await backupFinalizesCommittedRestoreBeforeBackingUp()
         try committedCleanupFailureDoesNotRollBackNextLaunch()
         try killAtEverySwapStepRecoversCleanlyAndIdempotently()
         try killAtEveryRecoveryStepRecoversCleanlyAndIdempotently()
@@ -1142,6 +1144,118 @@ struct ICloudBackupSafetyTests {
         let recoveredSecond = try ICloudBackupManager.recoverIncompleteRestoreIfNeeded(in: container, using: fm)
         expect(!recoveredSecond, "Second recovery must be a harmless no-op")
         expect(isAllOriginal(in: container), "All originals must remain intact after second recovery")
+    }
+
+    private static func backupSkipsUncommittedRestoreWithoutOverwritingNewerScores() async throws {
+        let fm = FileManager.default
+        let root = try makeTempDir("backup-uncommitted-restore")
+        defer { try? fm.removeItem(at: root) }
+        let (container, staged) = try seedSwapFixture(in: root)
+
+        let failingFM = CountingFileManager { kind, src, _ in
+            if kind == "move", src.lastPathComponent == "b.db", src.path.contains("/Staged/") {
+                return true
+            }
+            if kind == "move", src.path.contains("/Originals/") {
+                return true
+            }
+            return false
+        }
+        do {
+            try ICloudBackupManager.replaceContainerContents(from: staged, to: container, using: failingFM)
+        } catch {}
+
+        let rollbackURL = ICloudBackupManager.restoreRollbackURL(in: container)
+        expect(fm.fileExists(atPath: rollbackURL.path), "Precondition: failed rollback leaves rollback folder")
+        expect(
+            !fm.fileExists(atPath: rollbackURL.appendingPathComponent("committed").path),
+            "Precondition: rollback folder must be uncommitted"
+        )
+
+        try Data("newer-scores-imported-since".utf8).write(to: container.appendingPathComponent("a.db"))
+
+        let backupFolder = root.appendingPathComponent("Backup", isDirectory: true)
+        try fm.createDirectory(at: backupFolder, withIntermediateDirectories: true)
+        let existingArchiveURL = backupFolder.appendingPathComponent(ICloudBackupManager.dataArchiveName)
+        try Data("previous-backup-archive".utf8).write(to: existingArchiveURL)
+
+        var threwPending = false
+        do {
+            try await ICloudBackupManager.createBackup(
+                from: container,
+                to: backupFolder,
+                manifestURL: root.appendingPathComponent("manifest.json"),
+                using: fm
+            )
+        } catch ICloudBackupManager.BackupError.incompleteRestorePending {
+            threwPending = true
+        }
+
+        expect(threwPending, "Backup must fail with incompleteRestorePending when an uncommitted restore is pending")
+        expect(
+            try String(contentsOf: container.appendingPathComponent("a.db"), encoding: .utf8) == "newer-scores-imported-since",
+            "Newer scores imported after a failed rollback must survive a backup attempt"
+        )
+        expect(
+            try String(contentsOf: existingArchiveURL, encoding: .utf8) == "previous-backup-archive",
+            "Existing iCloud backup archive must not be overwritten when backup is skipped"
+        )
+        expect(
+            fm.fileExists(atPath: rollbackURL.path),
+            "Pending uncommitted rollback folder must remain untouched for launch recovery"
+        )
+    }
+
+    private static func backupFinalizesCommittedRestoreBeforeBackingUp() async throws {
+        let fm = FileManager.default
+        let root = try makeTempDir("backup-committed-restore")
+        defer { try? fm.removeItem(at: root) }
+        let (container, staged) = try seedSwapFixture(in: root)
+
+        let manifestURL = root.appendingPathComponent("manifest.json")
+        ICloudBackupManager.saveImagesManifest(
+            ["p2.heic": "10:1", "remote-only.heic": "10:1"],
+            to: manifestURL
+        )
+
+        let failingCleanupFM = CountingFileManager { kind, src, _ in
+            kind == "remove" && src.lastPathComponent == "Originals"
+        }
+        try ICloudBackupManager.replaceContainerContents(
+            from: staged,
+            to: container,
+            pendingImagesManifest: ["p2.heic": "9:1"],
+            manifestURL: manifestURL,
+            using: failingCleanupFM
+        )
+        let rollbackURL = ICloudBackupManager.restoreRollbackURL(in: container)
+        expect(
+            fm.fileExists(atPath: rollbackURL.appendingPathComponent("committed").path),
+            "Precondition: committed rollback folder remains after cleanup failure"
+        )
+
+        let backupFolder = root.appendingPathComponent("Backup", isDirectory: true)
+        let remoteImages = backupFolder.appendingPathComponent("Images", isDirectory: true)
+        try fm.createDirectory(at: remoteImages, withIntermediateDirectories: true)
+        try Data("keep-remote".utf8).write(to: remoteImages.appendingPathComponent("remote-only.heic"))
+
+        try await ICloudBackupManager.createBackup(
+            from: container,
+            to: backupFolder,
+            manifestURL: manifestURL,
+            using: fm
+        )
+
+        expect(!fm.fileExists(atPath: rollbackURL.path), "Backup must finish cleaning up a committed restore")
+        expect(isAllRestored(in: container), "Committed restored files must remain in place")
+        expect(
+            fm.fileExists(atPath: backupFolder.appendingPathComponent(ICloudBackupManager.dataArchiveName).path),
+            "Backup must succeed after finalizing a committed restore"
+        )
+        expect(
+            try String(contentsOf: remoteImages.appendingPathComponent("remote-only.heic"), encoding: .utf8) == "keep-remote",
+            "Finalizing committed pending manifest before syncing images must preserve remote-only photo"
+        )
     }
 
     private static func committedCleanupFailureDoesNotRollBackNextLaunch() throws {

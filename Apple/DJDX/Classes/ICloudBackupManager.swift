@@ -58,6 +58,7 @@ enum ICloudBackupManager {
         case downloadTimedOut
         case invalidBackup
         case imageMetadataUnavailable
+        case incompleteRestorePending
     }
 
     static var isEnabled: Bool {
@@ -148,6 +149,8 @@ enum ICloudBackupManager {
             return "Backup archive is empty or incomplete."
         case BackupError.imageMetadataUnavailable:
             return "Session image metadata could not be read."
+        case BackupError.incompleteRestorePending:
+            return "An earlier iCloud restore did not finish. Restart the app before backing up."
         default:
             let nsError = error as NSError
             return "\(nsError.domain) \(nsError.code): \(nsError.localizedDescription)"
@@ -166,13 +169,38 @@ enum ICloudBackupManager {
 
     static func createBackup() async throws {
         let fileManager = FileManager.default
-        removeStaleWorkingFiles(using: fileManager)
         let containerURL = SharedContainer.containerURL
-        try recoverIncompleteRestoreIfNeeded(in: containerURL, using: fileManager)
+        try finalizeCommittedRestoreBeforeBackup(in: containerURL, using: fileManager)
         let backupFolder = try backupFolderURL(in: fileManager)
+        let backupDate = try await createBackup(
+            from: containerURL,
+            to: backupFolder,
+            using: fileManager,
+            shouldWriteDefaultsSnapshot: true
+        )
+        UserDefaults.standard.set(backupDate.timeIntervalSince1970, forKey: lastBackupDateKey)
+        UserDefaults.standard.set(true, forKey: restorePromptCompletedKey)
+    }
+
+    @discardableResult
+    static func createBackup(
+        from containerURL: URL,
+        to backupFolder: URL,
+        manifestURL: URL? = imagesManifestURL,
+        using fileManager: FileManager = .default,
+        shouldWriteDefaultsSnapshot: Bool = false
+    ) async throws -> Date {
+        try finalizeCommittedRestoreBeforeBackup(
+            in: containerURL,
+            manifestURL: manifestURL,
+            using: fileManager
+        )
+        removeStaleWorkingFiles(using: fileManager)
         try fileManager.createDirectory(at: backupFolder, withIntermediateDirectories: true)
 
-        writeDefaultsSnapshot(to: containerURL)
+        if shouldWriteDefaultsSnapshot {
+            writeDefaultsSnapshot(to: containerURL)
+        }
 
         var phase = PhaseTimer()
         let stagingURL = fileManager.temporaryDirectory
@@ -193,16 +221,43 @@ enum ICloudBackupManager {
         try fileManager.moveItem(at: stagingURL, to: archiveURL)
         phase.mark("handoff")
 
-        let imageChanges = try syncSessionImages(to: backupFolder, using: fileManager)
+        let sourceImagesURL = containerURL
+            .appendingPathComponent("Sessions", isDirectory: true)
+            .appendingPathComponent(imagesFolderName, isDirectory: true)
+        let imageChanges = try syncSessionImages(
+            to: backupFolder,
+            using: fileManager,
+            sourceURL: sourceImagesURL,
+            manifestURL: manifestURL
+        )
         phase.mark("images (\(imageChanges) changed)")
         phase.summarize()
 
         let timestampURL = backupFolder.appendingPathComponent("LastBackup")
         let timestamp = ISO8601DateFormatter().string(from: backupDate)
         try Data(timestamp.utf8).write(to: timestampURL, options: .atomic)
+        return backupDate
+    }
 
-        UserDefaults.standard.set(backupDate.timeIntervalSince1970, forKey: lastBackupDateKey)
-        UserDefaults.standard.set(true, forKey: restorePromptCompletedKey)
+    static func finalizeCommittedRestoreBeforeBackup(
+        in containerURL: URL = SharedContainer.containerURL,
+        manifestURL: URL? = imagesManifestURL,
+        using fileManager: FileManager = .default
+    ) throws {
+        let rollbackURL = restoreRollbackURL(in: containerURL)
+        guard fileManager.fileExists(atPath: rollbackURL.path) else { return }
+
+        let committedURL = rollbackURL.appendingPathComponent(restoreCommittedFileName)
+        guard fileManager.fileExists(atPath: committedURL.path) else {
+            throw BackupError.incompleteRestorePending
+        }
+
+        try cleanupCommittedRollback(
+            at: rollbackURL,
+            containerURL: containerURL,
+            manifestURL: manifestURL,
+            using: fileManager
+        )
     }
 
     // MARK: Export
@@ -621,8 +676,11 @@ extension ICloudBackupManager {
         rootURL: URL,
         excludingSessionImages: Bool
     ) -> Bool {
+        let rootSessionImagesURL = rootURL
+            .appendingPathComponent("Sessions", isDirectory: true)
+            .appendingPathComponent(imagesFolderName, isDirectory: true)
         if excludingSessionImages,
-           url.standardizedFileURL == sessionImagesURL.standardizedFileURL {
+           url.standardizedFileURL == rootSessionImagesURL.standardizedFileURL {
             return false
         }
         guard url.deletingLastPathComponent().standardizedFileURL == rootURL.standardizedFileURL else {
