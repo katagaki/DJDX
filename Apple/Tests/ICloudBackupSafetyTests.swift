@@ -163,6 +163,8 @@ struct ICloudBackupSafetyTests {
         try await restoreContinuesWhenAllPhotosFailToDownload()
         try await restoreContinuesWhenLegacyImagesArchiveFails()
         try await restoreCancellationDuringPhotosLeavesOriginalFilesIntact()
+        try await restoreKeepsWaitingForPhotosAfterTheAppWasSuspended()
+        try await restoreChecksEveryPhotoOnceMoreBeforeGivingUp()
         try await restoreCancellationDuringRealDownloadWaitStopsPromptlyForZipAndPhoto()
         try replaceContainerContentsRollsBackOnMidCommitFailure()
         try replaceContainerContentsHandlesFailureAtEveryStep()
@@ -670,6 +672,81 @@ struct ICloudBackupSafetyTests {
                 "\(name) must be restored"
             )
         }
+    }
+
+    private static func photoRestoreFixture(
+        _ label: String, photoCount: Int
+    ) throws -> (root: URL, container: URL, backup: URL) {
+        let fm = FileManager.default
+        let root = try makeTempDir(label)
+        let container = root.appendingPathComponent("Container", isDirectory: true)
+        let dataSource = root.appendingPathComponent("BackupDataSource", isDirectory: true)
+        let backup = root.appendingPathComponent("Backup", isDirectory: true)
+        let remoteImages = backup.appendingPathComponent("Images", isDirectory: true)
+        for folder in [container, dataSource, remoteImages] {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try Data("restored-db".utf8).write(to: dataSource.appendingPathComponent("PlayData.db"))
+        try ZipArchive.zip(
+            directoryAt: dataSource,
+            to: backup.appendingPathComponent(ICloudBackupManager.dataArchiveName),
+            rootName: ICloudBackupManager.archiveRootName
+        ) { _ in true }
+        for index in 1...photoCount {
+            try Data("remote-\(index)".utf8).write(to: remoteImages.appendingPathComponent("p\(index).jpg"))
+        }
+        return (root, container, backup)
+    }
+
+    private static func restoreKeepsWaitingForPhotosAfterTheAppWasSuspended() async throws {
+        let fixture = try photoRestoreFixture("restore-suspended", photoCount: 6)
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let lock = NSLock()
+        nonisolated(unsafe) var checks = 0
+
+        let result = try await ICloudBackupManager.restore(
+            from: fixture.backup,
+            to: fixture.container,
+            manifestURL: fixture.root.appendingPathComponent("manifest.json"),
+            ensureDownloaded: { url, _ in
+                guard url.pathExtension == "jpg" else { return true }
+                let check = lock.withLock { checks += 1; return checks }
+                if check == 8 { try? await Task.sleep(for: .seconds(1)) }
+                return check > 13
+            },
+            perImageTimeout: 0.2,
+            stallTimeout: 0.6,
+            imagesTimeout: 0.9
+        )
+        expect(
+            result.missingImageCount == 0,
+            "Time spent suspended must not count as waiting (missing: \(result.missingImageCount))"
+        )
+    }
+
+    private static func restoreChecksEveryPhotoOnceMoreBeforeGivingUp() async throws {
+        let fixture = try photoRestoreFixture("restore-last-check", photoCount: 6)
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let lock = NSLock()
+        nonisolated(unsafe) var waited: TimeInterval = 0
+
+        let result = try await ICloudBackupManager.restore(
+            from: fixture.backup,
+            to: fixture.container,
+            manifestURL: fixture.root.appendingPathComponent("manifest.json"),
+            ensureDownloaded: { url, timeout in
+                guard url.pathExtension == "jpg" else { return true }
+                return lock.withLock {
+                    if waited >= 89.99 { return true }
+                    waited += timeout
+                    return false
+                }
+            }
+        )
+        expect(
+            result.missingImageCount == 0,
+            "Photos that have arrived must be restored before giving up (missing: \(result.missingImageCount))"
+        )
     }
 
     private static func restoreCancellationDuringRealDownloadWaitStopsPromptlyForZipAndPhoto() async throws {

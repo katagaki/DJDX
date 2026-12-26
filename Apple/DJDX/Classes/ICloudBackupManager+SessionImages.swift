@@ -160,23 +160,12 @@ extension ICloudBackupManager {
 
         if !remoteNames.isEmpty {
             onPhotoProgress(0, remoteNames.count)
-            let totalDeadline = Date.now.addingTimeInterval(imagesTimeout)
-            var virtualTotalRemaining = imagesTimeout
-            var stallDeadline = Date.now.addingTimeInterval(stallTimeout)
-            var virtualStallRemaining = stallTimeout
+            // Counts waiting time, not clock time, which also runs while iOS has the app suspended.
+            var totalRemaining = imagesTimeout
+            var stallRemaining = stallTimeout
 
-            func remainingTotal() -> TimeInterval {
-                min(max(0.0, totalDeadline.timeIntervalSinceNow), max(0.0, virtualTotalRemaining))
-            }
-            func remainingStall() -> TimeInterval {
-                min(max(0.0, stallDeadline.timeIntervalSinceNow), max(0.0, virtualStallRemaining))
-            }
             func remainingBudget() -> TimeInterval {
-                min(remainingTotal(), remainingStall())
-            }
-            func resetStallBudget() {
-                stallDeadline = Date.now.addingTimeInterval(stallTimeout)
-                virtualStallRemaining = stallTimeout
+                min(totalRemaining, stallRemaining)
             }
 
             let maxPassDuration = min(perImageTimeout, min(stallTimeout, imagesTimeout) / 3.0)
@@ -185,8 +174,9 @@ extension ICloudBackupManager {
             var restoredRemoteCount = 0
             var isFirstPass = true
 
-            while !pendingNames.isEmpty && (isFirstPass || remainingBudget() > 0.001) {
-                let firstPass = isFirstPass
+            while !pendingNames.isEmpty {
+                let isLastCheck = !isFirstPass && remainingBudget() <= 0.001
+                let restoredBeforePass = restoredRemoteCount
                 isFirstPass = false
                 for name in pendingNames {
                     try? fileManager.startDownloadingUbiquitousItem(at: folder.appendingPathComponent(name))
@@ -196,10 +186,6 @@ extension ICloudBackupManager {
                 for (index, name) in pendingNames.enumerated() {
                     try Task.checkCancellation()
                     let budget = remainingBudget()
-                    if !firstPass && budget <= 0.001 {
-                        missedNames.append(contentsOf: pendingNames[index...])
-                        break
-                    }
                     let remainingInPass = pendingNames.count - index
                     let passSlice = max(0.0, remainingPassBudget) / Double(remainingInPass)
                     let timeout = min(perImageTimeout, budget, passSlice)
@@ -207,17 +193,16 @@ extension ICloudBackupManager {
                     let target = destination.appendingPathComponent(name)
                     let attemptStart = Date.now
                     let downloaded = await ensureDownloaded(source, timeout)
-                    let elapsed = max(0.0, Date.now.timeIntervalSince(attemptStart))
+                    let elapsed = min(max(0.0, Date.now.timeIntervalSince(attemptStart)), timeout)
                     try Task.checkCancellation()
                     guard downloaded else {
-                        let consumed = max(elapsed, timeout)
-                        virtualTotalRemaining = max(0.0, virtualTotalRemaining - consumed)
-                        virtualStallRemaining = max(0.0, virtualStallRemaining - consumed)
-                        remainingPassBudget = max(0.0, remainingPassBudget - consumed)
+                        totalRemaining = max(0.0, totalRemaining - timeout)
+                        stallRemaining = max(0.0, stallRemaining - timeout)
+                        remainingPassBudget = max(0.0, remainingPassBudget - timeout)
                         missedNames.append(name)
                         continue
                     }
-                    virtualTotalRemaining = max(0.0, virtualTotalRemaining - elapsed)
+                    totalRemaining = max(0.0, totalRemaining - elapsed)
                     let tempTarget = destination.appendingPathComponent(".\(name).tmp-\(UUID().uuidString)")
                     do {
                         try fileManager.copyItem(at: source, to: tempTarget)
@@ -227,7 +212,7 @@ extension ICloudBackupManager {
                         try fileManager.moveItem(at: tempTarget, to: target)
                         restoredFromBackup.insert(name)
                         restoredRemoteCount += 1
-                        resetStallBudget()
+                        stallRemaining = stallTimeout
                         remainingPassBudget = min(maxPassDuration, remainingBudget())
                         onPhotoProgress(restoredRemoteCount, remoteNames.count)
                     } catch is CancellationError {
@@ -235,12 +220,13 @@ extension ICloudBackupManager {
                         throw CancellationError()
                     } catch {
                         try? fileManager.removeItem(at: tempTarget)
-                        virtualStallRemaining = max(0.0, virtualStallRemaining - elapsed)
+                        stallRemaining = max(0.0, stallRemaining - elapsed)
                         remainingPassBudget = max(0.0, remainingPassBudget - elapsed)
                         copyFailedNames.append(name)
                     }
                 }
                 pendingNames = missedNames
+                if isLastCheck && restoredRemoteCount == restoredBeforePass { break }
             }
 
             let stillMissing = copyFailedNames + pendingNames
