@@ -109,6 +109,10 @@ class ExternalDataReloader(private val dao: ExternalDataDao) {
         return entries
     }
 
+    private fun requireComplete(failure: Throwable?, storedCount: Int) {
+        if (failure != null && storedCount > 0) throw failure
+    }
+
     private suspend fun reloadTextage(onProgress: (Float) -> Unit): Int {
         onProgress(0f)
         val charset = textageCharset()
@@ -172,6 +176,7 @@ class ExternalDataReloader(private val dao: ExternalDataDao) {
         onProgress(0f)
         val fileCount = sdvxInSongFileCount()
         val charts = mutableListOf<SDVXInChart>()
+        var failure: Throwable? = null
         for (fileNumber in 1..fileCount) {
             runCatching {
                 val slug = fileNumber.toString().padStart(2, '0')
@@ -181,9 +186,10 @@ class ExternalDataReloader(private val dao: ExternalDataDao) {
                 songs.forEach { element ->
                     (element as? JsonObject)?.let { charts.addAll(sdvxInCharts(it)) }
                 }
-            }
+            }.onFailure { failure = it }
             onProgress(fileNumber / fileCount.toFloat())
         }
+        requireComplete(failure, dao.sdvxInChartCount())
         dao.replaceSDVXInCharts(requireEntries(charts.distinctBy { it.titleCompact to it.slot }))
         return dao.sdvxInChartCount()
     }
@@ -224,9 +230,10 @@ class ExternalDataReloader(private val dao: ExternalDataDao) {
         onProgress(0f)
         val songs = mutableListOf<IIDXSong>()
         var levels: Map<String, IIDXWikiLevels> = emptyMap()
+        var failure: Throwable? = null
         val latestDocument = runCatching {
             fetchDocument(IIDXVersionInfo.bemaniWikiLatestVersionPageURL)
-        }.getOrNull()
+        }.onFailure { failure = it }.getOrNull()
         wikiDocumentBody(latestDocument)?.let { documentBody ->
             val children = documentBody.children()
             val indexOfHeader = children.indexOfFirst { element ->
@@ -243,10 +250,12 @@ class ExternalDataReloader(private val dao: ExternalDataDao) {
         onProgress(0.5f)
         val existingDocument = runCatching {
             fetchDocument(IIDXVersionInfo.bemaniWikiExistingVersionsPageURL)
-        }.getOrNull()
-        wikiDocumentBody(existingDocument)?.let { documentBody ->
-            songs.addAll(noteCountRows(documentBody.children()))
-        }
+        }.onFailure { failure = it }.getOrNull()
+        val existingSongs = wikiDocumentBody(existingDocument)
+            ?.let { noteCountRows(it.children()) }.orEmpty()
+        songs.addAll(existingSongs)
+        if (existingSongs.isEmpty()) failure = failure ?: ExternalDataUnavailableException()
+        requireComplete(failure, dao.iidxSongCount())
         val merged = songs.map { song ->
             levels[song.titleCompact]?.let { entry ->
                 song.copy(
@@ -387,15 +396,20 @@ class ExternalDataReloader(private val dao: ExternalDataDao) {
     private suspend fun reloadWikiDDR(onProgress: (Float) -> Unit): Int {
         onProgress(0f)
         val metas = mutableListOf<DDRSongMeta>()
+        var failure: Throwable? = null
         runCatching { fetchDocument(DDRVersionInfo.bemaniWikiOldSongsPageURL) }
+            .onFailure { failure = it }
             .getOrNull()
             ?.let { metas.addAll(parseDDRSongs(it, baseVersion = null)) }
+        if (metas.isEmpty()) failure = failure ?: ExternalDataUnavailableException()
         onProgress(0.5f)
         runCatching { fetchDocument(DDRVersionInfo.bemaniWikiNewSongsPageURL) }
+            .onFailure { failure = it }
             .getOrNull()
             ?.let {
                 metas.addAll(parseDDRSongs(it, baseVersion = DDRVersionInfo.WORLD_VERSION_NUMBER))
             }
+        requireComplete(failure, dao.ddrSongMetaCount())
         dao.replaceDDRSongMetas(requireEntries(metas.distinctBy { it.titleCompact }))
         onProgress(1f)
         return dao.ddrSongMetaCount()
