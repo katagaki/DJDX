@@ -20,6 +20,10 @@ enum DataMigration {
     static func moveImages(from source: URL, to imagesDirectory: URL) {}
 }
 
+enum CapturedPlay {
+    static func referencedImageFilenames() -> [String]? { nil }
+}
+
 actor IIDXSessionCaptureProcessor {
     static let shared = IIDXSessionCaptureProcessor()
     func invalidateSongCandidates() {}
@@ -119,6 +123,8 @@ struct ICloudBackupSafetyTests {
 
         try syncAbortsOnLocalEnumerationErrorWithoutDeletingRemote()
         try syncRetainsLegacyArchiveUntilAllEntriesAreMigrated()
+        try syncRemovesLegacyArchiveWhenUnmigratedEntriesAreUnusedBySessions()
+        try zipEntryFileNamesReadsCentralDirectoryDirectly()
         try await restoreDataArchiveFailureLeavesOriginalFilesAndManifestIntact()
         try await restoreContinuesWhenSomePhotosFailToDownloadAndKeepsLocalCopies()
         try await restoreContinuesWhenPhotoCopyFails()
@@ -218,6 +224,87 @@ struct ICloudBackupSafetyTests {
         expect(
             !fm.fileExists(atPath: legacyArchiveURL.path),
             "Legacy Images.zip should be removed once every entry is verified in Backup/Images"
+        )
+    }
+
+    private static func syncRemovesLegacyArchiveWhenUnmigratedEntriesAreUnusedBySessions() throws {
+        let fm = FileManager.default
+        let root = try makeTempDir("legacy-zip-unused")
+        defer { try? fm.removeItem(at: root) }
+
+        let legacySource = root.appendingPathComponent("LegacySource", isDirectory: true)
+        try fm.createDirectory(at: legacySource, withIntermediateDirectories: true)
+        try Data("active".utf8).write(to: legacySource.appendingPathComponent("active.heic"))
+        try Data("deleted".utf8).write(to: legacySource.appendingPathComponent("deleted.heic"))
+
+        let backupFolder = root.appendingPathComponent("Backup", isDirectory: true)
+        try fm.createDirectory(at: backupFolder, withIntermediateDirectories: true)
+        let legacyArchiveURL = backupFolder.appendingPathComponent(ICloudBackupManager.imagesArchiveName)
+        try ZipArchive.zip(directoryAt: legacySource, to: legacyArchiveURL, rootName: "Images") { _ in true }
+
+        let localImages = root.appendingPathComponent("LocalImages", isDirectory: true)
+        try fm.createDirectory(at: localImages, withIntermediateDirectories: true)
+        try Data("active".utf8).write(to: localImages.appendingPathComponent("active.heic"))
+        let manifestURL = root.appendingPathComponent("manifest.json")
+
+        _ = try ICloudBackupManager.syncSessionImages(
+            to: backupFolder,
+            using: fm,
+            sourceURL: localImages,
+            manifestURL: manifestURL,
+            referencedImageNames: ["active.heic", "deleted.heic"]
+        )
+        expect(
+            fm.fileExists(atPath: legacyArchiveURL.path),
+            "Legacy Images.zip must be retained while deleted.heic is still referenced by a session"
+        )
+
+        _ = try ICloudBackupManager.syncSessionImages(
+            to: backupFolder,
+            using: fm,
+            sourceURL: localImages,
+            manifestURL: manifestURL,
+            referencedImageNames: nil
+        )
+        expect(
+            fm.fileExists(atPath: legacyArchiveURL.path),
+            "Legacy Images.zip must be retained when session references cannot be read"
+        )
+
+        _ = try ICloudBackupManager.syncSessionImages(
+            to: backupFolder,
+            using: fm,
+            sourceURL: localImages,
+            manifestURL: manifestURL,
+            referencedImageNames: ["active.heic"]
+        )
+        expect(
+            !fm.fileExists(atPath: legacyArchiveURL.path),
+            "Legacy Images.zip must be removed when unmigrated entries are unused by any session"
+        )
+    }
+
+    private static func zipEntryFileNamesReadsCentralDirectoryDirectly() throws {
+        let fm = FileManager.default
+        let root = try makeTempDir("zip-cd-only")
+        defer { try? fm.removeItem(at: root) }
+
+        let source = root.appendingPathComponent("Source", isDirectory: true)
+        try fm.createDirectory(at: source, withIntermediateDirectories: true)
+        try Data(repeating: 0xAB, count: 4 * 1024 * 1024).write(to: source.appendingPathComponent("big.heic"))
+        try Data("small".utf8).write(to: source.appendingPathComponent("small.heic"))
+
+        let archiveURL = root.appendingPathComponent("Images.zip")
+        try ZipArchive.zip(directoryAt: source, to: archiveURL, rootName: "Images") { _ in true }
+
+        let names = try ZipArchive.entryFileNames(in: archiveURL)
+        expect(names == ["big.heic", "small.heic"], "entryFileNames must return both archived filenames")
+
+        let extracted = root.appendingPathComponent("Extracted", isDirectory: true)
+        try ZipArchive.unzip(fileAt: archiveURL, to: extracted)
+        expect(
+            try Data(contentsOf: extracted.appendingPathComponent("Images/big.heic")).count == 4 * 1024 * 1024,
+            "Memory-mapped unzip must still extract large stored entries intact"
         )
     }
 

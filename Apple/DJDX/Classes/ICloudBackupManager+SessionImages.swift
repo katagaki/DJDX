@@ -15,7 +15,8 @@ extension ICloudBackupManager {
         to backupFolder: URL,
         using fileManager: FileManager,
         sourceURL: URL = sessionImagesURL,
-        manifestURL: URL? = imagesManifestURL
+        manifestURL: URL? = imagesManifestURL,
+        referencedImageNames: Set<String>? = CapturedPlay.referencedImageFilenames().map(Set.init)
     ) throws -> Int {
         guard fileManager.fileExists(atPath: sourceURL.path) else { return 0 }
         let destination = backupFolder.appendingPathComponent(imagesFolderName, isDirectory: true)
@@ -59,6 +60,7 @@ extension ICloudBackupManager {
         removeLegacyImagesArchiveIfMigrated(
             in: backupFolder,
             remoteImageNames: remoteNames,
+            referencedImageNames: referencedImageNames,
             using: fileManager
         )
         UserDefaults.standard.removeObject(forKey: imagesManifestKey)
@@ -68,13 +70,17 @@ extension ICloudBackupManager {
     private static func removeLegacyImagesArchiveIfMigrated(
         in backupFolder: URL,
         remoteImageNames: Set<String>,
+        referencedImageNames: Set<String>?,
         using fileManager: FileManager
     ) {
         let legacyArchiveURL = backupFolder.appendingPathComponent(imagesArchiveName)
         guard fileManager.fileExists(atPath: legacyArchiveURL.path),
               isFullyDownloaded(legacyArchiveURL),
-              let legacyNames = try? ZipArchive.entryFileNames(in: legacyArchiveURL),
-              legacyNames.isSubset(of: remoteImageNames) else {
+              let legacyNames = try? ZipArchive.entryFileNames(in: legacyArchiveURL) else {
+            return
+        }
+        let requiredNames = referencedImageNames.map { legacyNames.intersection($0) } ?? legacyNames
+        guard requiredNames.isSubset(of: remoteImageNames) else {
             return
         }
         try? fileManager.removeItem(at: legacyArchiveURL)
