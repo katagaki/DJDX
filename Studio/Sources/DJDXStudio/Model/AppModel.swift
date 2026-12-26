@@ -386,7 +386,6 @@ final class AppModel {
                     success: "\(workspace.title) evaluation model from \(urls.count) images → Outputs/")
     }
 
-    // Write a selection subset in the active workspace's on-disk shape.
     func promoteEvalToProduction() {
         guard let p = paths, hasEvalModel else { return }
         let evalBase = (config.evalModelName as NSString).deletingPathExtension
