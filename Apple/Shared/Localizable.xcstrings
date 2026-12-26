@@ -12821,6 +12821,52 @@
         }
       }
     },
+    "Sessions.Photos.ImportFailed.Message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your connection if the photo is in iCloud, then try again."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真がiCloudにある場合は接続を確認して、もう一度お試しください。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果照片存放在 iCloud，請檢查網路連線後再試一次。"
+          }
+        }
+      }
+    },
+    "Sessions.Photos.ImportFailed.Title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t load the photo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真を読み込めませんでした"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法載入照片"
+          }
+        }
+      }
+    },
     "Sessions.Photos.Save" : {
       "extractionState" : "manual",
       "localizations" : {
