@@ -4590,19 +4590,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Estimated from the flare skill of your top 90 charts."
+            "value" : "The total flare skill of your top 30 charts in each of the three version categories."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "上位90譜面のフレアスキルから算出した推定値です。"
+            "value" : "3つのバージョン区分それぞれの上位30譜面のフレアスキルの合計です。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "根據前 90 個譜面的 FLARE SKILL 估算。"
+            "value" : "三個版本分類中各前 30 個譜面的 FLARE SKILL 總和。"
           }
         }
       }
