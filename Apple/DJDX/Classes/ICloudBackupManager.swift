@@ -126,8 +126,9 @@ enum ICloudBackupManager {
         try await operationCoordinator.run { try await createBackup() }
     }
 
-    static func pruneStorage() async {
-        _ = try? await operationCoordinator.run { await StoragePruner.prune() }
+    @discardableResult
+    static func pruneStorage() async -> StorageReport? {
+        try? await operationCoordinator.run { await StoragePruner.prune() }
     }
 
     static func createBackup() async throws {

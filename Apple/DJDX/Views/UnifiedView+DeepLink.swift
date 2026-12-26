@@ -71,7 +71,7 @@ extension UnifiedView {
 
         case "prune":
             Task {
-                let report = await StoragePruner.prune()
+                guard let report = await ICloudBackupManager.pruneStorage() else { return }
                 storageReport = report
                 isPruneCompleted = true
             }
