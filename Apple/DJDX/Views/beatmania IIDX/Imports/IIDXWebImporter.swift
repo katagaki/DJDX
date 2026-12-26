@@ -8,6 +8,7 @@ struct IIDXWebImporter: View {
     @Binding var isAutoImportFailed: Bool
     @Binding var didImportSucceed: Bool
     @Binding var didWebImportSucceed: Bool
+    @Binding var didTowerImportFail: Bool
     @Binding var autoImportFailedReason: ImportFailedReason?
 
     @State private var loadingState = WebImporterLoadingState()
@@ -18,6 +19,7 @@ struct IIDXWebImporter: View {
         isAutoImportFailed: Binding<Bool>,
         didImportSucceed: Binding<Bool>,
         didWebImportSucceed: Binding<Bool> = .constant(false),
+        didTowerImportFail: Binding<Bool> = .constant(false),
         autoImportFailedReason: Binding<ImportFailedReason?>
     ) {
         self._importToDate = importToDate
@@ -25,6 +27,7 @@ struct IIDXWebImporter: View {
         self._isAutoImportFailed = isAutoImportFailed
         self._didImportSucceed = didImportSucceed
         self._didWebImportSucceed = didWebImportSucceed
+        self._didTowerImportFail = didTowerImportFail
         self._autoImportFailedReason = autoImportFailedReason
     }
 
@@ -35,6 +38,7 @@ struct IIDXWebImporter: View {
             isAutoImportFailed: $isAutoImportFailed,
             didImportSucceed: $didImportSucceed,
             didWebImportSucceed: $didWebImportSucceed,
+            didTowerImportFail: $didTowerImportFail,
             autoImportFailedReason: $autoImportFailedReason,
             loadingState: loadingState
         )
@@ -58,6 +62,7 @@ struct WebViewForImporter: UIViewRepresentable, @preconcurrency UpdateScoreDataD
     @Binding var isAutoImportFailed: Bool
     @Binding var didImportSucceed: Bool
     @Binding var didWebImportSucceed: Bool
+    @Binding var didTowerImportFail: Bool
     @Binding var autoImportFailedReason: ImportFailedReason?
 
     let loadingState: WebImporterLoadingState
@@ -89,7 +94,7 @@ struct WebViewForImporter: UIViewRepresentable, @preconcurrency UpdateScoreDataD
     func updateUIView(_: WKWebView, context _: Context) {
     }
 
-    func importScoreData(using csvString: String, towerData: String? = nil) async {
+    func importScoreData(using csvString: String, towerData: String? = nil, towerFetchFailed: Bool = false) async {
         progressReporter.show(
             title: "Alert.Importing.Title",
             message: "Alert.Importing.Text"
@@ -98,6 +103,7 @@ struct WebViewForImporter: UIViewRepresentable, @preconcurrency UpdateScoreDataD
         let outcome = await IIDXWebImportLogic.executeImport(
             csvString: csvString,
             towerData: towerData,
+            towerFetchFailed: towerFetchFailed,
             importMain: { csv in
                 try await actor.importCSV(
                     csv: csv,
@@ -124,9 +130,10 @@ struct WebViewForImporter: UIViewRepresentable, @preconcurrency UpdateScoreDataD
             }
         )
         switch outcome {
-        case .succeeded:
+        case .succeeded(_, let towerFailed):
             dismiss()
             progressReporter.hide()
+            didTowerImportFail = towerFailed
             didWebImportSucceed = true
             didImportSucceed = true
         case .failed(let reason):
@@ -201,7 +208,12 @@ class CoordinatorForImporter: NSObject, WKNavigationDelegate {
                 }
             } else if urlString.starts(with: self.source.errorPageURL().absoluteString) {
                 webView.layer.opacity = 0.0
-                self.resolveFailure(with: Self.failureReason(forErrorPageURL: urlString))
+                self.handleAction(
+                    IIDXWebImportLogic.towerFailureAction(
+                        reason: Self.failureReason(forErrorPageURL: urlString),
+                        pendingScoreCSV: self.pendingScoreCSV
+                    )
+                )
             } else {
                 webView.layer.opacity = 1.0
             }
@@ -221,21 +233,32 @@ class CoordinatorForImporter: NSObject, WKNavigationDelegate {
             in: .page
         ) { result in
             let value = (try? result.get()) as? String
-            switch IIDXWebImportLogic.extractionAction(
-                value: value,
-                isTowerStyle: isTowerStyle,
-                pendingScoreCSV: self.pendingScoreCSV,
-                supportsTower: self.source.supportsTower
-            ) {
-            case .loadTower(let scoreCSV):
-                self.pendingScoreCSV = scoreCSV
-                self.startExtractionWatchdog()
-                self.loadStyledPage(webView, style: "tower")
-            case .complete(let scoreCSV, let towerCSV):
-                self.resolveSuccess(with: scoreCSV, towerCSV: towerCSV)
-            case .fail(let reason):
-                self.resolveFailure(with: reason)
+            self.handleAction(
+                IIDXWebImportLogic.extractionAction(
+                    value: value,
+                    isTowerStyle: isTowerStyle,
+                    pendingScoreCSV: self.pendingScoreCSV,
+                    supportsTower: self.source.supportsTower
+                ),
+                in: webView
+            )
+        }
+    }
+
+    func handleAction(_ action: IIDXWebImportLogic.ExtractionAction, in webView: WKWebView? = nil) {
+        switch action {
+        case .loadTower(let scoreCSV):
+            guard let webView else {
+                resolveFailure(with: .serverError)
+                return
             }
+            self.pendingScoreCSV = scoreCSV
+            self.startExtractionWatchdog()
+            self.loadStyledPage(webView, style: "tower")
+        case .complete(let scoreCSV, let towerCSV, let towerFailed):
+            self.resolveSuccess(with: scoreCSV, towerCSV: towerCSV, towerFetchFailed: towerFailed)
+        case .fail(let reason):
+            self.resolveFailure(with: reason)
         }
     }
 
@@ -254,7 +277,12 @@ class CoordinatorForImporter: NSObject, WKNavigationDelegate {
         #endif
         if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled { return }
         if nsError.domain == "WebKitErrorDomain" && nsError.code == 102 { return }
-        resolveFailure(with: .serverError)
+        handleAction(
+            IIDXWebImportLogic.towerFailureAction(
+                reason: .serverError,
+                pendingScoreCSV: pendingScoreCSV
+            )
+        )
     }
 
     func webView(_ webView: WKWebView, didCommit _: WKNavigation!) {
@@ -269,11 +297,17 @@ class CoordinatorForImporter: NSObject, WKNavigationDelegate {
         }
     }
 
-    func resolveSuccess(with csvString: String, towerCSV: String? = nil) {
+    func resolveSuccess(with csvString: String, towerCSV: String? = nil, towerFetchFailed: Bool = false) {
         guard !hasResolved else { return }
         hasResolved = true
         watchdog?.cancel()
-        Task { await self.delegate.importScoreData(using: csvString, towerData: towerCSV) }
+        Task {
+            await self.delegate.importScoreData(
+                using: csvString,
+                towerData: towerCSV,
+                towerFetchFailed: towerFetchFailed
+            )
+        }
     }
 
     func resolveFailure(with reason: ImportFailedReason) {
@@ -289,7 +323,13 @@ class CoordinatorForImporter: NSObject, WKNavigationDelegate {
             try? await Task.sleep(for: .seconds(25))
             if Task.isCancelled { return }
             await MainActor.run {
-                self?.resolveFailure(with: .serverError)
+                guard let self else { return }
+                self.handleAction(
+                    IIDXWebImportLogic.towerFailureAction(
+                        reason: .serverError,
+                        pendingScoreCSV: self.pendingScoreCSV
+                    )
+                )
             }
         }
     }
@@ -304,6 +344,6 @@ class CoordinatorForImporter: NSObject, WKNavigationDelegate {
 }
 
 protocol UpdateScoreDataDelegate: Sendable {
-    func importScoreData(using newScoreData: String, towerData: String?) async
+    func importScoreData(using newScoreData: String, towerData: String?, towerFetchFailed: Bool) async
     func stopProcessing(with reason: ImportFailedReason)
 }

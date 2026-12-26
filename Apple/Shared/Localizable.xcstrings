@@ -2248,6 +2248,52 @@
         }
       }
     },
+    "Alert.Import.TowerError.Subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your scores were saved, but IIDX Tower data could not be imported."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スコアは保存されましたが、IIDXタワーのデータをインポートできませんでした。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分數已儲存，但無法匯入 IIDX Tower 資料。"
+          }
+        }
+      }
+    },
+    "Alert.Import.TowerError.Title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IIDX Tower Import Failed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IIDXタワーがインポートできませんでした"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法匯入 IIDX Tower"
+          }
+        }
+      }
+    },
     "Alert.Importing.Text" : {
       "extractionState" : "manual",
       "localizations" : {
