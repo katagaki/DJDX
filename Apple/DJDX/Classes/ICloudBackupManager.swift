@@ -273,6 +273,7 @@ enum ICloudBackupManager {
         let restoredManifest = try await stageSessionImages(
             from: backupFolder,
             to: restoreRootURL,
+            existingContainerURL: containerURL,
             using: fileManager,
             ensureDownloaded: ensureDownloaded
         )
@@ -282,6 +283,12 @@ enum ICloudBackupManager {
             from: restoreRootURL,
             to: containerURL,
             using: fileManager
+        )
+        try fileManager.createDirectory(
+            at: containerURL
+                .appendingPathComponent("Sessions", isDirectory: true)
+                .appendingPathComponent(imagesFolderName, isDirectory: true),
+            withIntermediateDirectories: true
         )
         saveImagesManifest(restoredManifest, to: manifestURL)
     }

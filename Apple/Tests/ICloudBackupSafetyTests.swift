@@ -127,6 +127,7 @@ struct ICloudBackupSafetyTests {
         try killAtEverySwapStepRecoversCleanlyAndIdempotently()
         try killAtEveryRecoveryStepRecoversCleanlyAndIdempotently()
         try await restoreMergesLegacyAndPerFileSessionImages()
+        try await restoreWithoutPhotosKeepsLocalPhotosAndEnsuresDirectoryExists()
         print("iCloud backup safety tests passed")
     }
 
@@ -596,6 +597,65 @@ struct ICloudBackupSafetyTests {
         expect(try String(contentsOf: restoredImages.appendingPathComponent("new.jpg"), encoding: .utf8) == "new-only", "New image must be restored")
         let manifest = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: manifestURL))
         expect(Set(manifest.keys) == ["legacy.jpg", "shared.jpg", "new.jpg"], "Restored manifest must track all restored images")
+    }
+
+    private static func restoreWithoutPhotosKeepsLocalPhotosAndEnsuresDirectoryExists() async throws {
+        let fm = FileManager.default
+        let root = try makeTempDir("restore-no-photos")
+        defer { try? fm.removeItem(at: root) }
+
+        let container = root.appendingPathComponent("Container", isDirectory: true)
+        let localImages = container.appendingPathComponent("Sessions/Images", isDirectory: true)
+        try fm.createDirectory(at: localImages, withIntermediateDirectories: true)
+        try Data("old-db".utf8).write(to: container.appendingPathComponent("PlayData.db"))
+        try Data("local-photo".utf8).write(to: localImages.appendingPathComponent("local.heic"))
+
+        let backupDataSource = root.appendingPathComponent("DataSource", isDirectory: true)
+        try fm.createDirectory(
+            at: backupDataSource.appendingPathComponent("Sessions", isDirectory: true),
+            withIntermediateDirectories: true
+        )
+        try Data("new-db".utf8).write(to: backupDataSource.appendingPathComponent("PlayData.db"))
+
+        let backupFolder = root.appendingPathComponent("Backup", isDirectory: true)
+        try fm.createDirectory(at: backupFolder, withIntermediateDirectories: true)
+        try ZipArchive.zip(
+            directoryAt: backupDataSource,
+            to: backupFolder.appendingPathComponent(ICloudBackupManager.dataArchiveName),
+            rootName: ICloudBackupManager.archiveRootName
+        ) { _ in true }
+
+        let manifestURL = root.appendingPathComponent("manifest.json")
+        try await ICloudBackupManager.restore(
+            from: backupFolder,
+            to: container,
+            manifestURL: manifestURL,
+            using: fm,
+            ensureDownloaded: { _, _ in true }
+        )
+
+        expect(try String(contentsOf: container.appendingPathComponent("PlayData.db"), encoding: .utf8) == "new-db", "PlayData.db must be restored")
+        expect(fm.fileExists(atPath: localImages.path), "Sessions/Images directory must exist after photo-free restore")
+        expect(
+            try String(contentsOf: localImages.appendingPathComponent("local.heic"), encoding: .utf8) == "local-photo",
+            "Local photo must remain intact when restoring a backup without photos"
+        )
+
+        let freshContainer = root.appendingPathComponent("FreshContainer", isDirectory: true)
+        try fm.createDirectory(at: freshContainer, withIntermediateDirectories: true)
+        try await ICloudBackupManager.restore(
+            from: backupFolder,
+            to: freshContainer,
+            manifestURL: root.appendingPathComponent("manifest-fresh.json"),
+            using: fm,
+            ensureDownloaded: { _, _ in true }
+        )
+        let freshImages = freshContainer.appendingPathComponent("Sessions/Images", isDirectory: true)
+        var isDir: ObjCBool = false
+        expect(
+            fm.fileExists(atPath: freshImages.path, isDirectory: &isDir) && isDir.boolValue,
+            "Sessions/Images directory must be created even when neither device nor backup had photos"
+        )
     }
 
     private static func expect(_ condition: Bool, _ message: String) {

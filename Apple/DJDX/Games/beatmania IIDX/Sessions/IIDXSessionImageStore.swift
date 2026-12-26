@@ -46,6 +46,7 @@ final class IIDXSessionImageStore: @unchecked Sendable {
         let filename = Self.filename(for: id)
         let encoded = Self.encode(imageData) ?? imageData
         do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try encoded.write(to: url(for: filename), options: .atomic)
             clearInFlight(filename: filename)
             return filename
@@ -60,6 +61,7 @@ final class IIDXSessionImageStore: @unchecked Sendable {
         let filename = Self.filename(for: id)
         guard let encoded = Self.encode(image) ?? fallbackData else { return nil }
         do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try encoded.write(to: url(for: filename), options: .atomic)
             clearInFlight(filename: filename)
             return filename
