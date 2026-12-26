@@ -122,9 +122,9 @@ struct PolarisChordAnalyticsView: View {
                                           seed: cardOrder.firstIndex(of: cardType) ?? 0) {
                                 toggleCard(cardType)
                             }
-                            .polarisChordCardDraggable(cardType, editing: isEditing,
-                                                       draggedCard: $draggedCard, cardOrder: $cardOrder,
-                                                       onReorder: saveCardOrder)
+                            .sectionedCardDraggable(cardType, editing: isEditing,
+                                                    draggedCard: $draggedCard, cardOrder: $cardOrder,
+                                                    onReorder: saveCardOrder)
                     }
                     .padding(.horizontal)
                 }
@@ -159,9 +159,9 @@ struct PolarisChordAnalyticsView: View {
                                                   seed: cardOrder.firstIndex(of: cardType) ?? 0) {
                                         toggleCard(cardType)
                                     }
-                                    .polarisChordCardDraggable(cardType, editing: isEditing,
-                                                               draggedCard: $draggedCard, cardOrder: $cardOrder,
-                                                               onReorder: saveCardOrder)
+                                    .sectionedCardDraggable(cardType, editing: isEditing,
+                                                            draggedCard: $draggedCard, cardOrder: $cardOrder,
+                                                            onReorder: saveCardOrder)
                             }
                         }
                         .padding(.horizontal)

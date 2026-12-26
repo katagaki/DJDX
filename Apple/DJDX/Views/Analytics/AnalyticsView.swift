@@ -157,13 +157,13 @@ struct AnalyticsView: View {
                 AnalyticsCardView(cardType: cardType, showsHeader: false) {
                     Group {
                         if cardType == .towerRecent {
-                            TowerBarChart(entries: model.towerChartEntries, usesDateAxis: false)
+                            TowerBarChart(entries: model.towerEntries.recentChartEntries, usesDateAxis: false)
                                 .chartXAxis(.hidden)
                                 .chartYAxis(.hidden)
                         } else {
                             TowerTotalsChart(
-                                totalKeyCount: model.towerTotalKeyCount,
-                                totalScratchCount: model.towerTotalScratchCount,
+                                totalKeyCount: model.towerEntries.totalKeyCount,
+                                totalScratchCount: model.towerEntries.totalScratchCount,
                                 showsAnnotations: !model.towerEntries.isEmpty
                             )
                             .chartXAxis(.hidden)

@@ -8,35 +8,18 @@ struct TowerDetailContainer: View {
 
     let fetcher = IIDXReader()
 
-    var chartEntries: [IIDXTowerEntry] {
-        let thirtyDaysAgo = Calendar.current.date(byAdding: .day, value: -30, to: .now)!
-        let recentEntries = towerEntries.prefix(while: { $0.playDate >= thirtyDaysAgo })
-        if recentEntries.count >= 5 {
-            return Array(recentEntries).reversed()
-        }
-        return Array(towerEntries.prefix(5)).reversed()
-    }
-
-    var totalKeyCount: Int {
-        towerEntries.reduce(0) { $0 + $1.keyCount } / 100
-    }
-
-    var totalScratchCount: Int {
-        towerEntries.reduce(0) { $0 + $1.scratchCount } / 100
-    }
-
     var body: some View {
         Group {
             switch path {
             case .recent:
                 TowerDetailView(title: "Tower.ChartMode.Recent", entries: towerEntries) {
-                    TowerBarChart(entries: chartEntries)
+                    TowerBarChart(entries: towerEntries.recentChartEntries)
                 }
             case .totals:
                 TowerDetailView(title: "Shared.IIDX.Tower", entries: towerEntries) {
                     TowerTotalsChart(
-                        totalKeyCount: totalKeyCount,
-                        totalScratchCount: totalScratchCount
+                        totalKeyCount: towerEntries.totalKeyCount,
+                        totalScratchCount: towerEntries.totalScratchCount
                     )
                 }
             }

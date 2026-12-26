@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum PolarisChordAnalyticsCard: String, Codable, Hashable, CaseIterable {
+enum PolarisChordAnalyticsCard: String, Codable, Hashable, CaseIterable, SectionedAnalyticsCard {
     case clearBreakdown
     case gradeBreakdown
     case newHighScores
@@ -72,69 +72,5 @@ enum PolarisChordAnalyticsCard: String, Codable, Hashable, CaseIterable {
             if let grade { return Text(verbatim: grade) }
             return Text(verbatim: "")
         }
-    }
-}
-
-extension View {
-    @ViewBuilder
-    func polarisChordCardDraggable(
-        _ cardType: PolarisChordAnalyticsCard,
-        editing: Bool,
-        draggedCard: Binding<PolarisChordAnalyticsCard?>,
-        cardOrder: Binding<[PolarisChordAnalyticsCard]>,
-        onReorder: @escaping () -> Void
-    ) -> some View {
-        if editing {
-            self
-                .opacity(draggedCard.wrappedValue == cardType ? 0.4 : 1.0)
-                .onDrag {
-                    draggedCard.wrappedValue = cardType
-                    return NSItemProvider(object: cardType.rawValue as NSString)
-                }
-                .onDrop(of: [.text], delegate: PolarisChordCardReorderDropDelegate(
-                    target: cardType,
-                    cards: cardOrder,
-                    draggedCard: draggedCard,
-                    onReorder: onReorder
-                ))
-        } else {
-            self
-        }
-    }
-}
-
-struct PolarisChordCardReorderDropDelegate: DropDelegate {
-    let target: PolarisChordAnalyticsCard
-    @Binding var cards: [PolarisChordAnalyticsCard]
-    @Binding var draggedCard: PolarisChordAnalyticsCard?
-    let onReorder: () -> Void
-
-    func dropUpdated(info _: DropInfo) -> DropProposal? {
-        DropProposal(operation: .move)
-    }
-
-    func performDrop(info _: DropInfo) -> Bool {
-        draggedCard = nil
-        onReorder()
-        return true
-    }
-
-    func dropEntered(info _: DropInfo) {
-        guard let draggedCard, draggedCard != target else { return }
-        // Only reorder within the same section so cards can't jump between sections.
-        guard draggedCard.section == target.section else { return }
-        guard let fromIndex = cards.firstIndex(of: draggedCard),
-              let toIndex = cards.firstIndex(of: target) else { return }
-
-        withAnimation(.snappy(duration: 0.3)) {
-            cards.move(
-                fromOffsets: IndexSet(integer: fromIndex),
-                toOffset: toIndex > fromIndex ? toIndex + 1 : toIndex
-            )
-        }
-    }
-
-    func dropExited(info _: DropInfo) {
-        // No cleanup needed when a drag leaves this target
     }
 }

@@ -124,9 +124,9 @@ struct SDVXAnalyticsView: View {
                                           seed: cardOrder.firstIndex(of: cardType) ?? 0) {
                                 toggleCard(cardType)
                             }
-                            .sdvxCardDraggable(cardType, editing: isEditing,
-                                               draggedCard: $draggedCard, cardOrder: $cardOrder,
-                                               onReorder: saveCardOrder)
+                            .sectionedCardDraggable(cardType, editing: isEditing,
+                                                    draggedCard: $draggedCard, cardOrder: $cardOrder,
+                                                    onReorder: saveCardOrder)
                     }
                     .padding(.horizontal)
                 }
@@ -161,9 +161,9 @@ struct SDVXAnalyticsView: View {
                                                   seed: cardOrder.firstIndex(of: cardType) ?? 0) {
                                         toggleCard(cardType)
                                     }
-                                    .sdvxCardDraggable(cardType, editing: isEditing,
-                                                       draggedCard: $draggedCard, cardOrder: $cardOrder,
-                                                       onReorder: saveCardOrder)
+                                    .sectionedCardDraggable(cardType, editing: isEditing,
+                                                            draggedCard: $draggedCard, cardOrder: $cardOrder,
+                                                            onReorder: saveCardOrder)
                             }
                         }
                         .padding(.horizontal)

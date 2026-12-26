@@ -12,7 +12,9 @@ struct PolarisChordAnalyticsDestinationView: View {
         Group {
             switch path {
             case .clearBreakdownDetail:
-                PolarisChordClearBreakdownDetailView(clearTypePerLevel: model.clearTypePerLevel)
+                ClearBreakdownDetailView(clearTypePerLevel: model.clearTypePerLevel,
+                                         order: PolarisChordClearType.sortedStringsWithoutNoPlay,
+                                         color: { PolarisChordClearType(rawValue: $0)?.color ?? .gray })
                     .navigationTitle("Analytics.PolarisChord.ClearBreakdown")
                     .navigationTransition(.zoom(sourceID: "PolarisChord.clearBreakdown", in: namespace))
             case .gradeBreakdownDetail:
@@ -26,36 +28,19 @@ struct PolarisChordAnalyticsDestinationView: View {
             case .newClearsDetail(let clearType):
                 PolarisChordNewClearsDetailView(newClears: model.newClears[clearType] ?? [])
                     .navigationTitle(Text(verbatim: clearType))
-                    .navigationTransition(.zoom(
-                        sourceID: transitionID(forClearType: clearType), in: namespace
-                    ))
+                    .navigationTransition(.zoom(sourceID: transitionID, in: namespace))
             case .newGradesDetail(let grade):
                 PolarisChordNewGradesDetailView(newGrades: model.newGrades[grade] ?? [])
                     .navigationTitle(Text(verbatim: grade))
-                    .navigationTransition(.zoom(sourceID: transitionID(forGrade: grade), in: namespace))
+                    .navigationTransition(.zoom(sourceID: transitionID, in: namespace))
             }
         }
         .appBackgroundGradient()
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    func transitionID(forClearType clearType: String) -> String {
-        switch PolarisChordClearType(rawValue: clearType) {
-        case .success: return "PolarisChord.newClearSuccess"
-        case .fullCombo: return "PolarisChord.newClearFullCombo"
-        case .allPerfect: return "PolarisChord.newClearAllPerfect"
-        default: return "PolarisChord.newClears"
-        }
-    }
-
-    func transitionID(forGrade grade: String) -> String {
-        switch PolarisChordGrade(rawValue: grade) {
-        case .sssPlus: return "PolarisChord.newGradeSSSPlus"
-        case .sss: return "PolarisChord.newGradeSSS"
-        case .ss: return "PolarisChord.newGradeSS"
-        case .s: return "PolarisChord.newGradeS"
-        default: return "PolarisChord.newGrades"
-        }
+    private var transitionID: String {
+        PolarisChordAnalyticsCard.allCases.first { $0.destination == path }?.transitionID ?? ""
     }
 }
 
@@ -93,75 +78,6 @@ private struct PolarisChordGradeText: View {
 }
 
 // MARK: - Overview expansion detail views
-
-struct PolarisChordClearBreakdownDetailView: View {
-    let clearTypePerLevel: [Int: OrderedDictionary<String, Int>]
-
-    var populatedLevels: [Int] {
-        clearTypePerLevel.filter { _, counts in
-            counts.values.contains(where: { $0 > 0 })
-        }.keys.sorted()
-    }
-
-    var body: some View {
-        List {
-            if populatedLevels.isEmpty {
-                Text("Analytics.NoData")
-                    .foregroundStyle(.secondary)
-                    .listRowBackground(Color.clear)
-            } else {
-                Section {
-                    ForEach(populatedLevels, id: \.self) { level in
-                        PolarisChordClearTypeLevelRow(counts: clearTypePerLevel[level] ?? [:], level: level)
-                            .listRowBackground(Color.clear)
-                    }
-                } header: {
-                    Text("Shared.Level")
-                        .sectionListHeader()
-                }
-            }
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-    }
-}
-
-struct PolarisChordClearTypeLevelRow: View {
-    let counts: OrderedDictionary<String, Int>
-    let level: Int
-
-    var total: Int { counts.values.reduce(0, +) }
-
-    var segments: [(type: String, count: Int)] {
-        PolarisChordClearType.sortedStringsWithoutNoPlay.compactMap { type in
-            let count = counts[type] ?? 0
-            return count > 0 ? (type, count) : nil
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6.0) {
-            HStack {
-                LevelNumberBadge(level: String(level))
-                Spacer()
-                Text("Shared.SongCount.\(total)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-            GeometryReader { geometry in
-                HStack(spacing: 0.0) {
-                    ForEach(segments, id: \.type) { segment in
-                        (PolarisChordClearType(rawValue: segment.type)?.color ?? .gray)
-                            .frame(width: geometry.size.width * CGFloat(segment.count) / CGFloat(max(total, 1)))
-                    }
-                }
-            }
-            .frame(height: 16.0)
-        }
-        .padding(.vertical, 4.0)
-    }
-}
 
 struct PolarisChordGradeBreakdownDetailView: View {
     @Environment(\.colorScheme) private var colorScheme

@@ -31,8 +31,18 @@ struct ClearTypeOverviewListView: View {
             }
             Section {
                 ForEach(populatedDifficulties, id: \.self) { difficulty in
-                    ClearTypeLevelRow(counts: graphData[difficulty] ?? [:], difficulty: difficulty)
-                        .listRowBackground(Color.clear)
+                    ClearTypeLevelRow(
+                        counts: graphData[difficulty] ?? [:],
+                        level: difficulty,
+                        order: IIDXClearType.sortedStringsWithoutNoPlay
+                    ) { clearType in
+                        if clearType == IIDXClearType.fullComboClear.rawValue {
+                            FullComboRainbowFill()
+                        } else {
+                            IIDXClearType.color(for: clearType)
+                        }
+                    }
+                    .listRowBackground(Color.clear)
                 }
             } header: {
                 Text("Shared.Level")
@@ -50,51 +60,5 @@ struct ClearTypeOverviewListView: View {
                 ) { "LEVEL \($0)" }
             }
         }
-    }
-}
-
-
-struct ClearTypeLevelRow: View {
-    let counts: OrderedDictionary<String, Int>
-    let difficulty: Int
-
-    var total: Int {
-        counts.values.reduce(0, +)
-    }
-
-    var segments: [(type: String, count: Int)] {
-        IIDXClearType.sortedStringsWithoutNoPlay.compactMap { type in
-            let count = counts[type] ?? 0
-            return count > 0 ? (type, count) : nil
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6.0) {
-            HStack {
-                LevelNumberBadge(level: String(difficulty))
-                Spacer()
-                Text("Shared.SongCount.\(total)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-            GeometryReader { geometry in
-                HStack(spacing: 0.0) {
-                    ForEach(segments, id: \.type) { segment in
-                        Group {
-                            if segment.type == IIDXClearType.fullComboClear.rawValue {
-                                FullComboRainbowFill()
-                            } else {
-                                IIDXClearType.color(for: segment.type)
-                            }
-                        }
-                        .frame(width: geometry.size.width * CGFloat(segment.count) / CGFloat(max(total, 1)))
-                    }
-                }
-            }
-            .frame(height: 16.0)
-        }
-        .padding(.vertical, 4.0)
     }
 }

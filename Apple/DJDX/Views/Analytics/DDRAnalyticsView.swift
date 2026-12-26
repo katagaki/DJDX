@@ -112,9 +112,9 @@ struct DDRAnalyticsView: View {
                                           seed: cardOrder.firstIndex(of: cardType) ?? 0) {
                                 toggleCard(cardType)
                             }
-                            .ddrCardDraggable(cardType, editing: isEditing,
-                                              draggedCard: $draggedCard, cardOrder: $cardOrder,
-                                              onReorder: saveCardOrder)
+                            .sectionedCardDraggable(cardType, editing: isEditing,
+                                                    draggedCard: $draggedCard, cardOrder: $cardOrder,
+                                                    onReorder: saveCardOrder)
                     }
                     .padding(.horizontal)
                 }

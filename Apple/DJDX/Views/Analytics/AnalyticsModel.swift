@@ -43,23 +43,6 @@ final class AnalyticsModel {
     let difficulties: [Int] = Array(1...12)
     @ObservationIgnored private var reloadID = UUID()
 
-    var towerChartEntries: [IIDXTowerEntry] {
-        let thirtyDaysAgo = Calendar.current.date(byAdding: .day, value: -30, to: .now)!
-        let recentEntries = towerEntries.prefix(while: { $0.playDate >= thirtyDaysAgo })
-        if recentEntries.count >= 5 {
-            return Array(recentEntries).reversed()
-        }
-        return Array(towerEntries.prefix(5)).reversed()
-    }
-
-    var towerTotalKeyCount: Int {
-        towerEntries.reduce(0) { $0 + $1.keyCount } / 100
-    }
-
-    var towerTotalScratchCount: Int {
-        towerEntries.reduce(0) { $0 + $1.scratchCount } / 100
-    }
-
     typealias NewEntrySet = (
         clears: [String: [NewClearEntry]],
         highScores: [NewHighScoreEntry],
