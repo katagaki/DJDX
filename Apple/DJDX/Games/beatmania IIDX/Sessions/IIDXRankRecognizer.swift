@@ -40,18 +40,16 @@ enum IIDXRankRecognizer {
 
     private static func run(vnModel: VNCoreMLModel, image: CGImage) async throws -> Prediction? {
         try await withCheckedThrowingContinuation { continuation in
-            let request = VNCoreMLRequest(model: vnModel) { request, error in
-                if let error { continuation.resume(throwing: error); return }
-                guard let top = (request.results as? [VNClassificationObservation])?.first else {
-                    continuation.resume(returning: nil); return
-                }
-                continuation.resume(returning: Prediction(identifier: top.identifier, confidence: top.confidence))
-            }
+            let request = VNCoreMLRequest(model: vnModel)
             request.imageCropAndScaleOption = .centerCrop
             let handler = VNImageRequestHandler(cgImage: image, orientation: .up, options: [:])
             DispatchQueue.global(qos: .userInitiated).async {
                 do {
                     try handler.perform([request])
+                    let top = (request.results as? [VNClassificationObservation])?.first
+                    continuation.resume(returning: top.map {
+                        Prediction(identifier: $0.identifier, confidence: $0.confidence)
+                    })
                 } catch {
                     continuation.resume(throwing: error)
                 }
