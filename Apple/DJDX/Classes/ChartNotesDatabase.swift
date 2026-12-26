@@ -56,17 +56,16 @@ final class ChartNotesDatabase: Sendable {
         )
     }
 
-    func save(_ note: ChartNote) {
-        guard let database = try? Connection.tracked(databasePath) else { return }
+    func save(_ note: ChartNote) -> Bool {
+        guard let database = try? Connection.tracked(databasePath) else { return false }
         database.busyTimeout = 5.0
         let row = Self.noteTable.filter(
             Self.nGame == note.game.rawValue && Self.nTitle == note.title && Self.nChart == note.chart
         )
         if note.isEmpty {
-            _ = try? database.run(row.delete())
-            return
+            return (try? database.run(row.delete())) != nil
         }
-        _ = try? database.run(Self.noteTable.insert(or: .replace,
+        return (try? database.run(Self.noteTable.insert(or: .replace,
             Self.nGame <- note.game.rawValue,
             Self.nTitle <- note.title,
             Self.nChart <- note.chart,
@@ -75,6 +74,6 @@ final class ChartNotesDatabase: Sendable {
             Self.nLaneCover <- note.laneCover,
             Self.nJudgmentOffset <- note.judgmentOffset,
             Self.nUpdatedAt <- Date.now.timeIntervalSince1970
-        ))
+        ))) != nil
     }
 }
