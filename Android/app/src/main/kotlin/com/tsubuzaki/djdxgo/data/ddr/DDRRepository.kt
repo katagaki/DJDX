@@ -35,12 +35,10 @@ class DDRRepository(
         val rows = runCatching {
             json.decodeFromString<List<DDRScrapedRow>>(payload)
         }.getOrElse { return 0 }
-        if (rows.isEmpty()) return 0
-        val groupID = prepareImportGroup(importDate)
         val records = rows.mapNotNull { row ->
             if (row.songIndex.isEmpty() || row.title.isEmpty()) return@mapNotNull null
             DDRSongRecord(
-                importGroupID = groupID,
+                importGroupID = "",
                 songIndex = row.songIndex,
                 title = row.title,
                 style = DDRPlayStyle.fromValue(row.style).value,
@@ -53,7 +51,9 @@ class DDRRepository(
                 jacketPath = row.jacket
             )
         }
-        dao.insertSongRecords(records)
+        if (records.isEmpty()) return 0
+        val groupID = prepareImportGroup(importDate)
+        dao.insertSongRecords(records.map { it.copy(importGroupID = groupID) })
         return records.size
     }
 

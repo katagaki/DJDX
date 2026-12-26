@@ -14,11 +14,10 @@ class IIDXRepository(private val dao: IIDXDao) {
     private val towerDateFormatter = DateTimeFormatter.ofPattern("yyyy/MM/dd")
 
     suspend fun importCSV(csv: String, importDate: Long, playType: IIDXPlayType): Int {
-        val rows = Csv.keyedRows(csv)
-        if (rows.isEmpty()) return 0
+        val records = Csv.keyedRows(csv).mapNotNull { row -> songRecord(row, playType) }
+        if (records.isEmpty()) return 0
         val groupID = prepareImportGroup(importDate, playType)
-        val records = rows.mapNotNull { row -> songRecord(row, groupID, playType) }
-        dao.insertSongRecords(records)
+        dao.insertSongRecords(records.map { it.copy(importGroupID = groupID) })
         return records.size
     }
 
@@ -39,9 +38,17 @@ class IIDXRepository(private val dao: IIDXDao) {
                 scratchCount = row["スクラッチ"]?.toIntOrNull() ?: 0
             )
         }
+        if (entries.isEmpty()) return 0
         dao.deleteAllTowerEntries()
         dao.insertTowerEntries(entries)
         return entries.size
+    }
+
+    suspend fun hasScores(date: Long, playType: IIDXPlayType): Boolean {
+        val bucket = dayBucket(date)
+        val group = dao.importGroup(IIDXVersionInfo.NUMBER, bucket.startOfDay, bucket.startOfNextDay)
+            ?: return false
+        return dao.songRecords(group.id, playType.value).isNotEmpty()
     }
 
     private suspend fun prepareImportGroup(importDate: Long, playType: IIDXPlayType): String {
@@ -62,7 +69,6 @@ class IIDXRepository(private val dao: IIDXDao) {
 
     private fun songRecord(
         row: Map<String, String>,
-        groupID: String,
         playType: IIDXPlayType
     ): IIDXSongRecord? {
         val title = row["タイトル"] ?: return null
@@ -89,7 +95,7 @@ class IIDXRepository(private val dao: IIDXDao) {
         }
 
         return IIDXSongRecord(
-            importGroupID = groupID,
+            importGroupID = "",
             version = row["バージョン"] ?: "",
             title = title,
             genre = row["ジャンル"] ?: "",

@@ -9,14 +9,11 @@ class SDVXRepository(private val dao: SDVXDao) {
     suspend fun importCSV(csv: String, importDate: Long, version: SDVXVersion): Int {
         val content = csv.removePrefix("﻿")
         if (!content.contains("楽曲名")) return 0
-        val rows = Csv.keyedRows(content)
-        if (rows.isEmpty()) return 0
-        val groupID = prepareImportGroup(importDate, version)
-        val records = rows.mapNotNull { row ->
+        val records = Csv.keyedRows(content).mapNotNull { row ->
             val title = row["楽曲名"] ?: return@mapNotNull null
             if (title.isEmpty()) return@mapNotNull null
             SDVXSongRecord(
-                importGroupID = groupID,
+                importGroupID = "",
                 title = title,
                 difficulty = row["難易度"] ?: "",
                 level = row["楽曲レベル"] ?: "",
@@ -30,8 +27,16 @@ class SDVXRepository(private val dao: SDVXDao) {
                 perfectCount = row["PERFECT"]?.toIntOrNull() ?: 0
             )
         }
-        dao.insertSongRecords(records)
+        if (records.isEmpty()) return 0
+        val groupID = prepareImportGroup(importDate, version)
+        dao.insertSongRecords(records.map { it.copy(importGroupID = groupID) })
         return records.size
+    }
+
+    suspend fun hasScores(date: Long): Boolean {
+        val bucket = dayBucket(date)
+        val group = dao.importGroup(bucket.startOfDay, bucket.startOfNextDay) ?: return false
+        return dao.songRecords(group.id).isNotEmpty()
     }
 
     private suspend fun prepareImportGroup(importDate: Long, version: SDVXVersion): String {

@@ -27,13 +27,11 @@ class PolarisChordRepository(private val dao: PolarisChordDao) {
         val rows = runCatching {
             json.decodeFromString<List<PolarisChordScrapedRow>>(payload)
         }.getOrElse { return 0 }
-        if (rows.isEmpty()) return 0
-        val groupID = prepareImportGroup(importDate)
         val records = rows.mapNotNull { row ->
             if (row.title.isEmpty()) return@mapNotNull null
             val rate = row.rate.intOrZero()
             PolarisChordSongRecord(
-                importGroupID = groupID,
+                importGroupID = "",
                 title = row.title,
                 musicID = row.musicID,
                 category = row.category,
@@ -49,7 +47,9 @@ class PolarisChordRepository(private val dao: PolarisChordDao) {
                 grade = PolarisChordGrade.forAchievementRate(rate).value
             )
         }
-        dao.insertSongRecords(records)
+        if (records.isEmpty()) return 0
+        val groupID = prepareImportGroup(importDate)
+        dao.insertSongRecords(records.map { it.copy(importGroupID = groupID) })
         return records.size
     }
 

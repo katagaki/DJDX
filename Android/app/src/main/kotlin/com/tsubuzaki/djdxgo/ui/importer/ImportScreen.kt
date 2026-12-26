@@ -136,6 +136,17 @@ fun ImportScreen(container: AppContainer, game: Game, onDismiss: () -> Unit) {
 
     val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
 
+    suspend fun finishImport(importedCount: Int, importDate: Long) {
+        if (importedCount > 0) container.notifyImportCompleted()
+        withContext(Dispatchers.Main) {
+            importState = if (importedCount > 0) {
+                ImportState.Succeeded(importDate)
+            } else {
+                ImportState.Failed(ImportFailedReason.NO_PLAY_DATA)
+            }
+        }
+    }
+
     val csvLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
@@ -144,6 +155,7 @@ fun ImportScreen(container: AppContainer, game: Game, onDismiss: () -> Unit) {
         importState = ImportState.Importing
         scope.launch(Dispatchers.IO) {
             var lastImportDate = defaultImportDate
+            var importedCount = 0
             uris.forEach { uri ->
                 val content = runCatching {
                     context.contentResolver.openInputStream(uri)
@@ -155,8 +167,7 @@ fun ImportScreen(container: AppContainer, game: Game, onDismiss: () -> Unit) {
                 } else {
                     defaultImportDate
                 }
-                lastImportDate = importDate
-                when (game) {
+                val count = when (game) {
                     Game.IIDX_ARCADE -> container.iidxRepository.importCSV(
                         content,
                         importDate,
@@ -167,13 +178,12 @@ fun ImportScreen(container: AppContainer, game: Game, onDismiss: () -> Unit) {
                         defaultImportDate,
                         sdvxVersion
                     )
-                    else -> Unit
+                    else -> 0
                 }
+                if (count > 0) lastImportDate = importDate
+                importedCount += count
             }
-            container.notifyImportCompleted()
-            withContext(Dispatchers.Main) {
-                importState = ImportState.Succeeded(lastImportDate)
-            }
+            finishImport(importedCount, lastImportDate)
         }
     }
 
@@ -184,22 +194,24 @@ fun ImportScreen(container: AppContainer, game: Game, onDismiss: () -> Unit) {
         scope.launch(Dispatchers.IO) {
             val content = runCatching {
                 context.assets.open(sampleFile).bufferedReader(Charsets.UTF_8).use { it.readText() }
-            }.getOrNull()
-            if (content != null) {
-                if (game == Game.SOUND_VOLTEX) {
-                    container.sdvxRepository.importCSV(content, importDate, sdvxVersion)
-                } else {
-                    container.iidxRepository.importCSV(content, importDate, IIDXPlayType.SINGLE)
-                }
-                container.notifyImportCompleted()
+            }.getOrNull().orEmpty()
+            val hasScores = if (game == Game.SOUND_VOLTEX) {
+                container.sdvxRepository.hasScores(importDate)
+            } else {
+                container.iidxRepository.hasScores(importDate, IIDXPlayType.SINGLE)
             }
-            withContext(Dispatchers.Main) {
-                importState = if (content != null) {
-                    ImportState.Succeeded(importDate)
-                } else {
-                    ImportState.Failed(ImportFailedReason.SERVER_ERROR)
+            if (hasScores) {
+                withContext(Dispatchers.Main) {
+                    importState = ImportState.Failed(ImportFailedReason.SCORES_ALREADY_IMPORTED)
                 }
+                return@launch
             }
+            val count = if (game == Game.SOUND_VOLTEX) {
+                container.sdvxRepository.importCSV(content, importDate, sdvxVersion)
+            } else {
+                container.iidxRepository.importCSV(content, importDate, IIDXPlayType.SINGLE)
+            }
+            finishImport(count, importDate)
         }
     }
 
@@ -214,16 +226,16 @@ fun ImportScreen(container: AppContainer, game: Game, onDismiss: () -> Unit) {
                     importState = ImportState.Importing
                     val importDate = importDateEpochSeconds(selectedDate)
                     scope.launch(Dispatchers.IO) {
-                        when (game) {
+                        val count = when (game) {
                             Game.IIDX_ARCADE -> {
+                                result.towerPayload?.let {
+                                    container.iidxRepository.importTowerCSV(it)
+                                }
                                 container.iidxRepository.importCSV(
                                     result.payload,
                                     importDate,
                                     pending.playType ?: IIDXPlayType.SINGLE
                                 )
-                                result.towerPayload?.let {
-                                    container.iidxRepository.importTowerCSV(it)
-                                }
                             }
                             Game.SOUND_VOLTEX -> container.sdvxRepository.importCSV(
                                 result.payload, importDate, sdvxVersion
@@ -235,10 +247,7 @@ fun ImportScreen(container: AppContainer, game: Game, onDismiss: () -> Unit) {
                                 result.payload, importDate
                             )
                         }
-                        container.notifyImportCompleted()
-                        withContext(Dispatchers.Main) {
-                            importState = ImportState.Succeeded(importDate)
-                        }
+                        finishImport(count, importDate)
                     }
                 }
             }
@@ -561,6 +570,7 @@ private fun ImportFailedReason.messageResource(): Int = when (this) {
     ImportFailedReason.NO_PLAY_DATA -> R.string.import_error_no_play_data
     ImportFailedReason.SERVER_ERROR -> R.string.import_error_server
     ImportFailedReason.MAINTENANCE -> R.string.import_error_maintenance
+    ImportFailedReason.SCORES_ALREADY_IMPORTED -> R.string.import_error_scores_already_imported
 }
 
 private fun importGroupRowsFlow(container: AppContainer, game: Game): Flow<List<ImportGroupRow>> =
