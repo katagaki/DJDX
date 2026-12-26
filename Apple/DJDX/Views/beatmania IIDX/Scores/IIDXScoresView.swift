@@ -166,8 +166,7 @@ struct IIDXScoresView<Header: View>: View {
                 }
             }
             .background {
-                if dataState == .presenting,
-                   songRecords == nil || (searchResults != nil && (searchResults?.isEmpty ?? false)) {
+                if dataState == .presenting && displayedEntries.isEmpty {
                     ContentUnavailableView("Shared.NoData", systemImage: "questionmark.square.dashed")
                 } else {
                     Color.clear

@@ -80,18 +80,23 @@ extension IIDXScoresView {
         if !filters.versions.isEmpty {
             unified.records.removeAll { !filters.versions.contains($0.version) }
         }
-        let songCompactTitles = await songCompactTitlesTask
+        var songCompactTitles = await songCompactTitlesTask
         let noteCounts = songCompactTitles.compactMapValues { filters.playType == .single ? $0.spNoteCount : $0.dpNoteCount }
-        var noteCountsByMatchKey: [String: IIDXNoteCount] = [:]
-        for song in songCompactTitles.values {
-            if let noteCount = filters.playType == .single ? song.spNoteCount : song.dpNoteCount {
-                noteCountsByMatchKey[SongTitleMatcher.key(for: song.title)] = noteCount
-            }
+        var songsByMatchKey: [String: IIDXSong] = [:]
+        for song in songCompactTitles.values
+        where (filters.playType == .single ? song.spNoteCount : song.dpNoteCount) != nil {
+            songsByMatchKey[SongTitleMatcher.key(for: song.title)] = song
         }
         var clearRates: [IIDXSongRecord: [IIDXLevel: Float]] = [:]
         for songRecord in unified.records {
-            guard let song = noteCounts[songRecord.titleCompact()]
-                ?? noteCountsByMatchKey[SongTitleMatcher.key(for: songRecord.title)] else { continue }
+            let compactTitle = songRecord.titleCompact()
+            if noteCounts[compactTitle] == nil,
+               let matchedSong = songsByMatchKey[SongTitleMatcher.key(for: songRecord.title)] {
+                songCompactTitles[compactTitle] = matchedSong
+            }
+            guard let matchedSong = songCompactTitles[compactTitle],
+                  let song = filters.playType == .single
+                    ? matchedSong.spNoteCount : matchedSong.dpNoteCount else { continue }
             var scoreRates: [IIDXLevel: Float] = [:]
             for score in songRecord.scores() {
                 if let noteCount = song.noteCount(for: score.level), noteCount > 0 {
