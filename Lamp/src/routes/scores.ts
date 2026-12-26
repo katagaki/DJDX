@@ -1,7 +1,7 @@
 import { verifySignedRequest } from "../auth";
 import type { Env } from "../env";
-import { chartRuleKey, isValidSource, parseRecord, validateRecord, type ChartRule } from "../games/iidx";
-import { HttpError, json, nowSeconds, parseJSON, readBody } from "../http";
+import { DIFFICULTIES, PLAY_TYPES, chartRuleKey, isValidSource, normalizeSongKey, parseRecord, validateRecord, type ChartRule } from "../games/iidx";
+import { HttpError, json, nowSeconds, parseJSON, readBody, requireString } from "../http";
 import { consumeIPQuota } from "../iplimit";
 import { consumeDailyQuota } from "../limits";
 import { markDirty } from "../snapshots";
@@ -21,6 +21,13 @@ export function requireGameAndSource(payload: Record<string, unknown>): { game: 
   if (payload.game !== "iidx") throw new HttpError(400, "unsupported_game");
   if (!isValidSource(payload.source)) throw new HttpError(400, "invalid_field", "source");
   return { game: payload.game, source: payload.source };
+}
+
+export function chartFields(payload: Record<string, unknown>): { songKey: string; playType: string; difficulty: string } {
+  const songKey = normalizeSongKey(requireString(payload.title, "title", 200));
+  if (!PLAY_TYPES.includes(payload.playType as (typeof PLAY_TYPES)[number])) throw new HttpError(400, "invalid_field", "playType");
+  if (!DIFFICULTIES.includes(payload.difficulty as (typeof DIFFICULTIES)[number])) throw new HttpError(400, "invalid_field", "difficulty");
+  return { songKey, playType: payload.playType as string, difficulty: payload.difficulty as string };
 }
 
 export async function uploadScores(request: Request, env: Env): Promise<Response> {

@@ -83,7 +83,6 @@ button, input, select { font: inherit; letter-spacing: inherit; color: inherit; 
 .bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: stretch; height: 48px; background: var(--cds-header); color: var(--cds-header-text); border-bottom: 1px solid #393939; }
 .brand { display: flex; align-items: center; padding: 0 32px 0 16px; font-size: 14px; font-weight: 400; white-space: nowrap; }
 .brand strong { font-weight: 600; margin-right: 4px; }
-.logo { display: none; }
 .tabs { display: flex; border-left: 1px solid #393939; }
 .tab { position: relative; border: 0; background: none; padding: 0 16px; height: 100%; color: var(--cds-header-text-secondary); font-size: 14px; }
 .tab:hover { background: var(--cds-header-hover); color: var(--cds-header-text); }

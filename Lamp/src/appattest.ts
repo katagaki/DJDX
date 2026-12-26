@@ -26,12 +26,11 @@ export type AttestEnvironment = "production" | "development";
 export interface AttestedKey {
   publicKey: Uint8Array;
   environment: AttestEnvironment;
-  appId: string;
 }
 
-async function matchAppId(rpIdHash: Uint8Array, appIds: string[]): Promise<string> {
+async function matchAppId(rpIdHash: Uint8Array, appIds: string[]): Promise<void> {
   for (const appId of appIds) {
-    if (equalBytes(rpIdHash, await sha256(appId))) return appId;
+    if (equalBytes(rpIdHash, await sha256(appId))) return;
   }
   throw new Error("App Attest: unknown app ID");
 }
@@ -46,9 +45,8 @@ export async function verifyAttestation(options: {
   clientDataHash: Uint8Array;
   appIds: string[];
   rootPem?: string;
-  now?: Date;
 }): Promise<AttestedKey> {
-  const now = options.now ?? new Date();
+  const now = new Date();
   const attestation = decodeCBOR(options.attestationObject);
   if (mapGet(attestation, "fmt") !== "apple-appattest") throw new Error("App Attest: unexpected format");
   const statement = mapGet(attestation, "attStmt");
@@ -74,7 +72,7 @@ export async function verifyAttestation(options: {
   if (!equalBytes(await sha256(credential.publicKeyPoint), keyId)) throw new Error("App Attest: key ID mismatch");
 
   if (authData.length < 55) throw new Error("App Attest: authData too short");
-  const appId = await matchAppId(authData.subarray(0, 32), options.appIds);
+  await matchAppId(authData.subarray(0, 32), options.appIds);
   if (readCounter(authData) !== 0) throw new Error("App Attest: counter not zero");
 
   const aaguid = authData.subarray(37, 53);
@@ -87,7 +85,7 @@ export async function verifyAttestation(options: {
   const credentialId = authData.subarray(55, 55 + credentialIdLength);
   if (!equalBytes(credentialId, keyId)) throw new Error("App Attest: credential ID mismatch");
 
-  return { publicKey: credential.publicKeyPoint, environment, appId };
+  return { publicKey: credential.publicKeyPoint, environment };
 }
 
 export async function verifyAssertion(options: {
