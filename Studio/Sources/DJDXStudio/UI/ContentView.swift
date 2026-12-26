@@ -89,6 +89,7 @@ struct ContentView: View {
                 ForEach(Workspace.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
+            .disabled(model.isAutoLabeling)
         }
 
         if model.config.labelKind == .bbox {

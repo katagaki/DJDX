@@ -19,6 +19,7 @@ struct LabelEditorView: View {
     @State private var dragMode: DragMode?
     @State private var dragStart: CGPoint?
     @State private var dragOrigin: Box?
+    @State private var hasDragChanged = false
     @State private var previewRect: CGRect?
     @FocusState private var focused: Bool
 
@@ -186,7 +187,7 @@ struct LabelEditorView: View {
             let dy = (p.y - start.y) / geom.displaySize.height
             box.x = min(max(0, box.x + dx), 1 - box.w)
             box.y = min(max(0, box.y + dy), 1 - box.h)
-            model.updateBox(box, pushUndo: false)
+            applyDrag(box)
         case .resize(let corner):
             guard let orig = dragOrigin else { return }
             let n = geom.toNorm(p)
@@ -198,12 +199,18 @@ struct LabelEditorView: View {
             var box = orig
             box.x = min(x1, x2); box.y = min(y1, y2)
             box.w = abs(x2 - x1); box.h = abs(y2 - y1)
-            model.updateBox(box, pushUndo: false)
+            applyDrag(box)
         }
     }
 
+    private func applyDrag(_ box: Box) {
+        guard hasDragChanged || box != dragOrigin else { return }
+        model.updateBox(box, pushUndo: !hasDragChanged)
+        hasDragChanged = true
+    }
+
     private func finish(at p: CGPoint, geom: EditorGeometry) {
-        defer { dragMode = nil; dragStart = nil; dragOrigin = nil; previewRect = nil }
+        defer { dragMode = nil; dragStart = nil; dragOrigin = nil; hasDragChanged = false; previewRect = nil }
         guard let start = dragStart, let mode = dragMode else { return }
         switch mode {
         case .new:
@@ -213,10 +220,7 @@ struct LabelEditorView: View {
             let cls = model.currentClass ?? Schema.unlabeledText
             model.addBox(Box(cls: cls, x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y))
         case .move, .resize:
-            if let box = model.selectedBox {
-                // commit one undo snapshot for the whole drag
-                model.updateBox(box, pushUndo: true)
-            }
+            break
         }
         model.setStatus("")
     }

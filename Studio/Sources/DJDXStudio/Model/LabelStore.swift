@@ -1,14 +1,9 @@
 import Foundation
 
 enum LabelStore {
-    static func load(labelsFile: URL, autoSeedFile: URL) -> LabelSet {
-        for url in [labelsFile, autoSeedFile] {
-            if let data = try? Data(contentsOf: url),
-               let set = try? JSONDecoder().decode(LabelSet.self, from: data) {
-                return set
-            }
-        }
-        return LabelSet()
+    static func loadIfPresent<T: Decodable>(_ type: T.Type, from url: URL) throws -> T? {
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return try JSONDecoder().decode(type, from: Data(contentsOf: url))
     }
 
     static func loadFile(_ url: URL) -> LabelSet? {
