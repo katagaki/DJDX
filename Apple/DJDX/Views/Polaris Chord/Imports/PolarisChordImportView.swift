@@ -167,6 +167,8 @@ struct PolarisChordImportView: View {
         case .noPlayData: return NSLocalizedString("Alert.Import.Error.Subtitle.NoPlayData", comment: "")
         case .serverError: return NSLocalizedString("Alert.Import.Error.Subtitle.ServerError", comment: "")
         case .maintenance: return NSLocalizedString("Alert.Import.Error.Subtitle.Maintenance", comment: "")
+        case .scoresAlreadyImported:
+            return NSLocalizedString("Alert.Import.Error.Subtitle.ScoresAlreadyImported", comment: "")
         }
     }
 }

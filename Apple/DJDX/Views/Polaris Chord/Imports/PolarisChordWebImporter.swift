@@ -86,6 +86,7 @@ struct PolarisChordWebViewForImporter: UIViewRepresentable,
             message: "Alert.Importing.Text"
         )
         let importer = PolarisChordImporter()
+        var didImportRecords = false
         for await progress in await importer.importJSON(
             json: jsonString,
             to: importToDate,
@@ -94,11 +95,16 @@ struct PolarisChordWebViewForImporter: UIViewRepresentable,
             if let currentFileProgress = progress.currentFileProgress,
                let currentFileTotal = progress.currentFileTotal,
                currentFileTotal > 0 {
+                didImportRecords = true
                 let percentage = (currentFileProgress * 100) / currentFileTotal
                 await MainActor.run {
                     progressReporter.updateProgress(percentage)
                 }
             }
+        }
+        guard didImportRecords else {
+            stopProcessing(with: .noPlayData)
+            return
         }
         await MainActor.run {
             dismiss()

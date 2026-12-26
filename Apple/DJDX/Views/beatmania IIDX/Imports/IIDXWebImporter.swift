@@ -112,6 +112,7 @@ struct WebViewForImporter: UIViewRepresentable, @preconcurrency UpdateScoreDataD
             message: "Alert.Importing.Text"
         )
         let actor = IIDXImporter()
+        var didImportRecords = false
         for await progress in await actor.importCSV(
             csv: csvString,
             to: importToDate,
@@ -121,11 +122,16 @@ struct WebViewForImporter: UIViewRepresentable, @preconcurrency UpdateScoreDataD
         ) {
             if let currentFileProgress = progress.currentFileProgress,
                 let currentFileTotal = progress.currentFileTotal {
+                didImportRecords = true
                 let progress = (currentFileProgress * 100) / currentFileTotal
                 await MainActor.run {
                     progressReporter.updateProgress(progress)
                 }
             }
+        }
+        guard didImportRecords || importMode.playType == nil else {
+            stopProcessing(with: .noPlayData)
+            return
         }
         await MainActor.run {
             dismiss()

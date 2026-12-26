@@ -7,4 +7,5 @@ enum ImportFailedReason {
     case noPlayData
     case serverError
     case maintenance
+    case scoresAlreadyImported
 }

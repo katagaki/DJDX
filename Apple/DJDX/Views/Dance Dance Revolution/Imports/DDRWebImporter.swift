@@ -93,6 +93,7 @@ struct DDRWebViewForImporter: UIViewRepresentable, @preconcurrency DDRUpdateScor
 
     func importScoreData(using jsonString: String) async {
         let importer = DDRImporter()
+        var didImportRecords = false
         for await progress in await importer.importJSON(
             json: jsonString,
             to: importToDate,
@@ -101,11 +102,16 @@ struct DDRWebViewForImporter: UIViewRepresentable, @preconcurrency DDRUpdateScor
             if let currentFileProgress = progress.currentFileProgress,
                let currentFileTotal = progress.currentFileTotal,
                currentFileTotal > 0 {
+                didImportRecords = true
                 let percentage = 90 + (currentFileProgress * 10) / currentFileTotal
                 await MainActor.run {
                     progressReporter.updateProgress(percentage)
                 }
             }
+        }
+        guard didImportRecords else {
+            stopProcessing(with: .noPlayData)
+            return
         }
         await MainActor.run {
             dismiss()

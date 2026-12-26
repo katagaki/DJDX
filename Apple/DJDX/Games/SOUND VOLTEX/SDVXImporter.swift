@@ -57,53 +57,45 @@ actor SDVXImporter {
         version: SDVXVersion,
         continuation: AsyncStream<ImportProgress>.Continuation
     ) async {
-        guard let database = try? DB.shared.getWriteConnection() else { return }
-        let importGroupID = prepareImportGroup(
-            database: database,
-            importToDate: importToDate,
-            version: version
-        )
+        let records = keyedRows
+            .map { SDVXSongRecord(csvRowData: $0) }
+            .filter { !$0.title.isEmpty }
+        guard !records.isEmpty, let database = try? DB.shared.getWriteConnection() else { return }
 
-        let total = keyedRows.count
+        let total = records.count
         var processed = 0
 
-        var skipped = 0
         try? database.transaction {
-            for keyedRow in keyedRows {
-                let record = SDVXSongRecord(csvRowData: keyedRow)
-                guard !record.title.isEmpty else { skipped += 1; continue }
-                Self.insertSongRecord(database: database, record: record, importGroupID: importGroupID)
+            let importGroupID = try Self.prepareImportGroup(
+                database: database,
+                importToDate: importToDate,
+                version: version
+            )
+            for record in records {
+                try Self.insertSongRecord(database: database, record: record, importGroupID: importGroupID)
                 processed += 1
                 continuation.yield(.init(nil, nil, processed, total))
             }
         }
         await SDVXSessionCaptureProcessor.shared.invalidateSongCandidates()
-        debugPrint("[SDVXImport] inserted:", processed, "skipped:", skipped,
-                   "importGroupID:", importGroupID)
+        debugPrint("[SDVXImport] inserted:", processed, "skipped:", keyedRows.count - total)
     }
 
-    func prepareImportGroup(
+    static func prepareImportGroup(
         database: Connection,
         importToDate: Date,
         version: SDVXVersion
-    ) -> String {
-        let startOfDay = Calendar.current.startOfDay(for: importToDate)
-        let startOfNextDay = Calendar.current.date(byAdding: .day, value: 1, to: startOfDay)!
-
-        let query = DB.importGroupTable
-            .filter(DB.igImportDate >= startOfDay.timeIntervalSince1970
-                    && DB.igImportDate < startOfNextDay.timeIntervalSince1970)
-            .limit(1)
-
-        if let row = try? database.pluck(query) {
-            let existingID = row[DB.igID]
+    ) throws -> String {
+        if let existingID = try existingImportGroupID(
+            database: database, importToDate: importToDate, version: version
+        ) {
             let deleteQuery = DB.songRecordTable.filter(DB.srImportGroupID == existingID)
-            _ = try? database.run(deleteQuery.delete())
+            try database.run(deleteQuery.delete())
             return existingID
         }
 
         let newID = UUID().uuidString
-        _ = try? database.run(DB.importGroupTable.insert(
+        try database.run(DB.importGroupTable.insert(
             DB.igID <- newID,
             DB.igImportDate <- importToDate.timeIntervalSince1970,
             DB.igVersion <- version.rawValue
@@ -111,8 +103,34 @@ actor SDVXImporter {
         return newID
     }
 
-    static func insertSongRecord(database: Connection, record: SDVXSongRecord, importGroupID: String) {
-        _ = try? database.run(DB.songRecordTable.insert(
+    func hasScores(on date: Date, version: SDVXVersion) -> Bool {
+        guard let database = try? DB.shared.getReadConnection(),
+              let groupID = try? Self.existingImportGroupID(
+                database: database, importToDate: date, version: version
+              ) else { return false }
+        let query = DB.songRecordTable.filter(DB.srImportGroupID == groupID)
+        return ((try? database.scalar(query.count)) ?? 0) > 0
+    }
+
+    private static func existingImportGroupID(
+        database: Connection,
+        importToDate: Date,
+        version: SDVXVersion
+    ) throws -> String? {
+        let startOfDay = Calendar.current.startOfDay(for: importToDate)
+        let startOfNextDay = Calendar.current.date(byAdding: .day, value: 1, to: startOfDay)!
+
+        let query = DB.importGroupTable
+            .filter(DB.igImportDate >= startOfDay.timeIntervalSince1970
+                    && DB.igImportDate < startOfNextDay.timeIntervalSince1970
+                    && DB.igVersion == version.rawValue)
+            .limit(1)
+
+        return try database.pluck(query)?[DB.igID]
+    }
+
+    static func insertSongRecord(database: Connection, record: SDVXSongRecord, importGroupID: String) throws {
+        try database.run(DB.songRecordTable.insert(
             DB.srImportGroupID <- importGroupID,
             DB.srTitle <- record.title,
             DB.srDifficulty <- record.difficulty,

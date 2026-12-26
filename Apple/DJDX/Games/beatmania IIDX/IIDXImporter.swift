@@ -9,7 +9,8 @@ actor IIDXImporter {
 
     func importSampleCSV(
         to importToDate: Date,
-        for playType: IIDXPlayType
+        for playType: IIDXPlayType,
+        from version: IIDXVersion
     ) async -> AsyncStream<ImportProgress> {
         let (stream, continuation) = AsyncStream.makeStream(of: ImportProgress.self)
         continuation.yield(.init(0, 1, 1, 1))
@@ -17,7 +18,7 @@ actor IIDXImporter {
             url: Bundle.main.url(forResource: IIDXPlayDataDatabase.current.sampleDataResourceName, withExtension: "csv"),
             to: importToDate,
             for: playType,
-            from: .zinrai,
+            from: version,
             continuation: continuation
         )
         continuation.finish()
@@ -135,25 +136,28 @@ actor IIDXImporter {
         isLampEligible: Bool = false,
         continuation: AsyncStream<ImportProgress>.Continuation
     ) async {
-        guard let database = try? IIDXPlayDataDatabase.current.getWriteConnection() else { return }
+        let songRecords = keyedRows
+            .map { IIDXSongRecord(csvRowData: $0) }
+            .filter { !$0.title.isEmpty }
+        guard !songRecords.isEmpty,
+              let database = try? IIDXPlayDataDatabase.current.getWriteConnection() else { return }
         let chartLookup = IIDXChartLookup.forCurrentDatabase()
-        let importGroupID = prepareImportGroupForPartialImport(
-            database: database,
-            importToDate: importToDate,
-            playType: playType,
-            version: version
-        )
 
-        let totalNumberOfKeyedRows = keyedRows.count
+        let totalNumberOfKeyedRows = songRecords.count
         var numberOfKeyedRowsProcessed = 0
         let col = IIDXPlayDataDatabase.self
 
         try? database.transaction {
-            for keyedRow in keyedRows {
-                let songRecord = IIDXSongRecord(csvRowData: keyedRow)
+            let importGroupID = try Self.prepareImportGroupForPartialImport(
+                database: database,
+                importToDate: importToDate,
+                playType: playType,
+                version: version
+            )
+            for songRecord in songRecords {
                 songRecord.playType = playType
                 chartLookup?.enrich(songRecord)
-                Self.insertSongRecord(database: database, record: songRecord, importGroupID: importGroupID)
+                try Self.insertSongRecord(database: database, record: songRecord, importGroupID: importGroupID)
                 numberOfKeyedRowsProcessed += 1
                 continuation.yield(.init(nil, nil, numberOfKeyedRowsProcessed, totalNumberOfKeyedRows))
             }
@@ -187,31 +191,25 @@ actor IIDXImporter {
         }
     }
 
-    func prepareImportGroupForPartialImport(
+    static func prepareImportGroupForPartialImport(
         database: Connection,
         importToDate: Date,
         playType: IIDXPlayType,
         version: IIDXVersion
-    ) -> String {
+    ) throws -> String {
         let col = IIDXPlayDataDatabase.self
-        let startOfDay = Calendar.current.startOfDay(for: importToDate)
-        let startOfNextDay = Calendar.current.date(byAdding: .day, value: 1, to: startOfDay)!
 
-        let query = col.importGroupTable
-            .filter(col.igImportDate >= startOfDay.timeIntervalSince1970
-                    && col.igImportDate < startOfNextDay.timeIntervalSince1970)
-            .limit(1)
-
-        if let row = try? database.pluck(query) {
-            let existingID = row[col.igID]
+        if let existingID = try existingImportGroupID(
+            database: database, importToDate: importToDate, version: version
+        ) {
             let deleteQuery = col.songRecordTable
                 .filter(col.srImportGroupID == existingID && col.srPlayType == playType.rawValue)
-            _ = try? database.run(deleteQuery.delete())
+            try database.run(deleteQuery.delete())
             return existingID
         }
 
         let newID = UUID().uuidString
-        _ = try? database.run(col.importGroupTable.insert(
+        try database.run(col.importGroupTable.insert(
             col.igID <- newID,
             col.igImportDate <- importToDate.timeIntervalSince1970,
             col.igIIDXVersion <- IIDXPlayDataDatabase.current.isVersionless ? nil : version.rawValue
@@ -219,11 +217,41 @@ actor IIDXImporter {
         return newID
     }
 
+    func hasScores(on date: Date, for playType: IIDXPlayType, version: IIDXVersion) -> Bool {
+        let col = IIDXPlayDataDatabase.self
+        guard let database = try? IIDXPlayDataDatabase.current.getReadConnection(),
+              let groupID = try? Self.existingImportGroupID(
+                database: database, importToDate: date, version: version
+              ) else { return false }
+        let query = col.songRecordTable
+            .filter(col.srImportGroupID == groupID && col.srPlayType == playType.rawValue)
+        return ((try? database.scalar(query.count)) ?? 0) > 0
+    }
+
+    private static func existingImportGroupID(
+        database: Connection,
+        importToDate: Date,
+        version: IIDXVersion
+    ) throws -> String? {
+        let col = IIDXPlayDataDatabase.self
+        let startOfDay = Calendar.current.startOfDay(for: importToDate)
+        let startOfNextDay = Calendar.current.date(byAdding: .day, value: 1, to: startOfDay)!
+
+        var query = col.importGroupTable
+            .filter(col.igImportDate >= startOfDay.timeIntervalSince1970
+                    && col.igImportDate < startOfNextDay.timeIntervalSince1970)
+        if !IIDXPlayDataDatabase.current.isVersionless {
+            query = query.filter(col.igIIDXVersion == version.rawValue)
+        }
+
+        return try database.pluck(query.limit(1))?[col.igID]
+    }
+
     // MARK: Insert Helpers
 
-    static func insertSongRecord(database: Connection, record: IIDXSongRecord, importGroupID: String) {
+    static func insertSongRecord(database: Connection, record: IIDXSongRecord, importGroupID: String) throws {
         let col = IIDXPlayDataDatabase.self
-        _ = try? database.run(col.songRecordTable.insert(
+        try database.run(col.songRecordTable.insert(
             col.srImportGroupID <- importGroupID,
             col.srVersion <- record.version,
             col.srTitle <- record.title,
@@ -361,9 +389,10 @@ actor IIDXImporter {
         await IIDXSessionCaptureProcessor.shared.invalidateSongCandidates()
     }
 
-    func insertSongs(_ songs: [IIDXSong]) {
+    func replaceAllSongs(_ songs: [IIDXSong]) {
         guard let database = try? BEMANIWikiDatabase.shared.getWriteConnection() else { return }
         try? database.transaction {
+            try database.run(BEMANIWikiDatabase.songTable.delete())
             for song in songs {
                 Self.insertSongToBEMANIWiki(database: database, song: song)
             }

@@ -22,20 +22,23 @@ actor SDVXReader {
         return (try? database.pluck(query))?[DB.igID]
     }
 
-    func importGroupID(for selectedDate: Date) -> String? {
+    func importGroupID(for selectedDate: Date, version: SDVXVersion) -> String? {
         guard let database = try? DB.shared.getReadConnection() else { return nil }
         let startOfDay = Calendar.current.startOfDay(for: selectedDate)
         let startOfNextDay = Calendar.current.date(byAdding: .day, value: 1, to: startOfDay)!
         let query = DB.importGroupTable
             .filter(DB.igImportDate >= startOfDay.timeIntervalSince1970
-                    && DB.igImportDate < startOfNextDay.timeIntervalSince1970)
+                    && DB.igImportDate < startOfNextDay.timeIntervalSince1970
+                    && DB.igVersion == version.rawValue)
             .order(DB.igImportDate.asc)
             .limit(1)
         if let row = try? database.pluck(query) {
             return row[DB.igID]
         }
         // Fallback: closest earlier import group
-        let allQuery = DB.importGroupTable.order(DB.igImportDate.asc)
+        let allQuery = DB.importGroupTable
+            .filter(DB.igVersion == version.rawValue)
+            .order(DB.igImportDate.asc)
         guard let rows = try? database.prepare(allQuery) else { return nil }
         var closestID: String?
         for row in rows {
@@ -143,11 +146,6 @@ actor SDVXReader {
         case "u": return .ultimate
         default: return nil
         }
-    }
-
-    func songRecords(on date: Date) -> [SDVXSongRecord] {
-        guard let importGroupID = importGroupID(for: date) else { return [] }
-        return songRecords(for: importGroupID)
     }
 
     static func songRecord(from row: Row) -> SDVXSongRecord {

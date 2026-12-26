@@ -2155,6 +2155,29 @@
         }
       }
     },
+    "Alert.Import.Error.Subtitle.ScoresAlreadyImported" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sample data can't be loaded because scores have already been imported for this date."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この日付のスコアがすでにインポートされているため、サンプルデータを読み込めません。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由於此日期的分數已匯入，因此無法載入範例資料。"
+          }
+        }
+      }
+    },
     "Alert.Import.Error.Subtitle.ServerError" : {
       "extractionState" : "manual",
       "localizations" : {

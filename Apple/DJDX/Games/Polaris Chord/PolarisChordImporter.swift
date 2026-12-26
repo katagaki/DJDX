@@ -31,51 +31,51 @@ actor PolarisChordImporter {
         version: PolarisChordVersion,
         continuation: AsyncStream<ImportProgress>.Continuation
     ) {
-        guard let database = try? DB.shared.getWriteConnection() else { return }
-        let importGroupID = prepareImportGroup(
-            database: database,
-            importToDate: importToDate,
-            version: version
-        )
+        let records = jsonRows
+            .map { PolarisChordSongRecord(jsonRow: $0) }
+            .filter { !$0.title.isEmpty }
+        guard !records.isEmpty, let database = try? DB.shared.getWriteConnection() else { return }
 
-        let total = jsonRows.count
+        let total = records.count
         var processed = 0
-        var skipped = 0
         try? database.transaction {
-            for jsonRow in jsonRows {
-                let record = PolarisChordSongRecord(jsonRow: jsonRow)
-                guard !record.title.isEmpty else { skipped += 1; continue }
-                Self.insertSongRecord(database: database, record: record, importGroupID: importGroupID)
+            let importGroupID = try Self.prepareImportGroup(
+                database: database,
+                importToDate: importToDate,
+                version: version
+            )
+            for record in records {
+                try Self.insertSongRecord(database: database, record: record, importGroupID: importGroupID)
                 processed += 1
                 continuation.yield(.init(nil, nil, processed, total))
             }
         }
-        debugPrint("[PolarisChordImport] inserted:", processed, "skipped:", skipped,
-                   "importGroupID:", importGroupID)
+        debugPrint("[PolarisChordImport] inserted:", processed, "skipped:", jsonRows.count - total)
     }
 
-    func prepareImportGroup(
+    static func prepareImportGroup(
         database: Connection,
         importToDate: Date,
         version: PolarisChordVersion
-    ) -> String {
+    ) throws -> String {
         let startOfDay = Calendar.current.startOfDay(for: importToDate)
         let startOfNextDay = Calendar.current.date(byAdding: .day, value: 1, to: startOfDay)!
 
         let query = DB.importGroupTable
             .filter(DB.igImportDate >= startOfDay.timeIntervalSince1970
-                    && DB.igImportDate < startOfNextDay.timeIntervalSince1970)
+                    && DB.igImportDate < startOfNextDay.timeIntervalSince1970
+                    && DB.igVersion == version.rawValue)
             .limit(1)
 
-        if let row = try? database.pluck(query) {
+        if let row = try database.pluck(query) {
             let existingID = row[DB.igID]
             let deleteQuery = DB.songRecordTable.filter(DB.srImportGroupID == existingID)
-            _ = try? database.run(deleteQuery.delete())
+            try database.run(deleteQuery.delete())
             return existingID
         }
 
         let newID = UUID().uuidString
-        _ = try? database.run(DB.importGroupTable.insert(
+        try database.run(DB.importGroupTable.insert(
             DB.igID <- newID,
             DB.igImportDate <- importToDate.timeIntervalSince1970,
             DB.igVersion <- version.rawValue
@@ -87,8 +87,8 @@ actor PolarisChordImporter {
         database: Connection,
         record: PolarisChordSongRecord,
         importGroupID: String
-    ) {
-        _ = try? database.run(DB.songRecordTable.insert(
+    ) throws {
+        try database.run(DB.songRecordTable.insert(
             DB.srImportGroupID <- importGroupID,
             DB.srTitle <- record.title,
             DB.srMusicID <- record.musicID,

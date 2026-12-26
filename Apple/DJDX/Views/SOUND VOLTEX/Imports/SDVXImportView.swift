@@ -101,7 +101,7 @@ struct SDVXImportView: View {
                     NotificationCenter.default.post(name: .dataImported, object: nil)
                     Task {
                         await reloadImportGroups()
-                        if let importGroupID = await fetcher.importGroupID(for: importToDate) {
+                        if let importGroupID = await fetcher.importGroupID(for: importToDate, version: sdvxVersion) {
                             summaryTarget = ImportSummaryTarget(id: importGroupID)
                         }
                     }
@@ -228,17 +228,22 @@ struct SDVXImportView: View {
     }
 
     private func performSampleImport() async {
+        guard await !importer.hasScores(on: importToDate, version: sdvxVersion) else {
+            importProgress.hide()
+            autoImportFailedReason = .scoresAlreadyImported
+            isAutoImportFailed = true
+            return
+        }
+        var didImportRecords = false
         for await progress in await importer.importSampleCSV(to: importToDate, version: sdvxVersion) {
             if let current = progress.currentFileProgress,
                let total = progress.currentFileTotal, total > 0 {
+                didImportRecords = true
                 let percentage = (current * 100) / total
                 await MainActor.run { importProgress.updateProgress(percentage) }
             }
         }
-        await MainActor.run {
-            didImportSucceed = true
-            importProgress.hide()
-        }
+        finishImport(succeeded: didImportRecords)
     }
 
     func importCSVs(from urls: [URL]) {
@@ -250,6 +255,7 @@ struct SDVXImportView: View {
     }
 
     private func performCSVImport(from urls: [URL]) async {
+        var didImportRecords = false
         for url in urls {
             let accessing = url.startAccessingSecurityScopedResource()
             defer { if accessing { url.stopAccessingSecurityScopedResource() } }
@@ -261,14 +267,22 @@ struct SDVXImportView: View {
             ) {
                 if let current = progress.currentFileProgress,
                    let total = progress.currentFileTotal, total > 0 {
+                    didImportRecords = true
                     let percentage = (current * 100) / total
                     await MainActor.run { importProgress.updateProgress(percentage) }
                 }
             }
         }
-        await MainActor.run {
+        finishImport(succeeded: didImportRecords)
+    }
+
+    private func finishImport(succeeded: Bool) {
+        importProgress.hide()
+        if succeeded {
             didImportSucceed = true
-            importProgress.hide()
+        } else {
+            autoImportFailedReason = .noPlayData
+            isAutoImportFailed = true
         }
     }
 
@@ -280,6 +294,8 @@ struct SDVXImportView: View {
         case .noPlayData: return NSLocalizedString("Alert.Import.Error.Subtitle.NoPlayData", comment: "")
         case .serverError: return NSLocalizedString("Alert.Import.Error.Subtitle.ServerError", comment: "")
         case .maintenance: return NSLocalizedString("Alert.Import.Error.Subtitle.Maintenance", comment: "")
+        case .scoresAlreadyImported:
+            return NSLocalizedString("Alert.Import.Error.Subtitle.ScoresAlreadyImported", comment: "")
         }
     }
 }

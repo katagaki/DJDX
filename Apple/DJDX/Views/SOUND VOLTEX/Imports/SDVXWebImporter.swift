@@ -84,6 +84,7 @@ struct SDVXWebViewForImporter: UIViewRepresentable, @preconcurrency SDVXUpdateSc
             message: "Alert.Importing.Text"
         )
         let importer = SDVXImporter()
+        var didImportRecords = false
         for await progress in await importer.importCSV(
             csv: csvString,
             to: importToDate,
@@ -92,11 +93,16 @@ struct SDVXWebViewForImporter: UIViewRepresentable, @preconcurrency SDVXUpdateSc
             if let currentFileProgress = progress.currentFileProgress,
                let currentFileTotal = progress.currentFileTotal,
                currentFileTotal > 0 {
+                didImportRecords = true
                 let percentage = (currentFileProgress * 100) / currentFileTotal
                 await MainActor.run {
                     progressReporter.updateProgress(percentage)
                 }
             }
+        }
+        guard didImportRecords else {
+            stopProcessing(with: .noPlayData)
+            return
         }
         await MainActor.run {
             dismiss()

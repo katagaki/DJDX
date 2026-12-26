@@ -41,27 +41,26 @@ actor DDRImporter {
         version: DDRVersion,
         continuation: AsyncStream<ImportProgress>.Continuation
     ) {
-        guard let database = try? DB.shared.getWriteConnection() else { return }
-        let importGroupID = prepareImportGroup(
-            database: database,
-            importToDate: importToDate,
-            version: version
-        )
+        let records = rows
+            .map { Self.songRecord(from: $0) }
+            .filter { !$0.songIndex.isEmpty && !$0.title.isEmpty }
+        guard !records.isEmpty, let database = try? DB.shared.getWriteConnection() else { return }
 
-        let total = rows.count
+        let total = records.count
         var processed = 0
-        var skipped = 0
         try? database.transaction {
-            for row in rows {
-                let record = Self.songRecord(from: row)
-                guard !record.songIndex.isEmpty, !record.title.isEmpty else { skipped += 1; continue }
-                Self.insertSongRecord(database: database, record: record, importGroupID: importGroupID)
+            let importGroupID = try Self.prepareImportGroup(
+                database: database,
+                importToDate: importToDate,
+                version: version
+            )
+            for record in records {
+                try Self.insertSongRecord(database: database, record: record, importGroupID: importGroupID)
                 processed += 1
                 continuation.yield(.init(nil, nil, processed, total))
             }
         }
-        debugPrint("[DDRImport] inserted:", processed, "skipped:", skipped,
-                   "importGroupID:", importGroupID)
+        debugPrint("[DDRImport] inserted:", processed, "skipped:", rows.count - total)
     }
 
     static func songRecord(from row: DDRScrapedRow) -> DDRSongRecord {
@@ -94,28 +93,29 @@ actor DDRImporter {
         Int(text.filter(\.isNumber)) ?? 0
     }
 
-    func prepareImportGroup(
+    static func prepareImportGroup(
         database: Connection,
         importToDate: Date,
         version: DDRVersion
-    ) -> String {
+    ) throws -> String {
         let startOfDay = Calendar.current.startOfDay(for: importToDate)
         let startOfNextDay = Calendar.current.date(byAdding: .day, value: 1, to: startOfDay)!
 
         let query = DB.importGroupTable
             .filter(DB.igImportDate >= startOfDay.timeIntervalSince1970
-                    && DB.igImportDate < startOfNextDay.timeIntervalSince1970)
+                    && DB.igImportDate < startOfNextDay.timeIntervalSince1970
+                    && DB.igVersion == version.rawValue)
             .limit(1)
 
-        if let row = try? database.pluck(query) {
+        if let row = try database.pluck(query) {
             let existingID = row[DB.igID]
             let deleteQuery = DB.songRecordTable.filter(DB.srImportGroupID == existingID)
-            _ = try? database.run(deleteQuery.delete())
+            try database.run(deleteQuery.delete())
             return existingID
         }
 
         let newID = UUID().uuidString
-        _ = try? database.run(DB.importGroupTable.insert(
+        try database.run(DB.importGroupTable.insert(
             DB.igID <- newID,
             DB.igImportDate <- importToDate.timeIntervalSince1970,
             DB.igVersion <- version.rawValue
@@ -123,8 +123,8 @@ actor DDRImporter {
         return newID
     }
 
-    static func insertSongRecord(database: Connection, record: DDRSongRecord, importGroupID: String) {
-        _ = try? database.run(DB.songRecordTable.insert(
+    static func insertSongRecord(database: Connection, record: DDRSongRecord, importGroupID: String) throws {
+        try database.run(DB.songRecordTable.insert(
             DB.srImportGroupID <- importGroupID,
             DB.srSongIndex <- record.songIndex,
             DB.srTitle <- record.title,
