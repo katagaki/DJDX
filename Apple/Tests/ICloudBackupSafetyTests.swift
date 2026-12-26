@@ -157,10 +157,13 @@ struct ICloudBackupSafetyTests {
         try await restoreDataArchiveFailureLeavesOriginalFilesAndManifestIntact()
         try await restoreContinuesWhenSomePhotosFailToDownloadAndKeepsLocalCopies()
         try await restoreRetriesMissedPhotosUntilDeadline()
+        try await restoreStopsAfterStallTimeoutWhenPhotoNeverArrives()
+        try await restoreKeepsWaitingWhilePhotosArriveSlowlyPastStallTimeout()
         try await restoreContinuesWhenPhotoCopyFails()
         try await restoreContinuesWhenAllPhotosFailToDownload()
         try await restoreContinuesWhenLegacyImagesArchiveFails()
         try await restoreCancellationDuringPhotosLeavesOriginalFilesIntact()
+        try await restoreCancellationDuringRealDownloadWaitStopsPromptlyForZipAndPhoto()
         try replaceContainerContentsRollsBackOnMidCommitFailure()
         try replaceContainerContentsHandlesFailureAtEveryStep()
         try failedRollbackPreservesRollbackFolderUntilLaunchRecoverySucceeds()
@@ -513,6 +516,281 @@ struct ICloudBackupSafetyTests {
         expect(p03Attempts >= 3, "Missing photo must be retried until timeout budget is exhausted (attempts: \(p03Attempts))")
         let savedManifest = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: manifestURL))
         expect(Set(savedManifest.keys) == ["p01.jpg", "p02.jpg"], "Manifest must include photos recovered on retry passes")
+    }
+
+    private static func restoreStopsAfterStallTimeoutWhenPhotoNeverArrives() async throws {
+        let fm = FileManager.default
+        let root = try makeTempDir("restore-stall-timeout")
+        defer { try? fm.removeItem(at: root) }
+
+        let container = root.appendingPathComponent("Container", isDirectory: true)
+        let localImages = container.appendingPathComponent("Sessions/Images", isDirectory: true)
+        try fm.createDirectory(at: localImages, withIntermediateDirectories: true)
+        try Data("original-db".utf8).write(to: container.appendingPathComponent("PlayData.db"))
+        try Data("local-stuck".utf8).write(to: localImages.appendingPathComponent("stuck.jpg"))
+
+        let backupDataSource = root.appendingPathComponent("BackupDataSource", isDirectory: true)
+        try fm.createDirectory(at: backupDataSource, withIntermediateDirectories: true)
+        try Data("restored-db".utf8).write(to: backupDataSource.appendingPathComponent("PlayData.db"))
+
+        let backupFolder = root.appendingPathComponent("Backup", isDirectory: true)
+        let remoteImages = backupFolder.appendingPathComponent("Images", isDirectory: true)
+        try fm.createDirectory(at: remoteImages, withIntermediateDirectories: true)
+        try ZipArchive.zip(
+            directoryAt: backupDataSource,
+            to: backupFolder.appendingPathComponent(ICloudBackupManager.dataArchiveName),
+            rootName: ICloudBackupManager.archiveRootName
+        ) { _ in true }
+        try Data("remote-ok".utf8).write(to: remoteImages.appendingPathComponent("ok.jpg"))
+        try Data("remote-stuck".utf8).write(to: remoteImages.appendingPathComponent("stuck.jpg"))
+
+        let lock = NSLock()
+        nonisolated(unsafe) var waitedOnStuck: TimeInterval = 0
+        nonisolated(unsafe) var photoProgressEvents: [(Int, Int)] = []
+
+        let result = try await ICloudBackupManager.restore(
+            from: backupFolder,
+            to: container,
+            manifestURL: root.appendingPathComponent("manifest.json"),
+            using: fm,
+            ensureDownloaded: { url, timeout in
+                let name = url.lastPathComponent
+                if name == "stuck.jpg" {
+                    lock.withLock { waitedOnStuck += timeout }
+                    return false
+                }
+                return true
+            },
+            perImageTimeout: 60.0,
+            stallTimeout: 90.0,
+            imagesTimeout: 1800.0,
+            onProgress: { progress in
+                if let restored = progress.restoredPhotoCount, let total = progress.totalPhotoCount {
+                    lock.withLock { photoProgressEvents.append((restored, total)) }
+                }
+            }
+        )
+
+        let totalWaited = lock.withLock { waitedOnStuck }
+        let events = lock.withLock { photoProgressEvents }
+        expect(
+            result == ICloudBackupManager.RestoreResult(missingImageCount: 1, failedLegacyImagesArchive: false),
+            "Stalled photo must be counted as 1 missing photo"
+        )
+        expect(
+            totalWaited >= 85.0 && totalWaited <= 95.0,
+            "Restore must stop after the 90s stall timeout instead of 30 minutes (waited \(totalWaited)s)"
+        )
+        expect(
+            events.contains(where: { $0 == (0, 2) }) && events.contains(where: { $0 == (1, 2) }),
+            "Photo progress must report restored count out of total (got \(events))"
+        )
+        expect(try String(contentsOf: localImages.appendingPathComponent("ok.jpg"), encoding: .utf8) == "remote-ok", "Arriving photo must be restored")
+        expect(try String(contentsOf: localImages.appendingPathComponent("stuck.jpg"), encoding: .utf8) == "local-stuck", "Local copy of stalled photo must be preserved")
+    }
+
+    private static func restoreKeepsWaitingWhilePhotosArriveSlowlyPastStallTimeout() async throws {
+        let fm = FileManager.default
+        let root = try makeTempDir("restore-slow-photos")
+        defer { try? fm.removeItem(at: root) }
+
+        let container = root.appendingPathComponent("Container", isDirectory: true)
+        try fm.createDirectory(at: container, withIntermediateDirectories: true)
+        try Data("original-db".utf8).write(to: container.appendingPathComponent("PlayData.db"))
+
+        let backupDataSource = root.appendingPathComponent("BackupDataSource", isDirectory: true)
+        try fm.createDirectory(at: backupDataSource, withIntermediateDirectories: true)
+        try Data("restored-db".utf8).write(to: backupDataSource.appendingPathComponent("PlayData.db"))
+
+        let backupFolder = root.appendingPathComponent("Backup", isDirectory: true)
+        let remoteImages = backupFolder.appendingPathComponent("Images", isDirectory: true)
+        try fm.createDirectory(at: remoteImages, withIntermediateDirectories: true)
+        try ZipArchive.zip(
+            directoryAt: backupDataSource,
+            to: backupFolder.appendingPathComponent(ICloudBackupManager.dataArchiveName),
+            rootName: ICloudBackupManager.archiveRootName
+        ) { _ in true }
+
+        let arrivalTimes: [String: TimeInterval] = [
+            "p1.jpg": 30.0,
+            "p2.jpg": 60.0,
+            "p3.jpg": 90.0,
+            "p4.jpg": 120.0,
+            "p5.jpg": 150.0
+        ]
+        for name in arrivalTimes.keys.sorted() {
+            try Data("remote-\(name)".utf8).write(to: remoteImages.appendingPathComponent(name))
+        }
+
+        let lock = NSLock()
+        nonisolated(unsafe) var virtualClock: TimeInterval = 0
+        nonisolated(unsafe) var maxRestoredReported = 0
+
+        let result = try await ICloudBackupManager.restore(
+            from: backupFolder,
+            to: container,
+            manifestURL: root.appendingPathComponent("manifest.json"),
+            using: fm,
+            ensureDownloaded: { url, timeout in
+                let name = url.lastPathComponent
+                if name == ICloudBackupManager.dataArchiveName { return true }
+                guard let readyAt = arrivalTimes[name] else { return true }
+                return lock.withLock {
+                    if virtualClock >= readyAt - 0.001 {
+                        return true
+                    }
+                    virtualClock += timeout
+                    return false
+                }
+            },
+            perImageTimeout: 60.0,
+            stallTimeout: 90.0,
+            imagesTimeout: 1800.0,
+            onProgress: { progress in
+                if let restored = progress.restoredPhotoCount {
+                    lock.withLock { maxRestoredReported = max(maxRestoredReported, restored) }
+                }
+            }
+        )
+
+        let elapsedVirtual = lock.withLock { virtualClock }
+        let maxRestored = lock.withLock { maxRestoredReported }
+        expect(
+            result == ICloudBackupManager.RestoreResult(missingImageCount: 0, failedLegacyImagesArchive: false),
+            "Slowly arriving photos within stall timeout must all be restored (missing: \(result.missingImageCount))"
+        )
+        expect(elapsedVirtual >= 150.0 - 0.01, "Test must span longer than 90 seconds in total (got \(elapsedVirtual)s)")
+        expect(maxRestored == 5, "Photo progress must reach 5/5 (got \(maxRestored))")
+        let localImages = container.appendingPathComponent("Sessions/Images", isDirectory: true)
+        for name in arrivalTimes.keys.sorted() {
+            expect(
+                try String(contentsOf: localImages.appendingPathComponent(name), encoding: .utf8) == "remote-\(name)",
+                "\(name) must be restored"
+            )
+        }
+    }
+
+    private static func restoreCancellationDuringRealDownloadWaitStopsPromptlyForZipAndPhoto() async throws {
+        let fm = FileManager.default
+        let root = try makeTempDir("restore-real-cancel")
+        defer { try? fm.removeItem(at: root) }
+
+        let container = root.appendingPathComponent("Container", isDirectory: true)
+        let localImages = container.appendingPathComponent("Sessions/Images", isDirectory: true)
+        try fm.createDirectory(at: localImages, withIntermediateDirectories: true)
+        try Data("original-db".utf8).write(to: container.appendingPathComponent("PlayData.db"))
+        try Data("original-photo".utf8).write(to: localImages.appendingPathComponent("local.jpg"))
+        let manifestURL = root.appendingPathComponent("manifest.json")
+        ICloudBackupManager.saveImagesManifest(["local.jpg": "1:1"], to: manifestURL)
+
+        let zipBackupFolder = root.appendingPathComponent("ZipBackup", isDirectory: true)
+        try fm.createDirectory(at: zipBackupFolder, withIntermediateDirectories: true)
+
+        let zipStart = Date.now
+        let zipTask = Task {
+            try await ICloudBackupManager.restore(
+                from: zipBackupFolder,
+                to: container,
+                manifestURL: manifestURL,
+                using: .default
+            )
+        }
+        try? await Task.sleep(for: .milliseconds(100))
+        zipTask.cancel()
+        var zipCancelled = false
+        do {
+            _ = try await zipTask.value
+        } catch is CancellationError {
+            zipCancelled = true
+        }
+        let zipElapsed = Date.now.timeIntervalSince(zipStart)
+        expect(zipCancelled, "Cancelling during Data.zip wait must throw CancellationError")
+        expect(zipElapsed < 1.5, "Cancelling during Data.zip wait must stop promptly (took \(zipElapsed)s)")
+
+        let backupDataSource = root.appendingPathComponent("BackupDataSource", isDirectory: true)
+        try fm.createDirectory(at: backupDataSource, withIntermediateDirectories: true)
+        try Data("restored-db".utf8).write(to: backupDataSource.appendingPathComponent("PlayData.db"))
+
+        let photoBackupFolder = root.appendingPathComponent("PhotoBackup", isDirectory: true)
+        let remoteImages = photoBackupFolder.appendingPathComponent("Images", isDirectory: true)
+        try fm.createDirectory(at: remoteImages, withIntermediateDirectories: true)
+        try ZipArchive.zip(
+            directoryAt: backupDataSource,
+            to: photoBackupFolder.appendingPathComponent(ICloudBackupManager.dataArchiveName),
+            rootName: ICloudBackupManager.archiveRootName
+        ) { _ in true }
+        try Data("placeholder".utf8).write(to: remoteImages.appendingPathComponent(".missing.heic.icloud"))
+
+        let enteredPhotos = NSLock()
+        nonisolated(unsafe) var sawPhotoPhase = false
+        let photoTask = Task {
+            try await ICloudBackupManager.restore(
+                from: photoBackupFolder,
+                to: container,
+                manifestURL: manifestURL,
+                using: .default,
+                perImageTimeout: 60.0,
+                stallTimeout: 90.0,
+                imagesTimeout: 1800.0,
+                onProgress: { progress in
+                    if progress.totalPhotoCount != nil {
+                        enteredPhotos.withLock { sawPhotoPhase = true }
+                    }
+                }
+            )
+        }
+        for _ in 0..<50 {
+            if enteredPhotos.withLock({ sawPhotoPhase }) { break }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        let photoCancelStart = Date.now
+        photoTask.cancel()
+        var photoCancelled = false
+        do {
+            _ = try await photoTask.value
+        } catch is CancellationError {
+            photoCancelled = true
+        }
+        let photoCancelElapsed = Date.now.timeIntervalSince(photoCancelStart)
+        expect(photoCancelled, "Cancelling during photo wait must throw CancellationError")
+        expect(photoCancelElapsed < 1.5, "Cancelling during photo wait must stop promptly (took \(photoCancelElapsed)s)")
+
+        let legacyBackupFolder = root.appendingPathComponent("LegacyBackup", isDirectory: true)
+        try fm.createDirectory(at: legacyBackupFolder, withIntermediateDirectories: true)
+        try ZipArchive.zip(
+            directoryAt: backupDataSource,
+            to: legacyBackupFolder.appendingPathComponent(ICloudBackupManager.dataArchiveName),
+            rootName: ICloudBackupManager.archiveRootName
+        ) { _ in true }
+        try Data("placeholder".utf8).write(
+            to: legacyBackupFolder.appendingPathComponent(".\(ICloudBackupManager.imagesArchiveName).icloud")
+        )
+
+        let legacyTask = Task {
+            try await ICloudBackupManager.restore(
+                from: legacyBackupFolder,
+                to: container,
+                manifestURL: manifestURL,
+                using: .default
+            )
+        }
+        try? await Task.sleep(for: .milliseconds(150))
+        let legacyCancelStart = Date.now
+        legacyTask.cancel()
+        var legacyCancelled = false
+        do {
+            _ = try await legacyTask.value
+        } catch is CancellationError {
+            legacyCancelled = true
+        }
+        let legacyCancelElapsed = Date.now.timeIntervalSince(legacyCancelStart)
+        expect(legacyCancelled, "Cancelling during legacy Images.zip wait must throw CancellationError")
+        expect(legacyCancelElapsed < 1.5, "Cancelling during legacy Images.zip wait must stop promptly (took \(legacyCancelElapsed)s)")
+
+        expect(try String(contentsOf: container.appendingPathComponent("PlayData.db"), encoding: .utf8) == "original-db", "Original PlayData.db must remain intact after cancellations")
+        expect(try String(contentsOf: localImages.appendingPathComponent("local.jpg"), encoding: .utf8) == "original-photo", "Original photo must remain intact after cancellations")
+        let savedManifest = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: manifestURL))
+        expect(savedManifest == ["local.jpg": "1:1"], "Manifest must remain intact after cancellations")
     }
 
     private static func restoreContinuesWhenPhotoCopyFails() async throws {

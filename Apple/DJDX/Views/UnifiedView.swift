@@ -35,6 +35,7 @@ struct UnifiedView: View {
     @State var isPromptingBackupRestoreInOnboarding: Bool = false
     @State var pendingRestoreAfterOnboarding: Bool = false
     @State var isBackupRestoreCompleted: Bool = false
+    @State var isBackupRestoreCanceled: Bool = false
     @State var isBackupRestoreFailed: Bool = false
     @State var backupRestoreResult = ICloudBackupManager.RestoreResult()
     @State var isPruneCompleted: Bool = false
@@ -325,6 +326,14 @@ struct UnifiedView: View {
             } else {
                 Text("Alert.ICloudBackup.RestoreCompleted.Subtitle")
             }
+        }
+        .alert("Alert.ICloudBackup.RestoreCanceled.Title", isPresented: $isBackupRestoreCanceled) {
+            Button("Shared.OK", role: .cancel) {
+                isBackupRestoreCanceled = false
+                ImportMovedTip.isOnboardingComplete = true
+            }
+        } message: {
+            Text("Alert.ICloudBackup.RestoreCanceled.Subtitle")
         }
         .alert("Alert.ICloudBackup.RestoreFailed.Title", isPresented: $isBackupRestoreFailed) {
             Button("Shared.OK", role: .cancel) {

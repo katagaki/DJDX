@@ -40,6 +40,13 @@ enum ICloudBackupManager {
 
     private static let operationCoordinator = BackupOperationCoordinator()
 
+    struct RestoreProgress: Sendable, Equatable {
+        var percentage: Int
+        var restoredPhotoCount: Int?
+        var totalPhotoCount: Int?
+        var isCommitting: Bool = false
+    }
+
     struct RestoreResult: Sendable, Equatable {
         var missingImageCount: Int = 0
         var failedLegacyImagesArchive: Bool = false
@@ -229,7 +236,10 @@ enum ICloudBackupManager {
     }
 
     @discardableResult
-    static func restore(onProgress: @escaping @Sendable (Int) -> Void) async throws -> RestoreResult {
+    static func restore(
+        onWillCommit: @escaping @Sendable () async throws -> Void = { try Task.checkCancellation() },
+        onProgress: @escaping @Sendable (RestoreProgress) -> Void
+    ) async throws -> RestoreResult {
         try await operationCoordinator.run {
             let fileManager = FileManager.default
             let backupFolder = try backupFolderURL(in: fileManager)
@@ -238,6 +248,7 @@ enum ICloudBackupManager {
                 from: backupFolder,
                 to: containerURL,
                 using: fileManager,
+                onWillCommit: onWillCommit,
                 onProgress: onProgress
             )
             applyDefaultsSnapshot(from: containerURL)
@@ -245,7 +256,7 @@ enum ICloudBackupManager {
             DataMigration.moveImages(from: containerURL, to: SharedContainer.imagesURL)
             await IIDXSessionCaptureProcessor.shared.invalidateSongCandidates()
             await SDVXSessionCaptureProcessor.shared.invalidateSongCandidates()
-            onProgress(100)
+            onProgress(RestoreProgress(percentage: 100, isCommitting: true))
             return result
         }
     }
@@ -258,20 +269,25 @@ enum ICloudBackupManager {
         using fileManager: FileManager = .default,
         ensureDownloaded: @escaping @Sendable (URL, TimeInterval) async -> Bool = ensureDownloaded,
         perImageTimeout: TimeInterval = 60.0,
+        stallTimeout: TimeInterval = 90.0,
         imagesTimeout: TimeInterval = 1800.0,
-        onProgress: @escaping @Sendable (Int) -> Void = { _ in }
+        onWillCommit: @escaping @Sendable () async throws -> Void = { try Task.checkCancellation() },
+        onProgress: @escaping @Sendable (RestoreProgress) -> Void = { _ in }
     ) async throws -> RestoreResult {
         let archiveURL = backupFolder.appendingPathComponent(dataArchiveName)
-        onProgress(10)
+        onProgress(RestoreProgress(percentage: 10))
         guard await ensureDownloaded(archiveURL, 600.0) else {
+            try Task.checkCancellation()
             throw BackupError.downloadTimedOut
         }
-        onProgress(50)
+        try Task.checkCancellation()
+        onProgress(RestoreProgress(percentage: 50))
 
         let extractionURL = fileManager.temporaryDirectory
             .appendingPathComponent("DJDXRestore-\(UUID().uuidString)", isDirectory: true)
         defer { try? fileManager.removeItem(at: extractionURL) }
         try ZipArchive.unzip(fileAt: archiveURL, to: extractionURL)
+        try Task.checkCancellation()
 
         let restoreRootURL = try unwrappedRoot(of: extractionURL, using: fileManager)
         let dataItems = try fileManager.contentsOfDirectory(
@@ -280,7 +296,7 @@ enum ICloudBackupManager {
         guard !dataItems.isEmpty else {
             throw BackupError.invalidBackup
         }
-        onProgress(60)
+        onProgress(RestoreProgress(percentage: 60))
 
         let stagedImages = try await stageSessionImages(
             from: backupFolder,
@@ -289,9 +305,20 @@ enum ICloudBackupManager {
             using: fileManager,
             ensureDownloaded: ensureDownloaded,
             perImageTimeout: perImageTimeout,
-            imagesTimeout: imagesTimeout
+            stallTimeout: stallTimeout,
+            imagesTimeout: imagesTimeout,
+            onPhotoProgress: { restored, total in
+                let photoPercentage = total > 0 ? 60 + (restored * 30) / total : 60
+                onProgress(RestoreProgress(
+                    percentage: photoPercentage,
+                    restoredPhotoCount: restored,
+                    totalPhotoCount: total
+                ))
+            }
         )
-        onProgress(90)
+        try Task.checkCancellation()
+        try await onWillCommit()
+        onProgress(RestoreProgress(percentage: 90, isCommitting: true))
 
         try replaceContainerContents(
             from: restoreRootURL,
@@ -620,12 +647,18 @@ extension ICloudBackupManager {
     static func ensureDownloaded(_ url: URL, timeout: TimeInterval) async -> Bool {
         let fileManager = FileManager.default
         let deadline = Date.now.addingTimeInterval(timeout)
-        while Date.now < deadline {
+        while true {
+            if Task.isCancelled { return false }
             if isFullyDownloaded(url) { return true }
+            let remaining = deadline.timeIntervalSinceNow
+            guard remaining > 0 else { return false }
             try? fileManager.startDownloadingUbiquitousItem(at: url)
-            try? await Task.sleep(for: .seconds(1))
+            do {
+                try await Task.sleep(for: .seconds(min(1.0, remaining)))
+            } catch {
+                return false
+            }
         }
-        return isFullyDownloaded(url)
     }
 
     static func isFullyDownloaded(_ url: URL) -> Bool {

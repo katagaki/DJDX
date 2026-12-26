@@ -99,7 +99,9 @@ extension ICloudBackupManager {
         using fileManager: FileManager,
         ensureDownloaded: @escaping @Sendable (URL, TimeInterval) async -> Bool = ensureDownloaded,
         perImageTimeout: TimeInterval = 60.0,
-        imagesTimeout: TimeInterval = 1800.0
+        stallTimeout: TimeInterval = 90.0,
+        imagesTimeout: TimeInterval = 1800.0,
+        onPhotoProgress: @escaping @Sendable (Int, Int) -> Void = { _, _ in }
     ) async throws -> StagedSessionImages {
         let stagedSessionsURL = stagedContainerURL.appendingPathComponent("Sessions", isDirectory: true)
         let destination = stagedSessionsURL.appendingPathComponent(imagesFolderName, isDirectory: true)
@@ -157,37 +159,65 @@ extension ICloudBackupManager {
         }
 
         if !remoteNames.isEmpty {
-            let deadline = Date.now.addingTimeInterval(imagesTimeout)
-            var virtualRemaining = imagesTimeout
+            onPhotoProgress(0, remoteNames.count)
+            let totalDeadline = Date.now.addingTimeInterval(imagesTimeout)
+            var virtualTotalRemaining = imagesTimeout
+            var stallDeadline = Date.now.addingTimeInterval(stallTimeout)
+            var virtualStallRemaining = stallTimeout
+
+            func remainingTotal() -> TimeInterval {
+                min(max(0.0, totalDeadline.timeIntervalSinceNow), max(0.0, virtualTotalRemaining))
+            }
+            func remainingStall() -> TimeInterval {
+                min(max(0.0, stallDeadline.timeIntervalSinceNow), max(0.0, virtualStallRemaining))
+            }
             func remainingBudget() -> TimeInterval {
-                min(max(0.0, deadline.timeIntervalSinceNow), max(0.0, virtualRemaining))
+                min(remainingTotal(), remainingStall())
+            }
+            func resetStallBudget() {
+                stallDeadline = Date.now.addingTimeInterval(stallTimeout)
+                virtualStallRemaining = stallTimeout
             }
 
+            let maxPassDuration = min(perImageTimeout, min(stallTimeout, imagesTimeout) / 3.0)
             var pendingNames = remoteNames
             var copyFailedNames: [String] = []
+            var restoredRemoteCount = 0
             var isFirstPass = true
 
-            while !pendingNames.isEmpty && (isFirstPass || remainingBudget() > 0) {
+            while !pendingNames.isEmpty && (isFirstPass || remainingBudget() > 0.001) {
+                let firstPass = isFirstPass
                 isFirstPass = false
                 for name in pendingNames {
                     try? fileManager.startDownloadingUbiquitousItem(at: folder.appendingPathComponent(name))
                 }
                 var missedNames: [String] = []
-                for name in pendingNames {
+                var remainingPassBudget = min(maxPassDuration, remainingBudget())
+                for (index, name) in pendingNames.enumerated() {
                     try Task.checkCancellation()
+                    let budget = remainingBudget()
+                    if !firstPass && budget <= 0.001 {
+                        missedNames.append(contentsOf: pendingNames[index...])
+                        break
+                    }
+                    let remainingInPass = pendingNames.count - index
+                    let passSlice = max(0.0, remainingPassBudget) / Double(remainingInPass)
+                    let timeout = min(perImageTimeout, budget, passSlice)
                     let source = folder.appendingPathComponent(name)
                     let target = destination.appendingPathComponent(name)
-                    let timeout = min(perImageTimeout, remainingBudget())
                     let attemptStart = Date.now
                     let downloaded = await ensureDownloaded(source, timeout)
                     let elapsed = max(0.0, Date.now.timeIntervalSince(attemptStart))
                     try Task.checkCancellation()
                     guard downloaded else {
-                        virtualRemaining = max(0.0, virtualRemaining - max(elapsed, timeout))
+                        let consumed = max(elapsed, timeout)
+                        virtualTotalRemaining = max(0.0, virtualTotalRemaining - consumed)
+                        virtualStallRemaining = max(0.0, virtualStallRemaining - consumed)
+                        remainingPassBudget = max(0.0, remainingPassBudget - consumed)
                         missedNames.append(name)
                         continue
                     }
-                    virtualRemaining = max(0.0, virtualRemaining - elapsed)
+                    virtualTotalRemaining = max(0.0, virtualTotalRemaining - elapsed)
                     let tempTarget = destination.appendingPathComponent(".\(name).tmp-\(UUID().uuidString)")
                     do {
                         try fileManager.copyItem(at: source, to: tempTarget)
@@ -196,11 +226,17 @@ extension ICloudBackupManager {
                         }
                         try fileManager.moveItem(at: tempTarget, to: target)
                         restoredFromBackup.insert(name)
+                        restoredRemoteCount += 1
+                        resetStallBudget()
+                        remainingPassBudget = min(maxPassDuration, remainingBudget())
+                        onPhotoProgress(restoredRemoteCount, remoteNames.count)
                     } catch is CancellationError {
                         try? fileManager.removeItem(at: tempTarget)
                         throw CancellationError()
                     } catch {
                         try? fileManager.removeItem(at: tempTarget)
+                        virtualStallRemaining = max(0.0, virtualStallRemaining - elapsed)
+                        remainingPassBudget = max(0.0, remainingPassBudget - elapsed)
                         copyFailedNames.append(name)
                     }
                 }
@@ -306,6 +342,7 @@ extension ICloudBackupManager {
     ) async throws -> Set<String> {
         let archiveURL = backupFolder.appendingPathComponent(imagesArchiveName)
         guard await ensureDownloaded(archiveURL, 600.0) else {
+            try Task.checkCancellation()
             throw BackupError.downloadTimedOut
         }
         try Task.checkCancellation()

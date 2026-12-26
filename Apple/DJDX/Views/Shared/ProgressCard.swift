@@ -9,6 +9,7 @@ struct ProgressCard: View {
     let percentage: Int
     var isIndeterminate: Bool = false
     var isVisible: Bool = true
+    var onCancel: (() -> Void)?
 
     var body: some View {
         ZStack(alignment: .center) {
@@ -47,6 +48,13 @@ struct ProgressCard: View {
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
             }
+            if let onCancel {
+                Button(role: .cancel) {
+                    onCancel()
+                }
+                .buttonStyle(.bordered)
+                .padding(.top, 4.0)
+            }
         }
         .frame(maxWidth: .infinity)
     }
@@ -61,7 +69,8 @@ extension View {
                     title: reporter.title,
                     message: reporter.message,
                     percentage: reporter.percentage,
-                    isIndeterminate: reporter.isIndeterminate
+                    isIndeterminate: reporter.isIndeterminate,
+                    onCancel: reporter.onCancel
                 )
             } else {
                 // HACK: DO NOT REMOVE. Removing this will cause a freeze when isShowing is false.
@@ -111,7 +120,8 @@ private struct ProgressCoverContent: View {
             message: reporter.message,
             percentage: reporter.percentage,
             isIndeterminate: reporter.isIndeterminate,
-            isVisible: isVisible
+            isVisible: isVisible,
+            onCancel: reporter.onCancel
         )
         .onAppear {
             withAnimation(.smooth(duration: 0.25)) { isVisible = true }

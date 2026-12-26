@@ -10,11 +10,18 @@ final class ProgressReporter {
     var message: String = ""
     var percentage: Int = 0
     var isIndeterminate: Bool = false
+    var onCancel: (() -> Void)?
 
-    func show(title: String, message: String, isIndeterminate: Bool = false) {
+    func show(
+        title: String,
+        message: String,
+        isIndeterminate: Bool = false,
+        onCancel: (() -> Void)? = nil
+    ) {
         self.title = title
         self.message = message
         self.isIndeterminate = isIndeterminate
+        self.onCancel = onCancel
         percentage = 0
         UIApplication.shared.isIdleTimerDisabled = true
         withAnimation {
@@ -23,6 +30,7 @@ final class ProgressReporter {
     }
 
     func hide() {
+        onCancel = nil
         UIApplication.shared.isIdleTimerDisabled = false
         withAnimation {
             isShowing = false
@@ -35,5 +43,13 @@ final class ProgressReporter {
 
     func updateTitle(_ title: LocalizedStringResource) {
         self.title = String(localized: title)
+    }
+
+    func updateMessage(_ message: LocalizedStringResource) {
+        self.message = String(localized: message)
+    }
+
+    func updateCancelAction(_ onCancel: (() -> Void)?) {
+        self.onCancel = onCancel
     }
 }
