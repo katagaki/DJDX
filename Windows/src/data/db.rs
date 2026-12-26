@@ -377,12 +377,21 @@ pub fn iidx_tower_entries() -> Vec<TowerEntry> {
 
 // MARK: Generic groups
 
+pub fn has_group_on_day(game: Game, version: Option<i32>, import_date: i64) -> bool {
+    let bucket = day_bucket(import_date);
+    let candidates = match game {
+        Game::IidxArcade | Game::IidxInfinitas => iidx_groups(game, version),
+        _ => groups(group_tables(game).0).into_iter().filter(|group| version.is_none() || group.version == version).collect(),
+    };
+    candidates.iter().any(|group| (bucket.start..bucket.next).contains(&group.import_date))
+}
+
 pub fn prepare_group(connection: &Connection, table: &str, records: &str, import_date: i64, version: i32) -> rusqlite::Result<String> {
     let bucket = day_bucket(import_date);
     let existing: Option<String> = connection
         .query_row(
-            &format!("SELECT id FROM {table} WHERE import_date >= ?1 AND import_date < ?2 LIMIT 1"),
-            params![bucket.start, bucket.next],
+            &format!("SELECT id FROM {table} WHERE version IS ?1 AND import_date >= ?2 AND import_date < ?3 LIMIT 1"),
+            params![version, bucket.start, bucket.next],
             |row| row.get(0),
         )
         .optional()?;

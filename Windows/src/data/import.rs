@@ -128,11 +128,11 @@ pub fn is_sdvx_csv(csv: &str) -> bool {
 
 pub fn import_iidx_csv(game: Game, csv: &str, import_date: i64, play_type: PlayType, version: i32) -> usize {
     let rows = csv::keyed_rows(csv);
-    if rows.is_empty() {
-        return 0;
-    }
     let lookup = (game == Game::IidxInfinitas).then(ChartLookup::load);
     let mut records: Vec<IidxRecord> = rows.iter().filter_map(|row| iidx_record(row, play_type)).collect();
+    if records.is_empty() {
+        return 0;
+    }
     if let Some(lookup) = &lookup {
         for record in &mut records {
             lookup.enrich(record, play_type);
@@ -142,10 +142,9 @@ pub fn import_iidx_csv(game: Game, csv: &str, import_date: i64, play_type: PlayT
     let mut connection = db::conn();
     let Ok(transaction) = connection.transaction() else { return 0 };
     let Ok(group_id) = db::iidx_prepare_group(&transaction, game, import_date, play_type, version) else { return 0 };
-    if db::iidx_insert_records(&transaction, &group_id, &records).is_err() {
+    if db::iidx_insert_records(&transaction, &group_id, &records).is_err() || transaction.commit().is_err() {
         return 0;
     }
-    transaction.commit().ok();
     records.len()
 }
 
@@ -162,14 +161,15 @@ pub fn refresh_infinitas_chart_data() {
             }
             let mut connection = db::conn();
             let Ok(transaction) = connection.transaction() else { continue };
-            transaction
+            let replaced = transaction
                 .execute(
                     "DELETE FROM iidx_song_record WHERE group_id = ?1 AND play_type = ?2",
                     rusqlite::params![group.id, play_type.value()],
                 )
-                .ok();
-            db::iidx_insert_records(&transaction, &group.id, &records).ok();
-            transaction.commit().ok();
+                .and_then(|_| db::iidx_insert_records(&transaction, &group.id, &records));
+            if replaced.is_ok() {
+                transaction.commit().ok();
+            }
         }
     }
 }
@@ -191,8 +191,9 @@ pub fn import_tower_csv(csv: &str) -> usize {
     }
     let mut connection = db::conn();
     let Ok(transaction) = connection.transaction() else { return 0 };
-    db::iidx_replace_tower(&transaction, &entries).ok();
-    transaction.commit().ok();
+    if db::iidx_replace_tower(&transaction, &entries).is_err() || transaction.commit().is_err() {
+        return 0;
+    }
     entries.len()
 }
 
@@ -229,8 +230,9 @@ pub fn import_sdvx_csv(csv: &str, import_date: i64, version: i32) -> usize {
     else {
         return 0;
     };
-    db::sdvx_insert_records(&transaction, &group_id, &records).ok();
-    transaction.commit().ok();
+    if db::sdvx_insert_records(&transaction, &group_id, &records).is_err() || transaction.commit().is_err() {
+        return 0;
+    }
     records.len()
 }
 
@@ -292,8 +294,9 @@ pub fn import_polaris_json(payload: &str, import_date: i64) -> usize {
     else {
         return 0;
     };
-    db::polaris_insert_records(&transaction, &group_id, &records).ok();
-    transaction.commit().ok();
+    if db::polaris_insert_records(&transaction, &group_id, &records).is_err() || transaction.commit().is_err() {
+        return 0;
+    }
     records.len()
 }
 
@@ -353,8 +356,9 @@ pub fn import_ddr_json(payload: &str, import_date: i64) -> usize {
     let Ok(group_id) = db::prepare_group(&transaction, "ddr_import_group", "ddr_song_record", import_date, 1) else {
         return 0;
     };
-    db::ddr_insert_records(&transaction, &group_id, &records).ok();
-    transaction.commit().ok();
+    if db::ddr_insert_records(&transaction, &group_id, &records).is_err() || transaction.commit().is_err() {
+        return 0;
+    }
     records.len()
 }
 

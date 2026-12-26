@@ -45,8 +45,14 @@ impl AppView {
     }
 
     pub fn import_file(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
-        let imported = read_text(path).and_then(|csv| self.import_csv_text(&csv, window, cx));
+        let csv = read_text(path);
+        let is_tower = csv.as_deref().is_some_and(import::is_tower_csv);
+        let imported = csv.and_then(|csv| self.import_csv_text(&csv, window, cx));
         match imported {
+            Some(count) if count > 0 && is_tower => {
+                self.page = Page::Tower;
+                cx.notify();
+            }
             Some(count) if count > 0 => {
                 self.page = Page::Scores;
                 self.open_summary(0, cx);
@@ -62,6 +68,14 @@ impl AppView {
             Game::SoundVoltex => SAMPLE_SDVX,
             _ => return,
         };
+        let version = match self.game {
+            Game::SoundVoltex => Some(self.sdvx_version),
+            _ => self.group_version(),
+        };
+        if db::has_group_on_day(self.game, version, db::now()) {
+            self.alert(t("Alert.Import.Error.Title"), t("Alert.Import.Error.Subtitle.ScoresAlreadyImported"), cx);
+            return;
+        }
         if self.import_csv_text(csv, window, cx).is_some() {
             self.page = Page::Scores;
             cx.notify();
