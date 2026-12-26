@@ -9,12 +9,10 @@ H = S / 2
 CAP = 700
 SIDE = 10
 CHAMFER = 72
-SLIT_Y, SLIT_H = 215, 20
-SLITS = False
 MID = 392.3
 
 
-def glyph(width, strokes, slit=True, clip=True, extra=None, flat=None, square=False):
+def glyph(width, strokes, clip=True, extra=None, flat=None, square=False):
     l, r, c = H, width - H, width / 2
     b, t, m = H, CAP - H, MID
     env = dict(l=l, r=r, c=c, b=b, t=t, m=m, W=width)
@@ -32,8 +30,6 @@ def glyph(width, strokes, slit=True, clip=True, extra=None, flat=None, square=Fa
         g = g.buffer(-CHAMFER, join_style=2).buffer(CHAMFER, join_style=3)
     if flat:
         g = unary_union([g] + flat(**env))
-    if slit:
-        g = g.difference(box(-50, SLIT_Y, width + 50, SLIT_Y + SLIT_H))
     return g, width
 
 
@@ -220,7 +216,7 @@ metrics["space"] = (260, 0)
 
 for ch, (w, fn) in G.items():
     name = NAMES.get(ch, ch)
-    geom, width = glyph(w, fn, slit=SLITS and ch not in ".-!", **OPTIONS.get(ch, {}))
+    geom, width = glyph(w, fn, **OPTIONS.get(ch, {}))
     glyphs[name] = draw(geom, SIDE)
     metrics[name] = (int(width + 2 * SIDE), SIDE)
     order.append(name)
