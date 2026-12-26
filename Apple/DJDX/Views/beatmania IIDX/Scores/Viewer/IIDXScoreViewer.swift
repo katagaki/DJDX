@@ -189,35 +189,13 @@ Scores.Viewer.LastPlayDate.\(songRecord.lastPlayDate.formatted(date: .long, time
         let segments: [DifficultySegmentedPicker<IIDXLevel>.Segment] = availableLevels.map { level in
             DifficultySegmentedPicker<IIDXLevel>.Segment(
                 tag: level,
-                number: String(difficultyNumber(for: level)),
+                number: String(songRecord.score(for: level)?.difficulty ?? 0),
                 name: Text(LocalizedStringKey(level.rawValue)),
-                color: difficultyColor(for: level)
+                color: level.chartColor
             )
         }
         DifficultySegmentedPicker(segments: segments, selection: $selectedLevel)
             .padding(.top, 4.0)
-    }
-
-    private func difficultyNumber(for level: IIDXLevel) -> Int {
-        switch level {
-        case .beginner: return songRecord.beginnerScore.difficulty
-        case .normal: return songRecord.normalScore.difficulty
-        case .hyper: return songRecord.hyperScore.difficulty
-        case .another: return songRecord.anotherScore.difficulty
-        case .leggendaria: return songRecord.leggendariaScore.difficulty
-        default: return 0
-        }
-    }
-
-    private func difficultyColor(for level: IIDXLevel) -> Color {
-        switch level {
-        case .beginner: return .green
-        case .normal: return .blue
-        case .hyper: return .orange
-        case .another: return .red
-        case .leggendaria: return .purple
-        default: return .accent
-        }
     }
 
     private func radarKey(_ playType: IIDXPlayType, _ difficulty: Int) -> String {

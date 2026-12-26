@@ -97,3 +97,18 @@ enum IIDXDJLevel: String, Codable {
         }
     }
 }
+
+extension IIDXDJLevel {
+    static func level(score: Int, maxScore: Int) -> IIDXDJLevel {
+        switch score * 9 / maxScore {
+        case 8...: .djAAA
+        case 7: .djAA
+        case 6: .djA
+        case 5: .djB
+        case 4: .djC
+        case 3: .djD
+        case 2: .djE
+        default: .djF
+        }
+    }
+}

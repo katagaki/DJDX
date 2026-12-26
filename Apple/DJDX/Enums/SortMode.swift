@@ -10,17 +10,6 @@ enum SortMode: String, CaseIterable, Codable {
     case difficulty = "Shared.Sort.Difficulty"
     case lastPlayDate = "Shared.Sort.LastPlayDate"
 
-    static let whenLevelFiltered: [SortMode] = [
-        .title,
-        .clearType,
-        .djLevel,
-        .scoreRate,
-        .score,
-        .missCount,
-        .difficulty,
-        .lastPlayDate
-    ]
-
     private var extraRawValues: [String] {
         switch self {
         case .title: return ["タイトル", "Shared.Sort.Title"]

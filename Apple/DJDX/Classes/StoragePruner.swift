@@ -86,7 +86,7 @@ enum StoragePruner {
 
     private static func removeOrphanedSessionImages() -> Int64 {
         let fileManager = FileManager.default
-        let directory = sessionImagesDirectory()
+        let directory = ICloudBackupManager.sessionImagesURL
         guard let referenced = CapturedPlay.referencedImageFilenames(),
               let items = try? fileManager.contentsOfDirectory(
                 at: directory, includingPropertiesForKeys: [.contentModificationDateKey]
@@ -118,12 +118,6 @@ enum StoragePruner {
     private static func cachesDirectory() -> URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-    }
-
-    private static func sessionImagesDirectory() -> URL {
-        SharedContainer.containerURL
-            .appendingPathComponent("Sessions", isDirectory: true)
-            .appendingPathComponent("Images", isDirectory: true)
     }
 
     // MARK: Survey

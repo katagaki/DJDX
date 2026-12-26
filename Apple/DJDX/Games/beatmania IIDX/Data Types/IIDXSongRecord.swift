@@ -136,8 +136,8 @@ struct IIDXLevelScore: Codable, Equatable, Hashable {
     var clearType: String
     var djLevel: String
 
-    init(level: IIDXLevel,
-         difficulty: Int,
+    init(level: IIDXLevel = .unknown,
+         difficulty: Int = 0,
          score: Int = 0,
          perfectGreatCount: Int = 0,
          greatCount: Int = 0,
@@ -152,17 +152,6 @@ struct IIDXLevelScore: Codable, Equatable, Hashable {
         self.missCount = missCount
         self.clearType = clearType
         self.djLevel = djLevel
-    }
-
-    init() {
-        self.level = .unknown
-        self.difficulty = 0
-        self.score = 0
-        self.perfectGreatCount = 0
-        self.greatCount = 0
-        self.missCount = 0
-        self.clearType = "NO PLAY"
-        self.djLevel = "---"
     }
 
     func djLevelEnum() -> IIDXDJLevel {

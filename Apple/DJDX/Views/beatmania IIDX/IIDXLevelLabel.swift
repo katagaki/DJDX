@@ -20,17 +20,6 @@ struct IIDXLevelLabel: View {
     var body: some View {
         let name = String(localized: String.LocalizationValue(levelType.rawValue))
         LevelBadge(name: layout == .compact ? String(name.prefix(1)) : name,
-                   level: String(score.difficulty), tint: foregroundColor(), layout: layout)
-    }
-
-    func foregroundColor() -> Color {
-        switch levelType {
-        case .beginner: return Color.green
-        case .normal: return Color.blue
-        case .hyper: return Color.orange
-        case .another: return Color.red
-        case .leggendaria: return Color.purple
-        default: return Color.primary
-        }
+                   level: String(score.difficulty), tint: levelType.chartColor, layout: layout)
     }
 }

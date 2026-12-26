@@ -263,9 +263,9 @@ enum OnboardingSample {
         let score = sample.score
         return ImportSummaryEntry(
             title: sample.record.title,
-            difficulty: "SP \(IIDXImportSummaryBuilder.name(for: sample.level))",
+            difficulty: "SP \(sample.level.chartName)",
             level: String(score.difficulty),
-            difficultyColor: IIDXImportSummaryBuilder.color(for: sample.level),
+            difficultyColor: sample.level.chartColor,
             lampStyle: ShareCardEntry.iidxLampStyle(for: score.clearType),
             levelValue: Double(score.difficulty),
             previousScore: previousScore,

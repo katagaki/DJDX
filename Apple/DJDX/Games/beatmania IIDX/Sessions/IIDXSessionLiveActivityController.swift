@@ -115,13 +115,11 @@ final class IIDXSessionLiveActivityController {
     }
 
     func updatePauseState(sessionID: String, isPaused: Bool, pausedElapsed: TimeInterval?, runningStart: Date?) {
-        guard sessionID == self.sessionID, let activity else { return }
+        guard sessionID == self.sessionID, activity != nil else { return }
         self.isPaused = isPaused
         self.pausedElapsed = pausedElapsed
         self.runningStart = runningStart
-        let content = ActivityContent(state: contentState(for: sessionID), staleDate: nil)
-        nonisolated(unsafe) let target = activity
-        Task { await target.update(content) }
+        refresh(sessionID: sessionID)
     }
 
     private func resetTransientState() {
@@ -139,9 +137,7 @@ final class IIDXSessionLiveActivityController {
         metricsUpdate?.cancel()
         metricsUpdate = nil
         guard let activity, let sessionID else { return }
-        let content = ActivityContent(state: contentState(for: sessionID), staleDate: nil)
-        nonisolated(unsafe) let target = activity
-        Task { await target.end(content, dismissalPolicy: .immediate) }
+        endActivity(activity, sessionID: sessionID)
         self.activity = nil
         self.sessionID = nil
     }

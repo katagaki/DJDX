@@ -30,17 +30,6 @@ struct LampReportSheet: View {
         }
     }
 
-    private var levelColor: Color {
-        switch level {
-        case .beginner: .green
-        case .normal: .blue
-        case .hyper: .orange
-        case .another: .red
-        case .leggendaria: .purple
-        default: .accent
-        }
-    }
-
     var body: some View {
         NavigationStack {
             Form {
@@ -54,7 +43,7 @@ struct LampReportSheet: View {
                             IIDXPlayTypeBadge(playType: playType, size: 11.0)
                             if difficulty > 0 {
                                 LevelBadge(name: String(localized: String.LocalizationValue(level.rawValue)),
-                                           level: String(difficulty), tint: levelColor, layout: .horizontal)
+                                           level: String(difficulty), tint: level.chartColor, layout: .horizontal)
                             }
                         }
                     }

@@ -7,7 +7,6 @@ enum SDVXResultReader {
     static let digitLabels = Set(SDVXResultLayout.standard.numberFields.keys)
         .union(SDVXResultLayout.withoutSCritical.numberFields.keys)
 
-    private static let maximumDimension: CGFloat = 2048.0
     private static let difficultyLabel = "difficulty_label"
     private static let minimumDigitConfidence: Float = 0.8
     private static let smallTextScales: [CGFloat] = [1.5, 1.0, SDVXResultRectifier.scale]
@@ -25,7 +24,7 @@ enum SDVXResultReader {
 
     static func prewarm() async {
         guard claimPrewarm() else { return }
-        guard let image = warmupImage() else { return }
+        guard let image = IIDXResultReader.warmupImage() else { return }
         await withTaskGroup(of: Void.self) { group in
             group.addTask { SDVXPanelLocator.prewarm(image) }
             group.addTask { SDVXNumberRecognizer.prewarm() }
@@ -42,24 +41,8 @@ enum SDVXResultReader {
         }
     }
 
-    private static func warmupImage() -> CGImage? {
-        let dimension = 64
-        guard let context = CGContext(
-            data: nil,
-            width: dimension,
-            height: dimension,
-            bitsPerComponent: 8,
-            bytesPerRow: dimension * 4,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else { return nil }
-        context.setFillColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1.0)
-        context.fill(CGRect(x: 0, y: 0, width: dimension, height: dimension))
-        return context.makeImage()
-    }
-
     static func detect(imageData: Data) async throws -> [DetectedRegion] {
-        guard let image = uprightImage(from: imageData) else {
+        guard let image = IIDXResultReader.uprightCGImage(from: imageData, maxDimension: 2048.0) else {
             throw IIDXSessionTextRecognizerError.invalidImage
         }
         return try await detect(cgImage: image)
@@ -320,26 +303,5 @@ enum SDVXResultReader {
 
     private static func joinLines(_ lines: [OCRLine]) -> String {
         lines.sorted { $0.box.minX < $1.box.minX }.map(\.text).joined(separator: " ")
-    }
-
-    private static func uprightImage(from data: Data) -> CGImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                  kCGImageSourceCreateThumbnailFromImageAlways: true,
-                  kCGImageSourceCreateThumbnailWithTransform: true,
-                  kCGImageSourceThumbnailMaxPixelSize: maximumDimension
-              ] as CFDictionary) else { return nil }
-        return decoded(image)
-    }
-
-    // HEIC images decode lazily, and parallel readers can deadlock decoding the same one.
-    private static func decoded(_ image: CGImage) -> CGImage {
-        guard let context = CGContext(
-            data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
-            space: image.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        ) else { return image }
-        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        return context.makeImage() ?? image
     }
 }

@@ -148,7 +148,7 @@ struct SessionDetailView: View {
         let points = heartRatePoints
         if !heartRateSamples.isEmpty || !points.isEmpty {
             NavigationLink {
-                SessionHeartRateDetailView(session: session, plays: plays)
+                SessionHeartRateDetailView(session: session, plays: plays, points: points)
             } label: {
                 SessionHeartRateCard(samples: heartRateSamples, points: points)
                     .contentShape(.rect)

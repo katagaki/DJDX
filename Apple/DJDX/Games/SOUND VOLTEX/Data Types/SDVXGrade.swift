@@ -40,19 +40,14 @@ enum SDVXGrade: String, Codable {
     }
 
     // Minimum score (out of 10,000,000) required for each grade
+    static let thresholds: [(grade: SDVXGrade, score: Int)] = [
+        (.c, 6_500_000), (.b, 7_500_000), (.a, 8_700_000), (.aPlus, 9_000_000),
+        (.aa, 9_300_000), (.aaPlus, 9_500_000), (.aaa, 9_700_000), (.aaaPlus, 9_800_000),
+        (.s, 9_900_000)
+    ]
+
     static func grade(forScore score: Int) -> SDVXGrade {
-        switch score {
-        case 9_900_000...: return .s
-        case 9_800_000..<9_900_000: return .aaaPlus
-        case 9_700_000..<9_800_000: return .aaa
-        case 9_500_000..<9_700_000: return .aaPlus
-        case 9_300_000..<9_500_000: return .aa
-        case 9_000_000..<9_300_000: return .aPlus
-        case 8_700_000..<9_000_000: return .a
-        case 7_500_000..<8_700_000: return .b
-        case 6_500_000..<7_500_000: return .c
-        case 1..<6_500_000: return .d
-        default: return .none
-        }
+        guard score > 0 else { return .none }
+        return thresholds.last { score >= $0.score }?.grade ?? .d
     }
 }

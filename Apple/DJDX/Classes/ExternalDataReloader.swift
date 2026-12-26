@@ -321,19 +321,7 @@ struct ExternalDataReloader {
                         indexOfHeader..<documentBody.children().count
                     ]))
                     if let tables = try? documentAfterHeader.select("div.ie5") {
-                        for table in tables {
-                            if let tableRows = try? table.select("tr") {
-                                for tableRow in tableRows {
-                                    if let tableRowColumns = try? tableRow.select("td"),
-                                       tableRowColumns.count == 13 {
-                                        let tableColumnData = tableRowColumns.compactMap({ try? $0.text() })
-                                        if tableColumnData.count == 13 {
-                                            iidxSongsFromWiki.append(IIDXSong(tableColumnData))
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        iidxSongsFromWiki = songRowColumns(in: tables).map { IIDXSong($0) }
                     }
                 }
             }
@@ -354,24 +342,22 @@ struct ExternalDataReloader {
                let documentContents = try? htmlDocumentBody.select("#contents").first(),
                let documentBody = try? documentContents.select("#body").first(),
                let tables = try? documentBody.select("div.ie5") {
-                for table in tables {
-                    if let tableRows = try? table.select("tr") {
-                        for tableRow in tableRows {
-                            if let tableRowColumns = try? tableRow.select("td"),
-                               tableRowColumns.count == 13 {
-                                let tableColumnData = tableRowColumns.compactMap({ try? $0.text() })
-                                if tableColumnData.count == 13 {
-                                    iidxSongsFromWiki.append(IIDXSong(tableColumnData))
-                                }
-                            }
-                        }
-                    }
-                }
+                iidxSongsFromWiki = songRowColumns(in: tables).map { IIDXSong($0) }
             }
             return iidxSongsFromWiki
         } catch {
             debugPrint(error.localizedDescription)
             return nil
+        }
+    }
+
+    private static func songRowColumns(in tables: Elements) -> [[String]] {
+        tables.flatMap { table in
+            ((try? table.select("tr"))?.array() ?? []).compactMap { row in
+                guard let columns = try? row.select("td"), columns.count == 13 else { return nil }
+                let texts = columns.compactMap { try? $0.text() }
+                return texts.count == 13 ? texts : nil
+            }
         }
     }
 
@@ -481,15 +467,9 @@ extension ExternalDataReloader {
                     Elements(Array(documentBody.children()[0..<$0]))
                 } ?? documentBody.children()
                 if let tables = try? scope.select("div.ie5") {
-                    for table in tables {
-                        guard let tableRows = try? table.select("tr") else { continue }
-                        for tableRow in tableRows {
-                            guard let tableRowColumns = try? tableRow.select("td"),
-                                  tableRowColumns.count == 13 else { continue }
-                            let columnData = tableRowColumns.compactMap { try? $0.text() }
-                            if let parsed = IIDXSong.parseLevelRow(columnData) {
-                                levels[parsed.compactTitle] = parsed.levels
-                            }
+                    for columns in songRowColumns(in: tables) {
+                        if let parsed = IIDXSong.parseLevelRow(columns) {
+                            levels[parsed.compactTitle] = parsed.levels
                         }
                     }
                 }

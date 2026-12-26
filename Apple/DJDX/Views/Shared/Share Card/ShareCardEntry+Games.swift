@@ -20,17 +20,6 @@ extension ShareCardEntry {
         }
     }
 
-    static func iidxDifficultyColor(for level: IIDXLevel) -> Color {
-        switch level {
-        case .beginner: .green
-        case .normal: .blue
-        case .hyper: .orange
-        case .another: .red
-        case .leggendaria: .purple
-        default: .white
-        }
-    }
-
     init(iidxSongRecord songRecord: IIDXSongRecord, level: IIDXLevel,
          score: IIDXLevelScore, scoreRate: Float?, iidxVersion: IIDXVersion) {
         var metrics: [ShareCardMetric] = []
@@ -55,7 +44,7 @@ extension ShareCardEntry {
             lampStyle: Self.iidxLampStyle(for: score.clearType),
             levelText: String(score.difficulty),
             difficultyText: String(localized: String.LocalizationValue(level.rawValue)),
-            difficultyColor: Self.iidxDifficultyColor(for: level),
+            difficultyColor: level.chartColor,
             metrics: metrics,
             titleStyle: AnyShapeStyle(iidxVersion.rowTitleTextColor(for: songRecord.version, level: level,
                                                                     colorScheme: .dark)),

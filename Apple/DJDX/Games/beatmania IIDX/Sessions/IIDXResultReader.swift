@@ -76,7 +76,7 @@ enum IIDXResultReader {
         }
     }
 
-    private static func warmupImage() -> CGImage? {
+    static func warmupImage() -> CGImage? {
         let dimension = 64
         guard let context = CGContext(
             data: nil,
@@ -516,14 +516,6 @@ enum IIDXResultReader {
             failed = true
         }
 
-        func format(_ lines: [OCRLine]) -> String {
-            lines
-                .sorted { $0.box.height > $1.box.height }
-                .map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .filter { !$0.isEmpty }
-                .joined(separator: "\n")
-        }
-
         var titleText = format(titleLines)
         var titleFailed = failed
         if titleText.isEmpty || titleText.count == 1,
@@ -590,14 +582,6 @@ enum IIDXResultReader {
             }
         } catch {
             failed = true
-        }
-
-        func format(_ lines: [OCRLine]) -> String {
-            lines
-                .sorted { $0.box.height > $1.box.height }
-                .map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .filter { !$0.isEmpty }
-                .joined(separator: "\n")
         }
 
         var diffText = format(diffLines)
@@ -733,6 +717,14 @@ enum IIDXResultReader {
 
     // MARK: - Per-region OCR
 
+    private static func format(_ lines: [OCRLine]) -> String {
+        lines
+            .sorted { $0.box.height > $1.box.height }
+            .map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: "\n")
+    }
+
     private static func enlarged(_ crop: CGImage) -> CGImage {
         let width = min(2048, crop.width * 96 / crop.height)
         guard crop.height < 96, width > 0, let context = CGContext(
@@ -751,12 +743,7 @@ enum IIDXResultReader {
         } catch {
             return ("", true)
         }
-        let text = lines
-            .sorted { $0.box.height > $1.box.height }
-            .map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .joined(separator: "\n")
-        return (text, false)
+        return (format(lines), false)
     }
 
     private static func crop(_ box: CGRect, from image: CGImage, tight: Bool) -> CGImage? {
@@ -774,7 +761,7 @@ enum IIDXResultReader {
 
     // MARK: - Image
 
-    private static func uprightCGImage(from data: Data, maxDimension: CGFloat) -> CGImage? {
+    static func uprightCGImage(from data: Data, maxDimension: CGFloat) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,

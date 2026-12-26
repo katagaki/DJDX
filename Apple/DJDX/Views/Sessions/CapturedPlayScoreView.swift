@@ -158,7 +158,7 @@ struct CapturedPlayScoreView: View {
         HStack(spacing: 8.0) {
             if play.level != .unknown, play.difficulty > 0 {
                 LevelBadge(name: String(localized: String.LocalizationValue(play.level.rawValue)),
-                           level: String(play.difficulty), tint: levelColor, layout: .horizontal)
+                           level: String(play.difficulty), tint: play.level.chartColor, layout: .horizontal)
             } else if play.difficulty > 0 {
                 LevelNumberBadge(level: String(play.difficulty), isCompact: false)
             }
@@ -211,17 +211,6 @@ struct CapturedPlayScoreView: View {
             }
             Spacer(minLength: 0.0)
             IIDXScoreText(play.exScore, style: .body)
-        }
-    }
-
-    private var levelColor: Color {
-        switch play.level {
-        case .beginner: .green
-        case .normal: .blue
-        case .hyper: .orange
-        case .another: .red
-        case .leggendaria: .purple
-        default: .accent
         }
     }
 }

@@ -214,21 +214,7 @@ extension IIDXScoresView {
     }
 
     func noteCount(for songRecord: IIDXSongRecord, of level: IIDXLevel) -> Int? {
-        let compactTitle = songRecord.titleCompact()
-        let keyPath: KeyPath<IIDXNoteCount, Int?>?
-        switch level {
-        case .beginner: keyPath = \.beginnerNoteCount
-        case .normal: keyPath = \.normalNoteCount
-        case .hyper: keyPath = \.hyperNoteCount
-        case .another: keyPath = \.anotherNoteCount
-        case .leggendaria: keyPath = \.leggendariaNoteCount
-        default: keyPath = nil
-        }
-        if let keyPath,
-           let song = songCompactTitles[compactTitle] {
-            return (songRecord.playType == .single ? song.spNoteCount : song.dpNoteCount)?[keyPath: keyPath]
-        } else {
-            return nil
-        }
+        guard let song = songCompactTitles[songRecord.titleCompact()] else { return nil }
+        return (songRecord.playType == .single ? song.spNoteCount : song.dpNoteCount)?.noteCount(for: level)
     }
 }

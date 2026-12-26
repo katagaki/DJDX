@@ -64,14 +64,6 @@ struct ScoreFilterSheet: View {
 }
 
 extension ScoreFilterSheet {
-    func toggle<Value: Hashable>(_ value: Value, in set: Binding<Set<Value>>) {
-        if set.wrappedValue.contains(value) {
-            set.wrappedValue.remove(value)
-        } else {
-            set.wrappedValue.insert(value)
-        }
-    }
-
     func resetFilters() {
         difficultiesToShow = []
         levelsToShow = []
@@ -120,7 +112,7 @@ extension ScoreFilterSheet {
     @ViewBuilder
     var sortGroups: some View {
         FlowLayout(horizontalSpacing: 6.0, verticalSpacing: 6.0) {
-            ForEach(SortMode.whenLevelFiltered, id: \.self) { mode in
+            ForEach(SortMode.allCases, id: \.self) { mode in
                 FilterTextChip(title: Text(LocalizedStringKey(mode.rawValue)), isOn: sortMode == mode) {
                     sortMode = mode
                 }
@@ -141,7 +133,7 @@ extension ScoreFilterSheet {
     var filterGroups: some View {
         FilterChipGroup(title: Text(.sharedLevel)) {
             ForEach(IIDXLevel.sorted.filter({ !isBeginnerLevelHidden || $0 != .beginner }), id: \.self) { level in
-                let tint = IIDXLevelLabel(levelType: level, score: IIDXLevelScore()).foregroundColor()
+                let tint = level.chartColor
                 FilterChip(isOn: levelsToShow.contains(level),
                               isDimmed: !levelsToShow.isEmpty && !levelsToShow.contains(level), fill: tint) {
                     toggle(level, in: $levelsToShow)

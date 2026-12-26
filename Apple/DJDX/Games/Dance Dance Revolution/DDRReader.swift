@@ -77,18 +77,9 @@ actor DDRReader {
     private func applyMetadata(to records: [DDRSongRecord]) -> [DDRSongRecord] {
         let metas = loadAllMeta()
         guard !metas.isEmpty else { return records }
-        var metaByCompact: [String: DDRSongMeta] = [:]
-        var metaByMatchKey: [String: DDRSongMeta] = [:]
-        for meta in metas {
-            metaByCompact[meta.titleCompact()] = meta
-            let matchKey = SongTitleMatcher.key(for: meta.title)
-            if !matchKey.isEmpty {
-                metaByMatchKey[matchKey] = meta
-            }
-        }
+        let metaIndex = DDRSongMetaIndex(metas)
         for record in records {
-            if let meta = metaByCompact[record.titleCompact()]
-                ?? metaByMatchKey[SongTitleMatcher.key(for: record.title)] {
+            if let meta = metaIndex.meta(for: record) {
                 record.level = meta.level(style: record.styleEnum, difficulty: record.difficultyEnum)
                 record.version = meta.version
             }
@@ -184,14 +175,7 @@ actor DDRReader {
         guard let database = try? DB.shared.getReadConnection() else { return [] }
         let groups = importGroups(for: version)
         guard !groups.isEmpty else { return [] }
-        let metas = loadAllMeta()
-        var metaByCompact: [String: DDRSongMeta] = [:]
-        var metaByMatchKey: [String: DDRSongMeta] = [:]
-        for meta in metas {
-            metaByCompact[meta.titleCompact()] = meta
-            let matchKey = SongTitleMatcher.key(for: meta.title)
-            if !matchKey.isEmpty { metaByMatchKey[matchKey] = meta }
-        }
+        let metaIndex = DDRSongMetaIndex(loadAllMeta())
         let query = DB.songRecordTable
             .select(DB.srImportGroupID, DB.srTitle, DB.srFlareSkill)
             .filter(groups.map(\.id).contains(DB.srImportGroupID)
@@ -202,8 +186,7 @@ actor DDRReader {
             let record = DDRSongRecord()
             record.title = row[DB.srTitle]
             record.flareSkill = row[DB.srFlareSkill]
-            let meta = metaByCompact[record.titleCompact()]
-                ?? metaByMatchKey[SongTitleMatcher.key(for: record.title)]
+            let meta = metaIndex.meta(for: record)
             record.version = meta?.version ?? 0
             recordsByGroup[row[DB.srImportGroupID], default: []].append(record)
         }
@@ -227,5 +210,24 @@ actor DDRReader {
         record.flareRank = row[DB.srFlareRank]
         record.jacketPath = row[DB.srJacketPath]
         return record
+    }
+}
+
+private struct DDRSongMetaIndex {
+    private var byCompact: [String: DDRSongMeta] = [:]
+    private var byMatchKey: [String: DDRSongMeta] = [:]
+
+    init(_ metas: [DDRSongMeta]) {
+        for meta in metas {
+            byCompact[meta.titleCompact()] = meta
+            let matchKey = SongTitleMatcher.key(for: meta.title)
+            if !matchKey.isEmpty {
+                byMatchKey[matchKey] = meta
+            }
+        }
+    }
+
+    func meta(for record: DDRSongRecord) -> DDRSongMeta? {
+        byCompact[record.titleCompact()] ?? byMatchKey[SongTitleMatcher.key(for: record.title)]
     }
 }

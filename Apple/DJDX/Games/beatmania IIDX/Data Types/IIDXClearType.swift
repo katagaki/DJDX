@@ -22,15 +22,7 @@ enum IIDXClearType: String, Codable {
         .noPlay
     ]
 
-    static let sortedWithoutNoPlay: [IIDXClearType] = [
-        .fullComboClear,
-        .clear,
-        .easyClear,
-        .assistClear,
-        .hardClear,
-        .exHardClear,
-        .failed
-    ]
+    static let sortedWithoutNoPlay = sorted.filter { $0 != .noPlay }
 
     static let ascending: [IIDXClearType] = [
         .noPlay,

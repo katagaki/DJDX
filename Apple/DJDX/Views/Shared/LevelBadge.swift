@@ -150,12 +150,7 @@ struct LevelNumberBadge: View {
         }
         .padding(.horizontal, isCompact ? 6.0 : 9.0)
         .frame(height: isCompact ? 20.0 : 32.0)
-        .background(LinearGradient(colors: [Color(hex: 0x2A2D33), Color(hex: 0x111215)],
-                                   startPoint: .top, endPoint: .bottom))
-        .clipShape(.rect(cornerRadius: radius))
-        .overlay {
-            RoundedRectangle(cornerRadius: radius).strokeBorder(.white.opacity(0.25), lineWidth: 1.0)
-        }
+        .badgeSurface(cornerRadius: radius)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "LEVEL \(level)"))
         .fixedSize()

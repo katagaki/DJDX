@@ -178,12 +178,4 @@ struct DDRScoreFilterSheet: View {
             }
         }
     }
-
-    func toggle<Element: Hashable>(_ element: Element, in binding: Binding<Set<Element>>) {
-        if binding.wrappedValue.contains(element) {
-            binding.wrappedValue.remove(element)
-        } else {
-            binding.wrappedValue.insert(element)
-        }
-    }
 }

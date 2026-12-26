@@ -21,22 +21,10 @@ enum DDRVersion: Int, Codable, CaseIterable {
         [.world]
     }
 
-    var lightModeColor: UIColor {
-        switch self {
-        case .world: UIColor(red: 60 / 255, green: 200 / 255, blue: 90 / 255, alpha: 1.0)
-        }
-    }
-
-    var darkModeColor: UIColor {
-        switch self {
-        case .world: UIColor(red: 60 / 255, green: 200 / 255, blue: 90 / 255, alpha: 1.0)
-        }
-    }
-
     var color: Color {
-        Color(uiColor: UIColor { traits in
-            traits.userInterfaceStyle == .dark ? darkModeColor : lightModeColor
-        })
+        switch self {
+        case .world: Color(red: 60 / 255, green: 200 / 255, blue: 90 / 255)
+        }
     }
 
     func loginPageRedirectURL() -> URL {

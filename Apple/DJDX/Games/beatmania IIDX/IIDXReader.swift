@@ -13,7 +13,6 @@ actor IIDXReader {
     var sortedSongRecords: [IIDXSongRecord] = []
 
     var songs: [IIDXSong] = []
-    var songNoteCounts: [String: IIDXNoteCount] = [:]
     var versionByMatchKey: [String: String]?
 
     // MARK: Import Groups
@@ -121,7 +120,6 @@ actor IIDXReader {
     func invalidateCachedRecords() {
         importGroupID = nil
         songs = []
-        songNoteCounts = [:]
         versionByMatchKey = nil
     }
 
@@ -202,12 +200,6 @@ actor IIDXReader {
             if songs.isEmpty {
                 songs = fetchAllSongs()
             }
-            if songNoteCounts.isEmpty {
-                songNoteCounts = songs
-                    .reduce(into: [:]) { partialResult, song in
-                        partialResult[song.titleCompact()] = song.spNoteCount
-                    }
-            }
         }
         var songRecords: [IIDXSongRecord] = []
         let catalogModeChanged = includeUnplayedCatalog != previousIncludeUnplayedCatalog
@@ -284,149 +276,10 @@ actor IIDXReader {
             debugPrint("Filters or sort options were changed, sorting")
 
             sortedSongRecords = songRecords
-            var songLevelScores: [IIDXSongRecord: IIDXLevelScore] = [:]
-
-            if sortOptions.mode != .title && sortOptions.mode != .lastPlayDate {
-                if let levels = filters?.levels,
-                   levels.count == 1,
-                   let level = levels.first,
-                   let keyPath = scoreKeyPath(for: level) {
-                    songLevelScores = sortedSongRecords.reduce(into: [:], { partialResult, songRecord in
-                        partialResult[songRecord] = songRecord[keyPath: keyPath]
-                    })
-                } else if let difficulties = filters?.difficulties,
-                          difficulties.count == 1,
-                          let difficulty = difficulties.first {
-                    songLevelScores = sortedSongRecords.reduce(into: [:], { partialResult, songRecord in
-                        partialResult[songRecord] = songRecord.score(for: difficulty)
-                    })
-                }
-            }
-
             let isAscending = sortOptions.order == .ascending
-
-            if songLevelScores.isEmpty {
-                sortedSongRecords.sort { lhs, rhs in
-                    isAscending ? lhs.title < rhs.title : lhs.title > rhs.title
-                }
-            } else {
-            switch sortOptions.mode {
-            case .title:
-                sortedSongRecords.sort { lhs, rhs in
-                    isAscending ? lhs.title < rhs.title : lhs.title > rhs.title
-                }
-            case .clearType:
-                let clearTypes = IIDXClearType.ascending.filter { $0 != .noPlay }.map(\.rawValue)
-                sortedSongRecords = songLevelScores
-                    .sorted(by: { lhs, rhs in
-                        let lhsIndex = clearTypes.firstIndex(of: lhs.value.clearType)
-                        let rhsIndex = clearTypes.firstIndex(of: rhs.value.clearType)
-                        if lhsIndex == rhsIndex {
-                            return lhs.key.title < rhs.key.title
-                        } else {
-                            if let lhsIndex, let rhsIndex {
-                                return isAscending ? lhsIndex < rhsIndex : lhsIndex > rhsIndex
-                            } else {
-                                return lhsIndex != nil
-                            }
-                        }
-                    })
-                    .map({ $0.key })
-            case .djLevel:
-                let djLevels = IIDXDJLevel.sorted
-                sortedSongRecords = songLevelScores
-                    .sorted(by: { lhs, rhs in
-                        let lhsIndex = djLevels.firstIndex(of: lhs.value.djLevelEnum())
-                        let rhsIndex = djLevels.firstIndex(of: rhs.value.djLevelEnum())
-                        if lhsIndex == rhsIndex {
-                            return lhs.key.title < rhs.key.title
-                        } else {
-                            if let lhsIndex, let rhsIndex {
-                                return isAscending ? lhsIndex < rhsIndex : lhsIndex > rhsIndex
-                            } else {
-                                if lhsIndex == nil && rhsIndex != nil {
-                                    return false
-                                } else {
-                                    return true
-                                }
-                            }
-                        }
-                    })
-                    .map({ $0.key })
-            case .scoreRate:
-                if songNoteCounts.count > 0 {
-                    sortedSongRecords = songLevelScores
-                        .sorted(by: { lhs, rhs in
-                            let lhsSong = songNoteCounts[lhs.key.titleCompact()]
-                            let rhsSong = songNoteCounts[rhs.key.titleCompact()]
-                            if lhsSong == nil && rhsSong != nil {
-                                return false
-                            } else if lhsSong != nil && rhsSong == nil {
-                                return true
-                            } else if let lhsSong, let rhsSong {
-                                if let lhsNoteCount = lhsSong.noteCount(for: lhs.value.level),
-                                   let rhsNoteCount = rhsSong.noteCount(for: rhs.value.level) {
-                                    let lhsScoreRate = Float(lhs.value.score) / Float(lhsNoteCount * 2)
-                                    let rhsScoreRate = Float(rhs.value.score) / Float(rhsNoteCount * 2)
-                                    if lhsScoreRate.isZero && rhsScoreRate > .zero {
-                                        return false
-                                    } else if rhsScoreRate.isZero && rhsScoreRate > .zero {
-                                        return true
-                                    } else if lhsScoreRate.isZero && rhsScoreRate.isZero {
-                                        return lhs.key.title < rhs.key.title
-                                    } else {
-                                        return isAscending ? lhsScoreRate < rhsScoreRate
-                                            : lhsScoreRate > rhsScoreRate
-                                    }
-                                } else {
-                                    return false
-                                }
-                            } else {
-                                return lhs.key.title < rhs.key.title
-                            }
-                        })
-                        .map({ $0.key })
-                }
-            case .score:
-                sortedSongRecords = songLevelScores
-                    .sorted(by: { lhs, rhs in
-                        if lhs.value.score == rhs.value.score {
-                            return lhs.key.title < rhs.key.title
-                        } else {
-                            return isAscending ? lhs.value.score < rhs.value.score
-                                : lhs.value.score > rhs.value.score
-                        }
-                    })
-                    .map({ $0.key })
-            case .missCount:
-                sortedSongRecords = songLevelScores
-                    .sorted(by: { lhs, rhs in
-                        if lhs.value.missCount == rhs.value.missCount {
-                            return lhs.key.title < rhs.key.title
-                        } else {
-                            return isAscending ? lhs.value.missCount < rhs.value.missCount
-                                : lhs.value.missCount > rhs.value.missCount
-                        }
-                    })
-                    .map({ $0.key })
-            case .difficulty:
-                sortedSongRecords = songLevelScores
-                    .sorted(by: { lhs, rhs in
-                        if lhs.value.difficulty == rhs.value.difficulty {
-                            return lhs.key.title < rhs.key.title
-                        } else {
-                            return isAscending ? lhs.value.difficulty < rhs.value.difficulty
-                                : lhs.value.difficulty > rhs.value.difficulty
-                        }
-                    })
-                    .map({ $0.key })
-            case .lastPlayDate:
-                sortedSongRecords.sort { lhs, rhs in
-                    isAscending ? lhs.lastPlayDate < rhs.lastPlayDate
-                        : lhs.lastPlayDate > rhs.lastPlayDate
-                }
+            sortedSongRecords.sort { lhs, rhs in
+                isAscending ? lhs.title < rhs.title : lhs.title > rhs.title
             }
-            } // else songLevelScores.isEmpty
 
             songRecords = sortedSongRecords
         } else {
@@ -461,39 +314,22 @@ actor IIDXReader {
         var seenKeys: Set<String> = []
         var result: [IIDXSongRecord] = []
 
-        if !songs.isEmpty {
-            for song in songs {
-                let levels = playType == .single ? song.spLevels : song.dpLevels
-                guard !levels.isEmpty else { continue }
-                let fp = SongTitleMatcher.LevelFingerprint(
-                    normal: levels[.normal] ?? 0,
-                    hyper: levels[.hyper] ?? 0,
-                    another: levels[.another] ?? 0,
-                    leggendaria: levels[.leggendaria] ?? 0
-                )
-                let key = SongTitleMatcher.key(for: song.title)
-                guard !key.isEmpty,
-                      !seenKeys.contains(key),
-                      !playedIndex.contains(title: song.title, fingerprint: fp) else { continue }
-                seenKeys.insert(key)
-                result.append(Self.makeUnplayedRecord(
-                    title: song.title,
-                    version: versions[key] ?? "",
-                    playType: playType,
-                    levels: levels
-                ))
+        let entries: [(title: String, levels: [IIDXLevel: Int], version: (String) -> String)] = if songs.isEmpty {
+            loadTextageFallbackEntries().map { entry in
+                (entry.title, playType == .single ? entry.single : entry.double,
+                 { _ in Self.versionName(for: entry.version) })
             }
-            return result
+        } else {
+            songs.map { song in
+                (song.title, playType == .single ? song.spLevels : song.dpLevels, { versions[$0] ?? "" })
+            }
         }
-
-        for entry in loadTextageFallbackEntries() {
-            let levels = playType == .single ? entry.single : entry.double
-            guard !levels.isEmpty else { continue }
+        for entry in entries where !entry.levels.isEmpty {
             let fp = SongTitleMatcher.LevelFingerprint(
-                normal: levels[.normal] ?? 0,
-                hyper: levels[.hyper] ?? 0,
-                another: levels[.another] ?? 0,
-                leggendaria: levels[.leggendaria] ?? 0
+                normal: entry.levels[.normal] ?? 0,
+                hyper: entry.levels[.hyper] ?? 0,
+                another: entry.levels[.another] ?? 0,
+                leggendaria: entry.levels[.leggendaria] ?? 0
             )
             let key = SongTitleMatcher.key(for: entry.title)
             guard !key.isEmpty,
@@ -502,9 +338,9 @@ actor IIDXReader {
             seenKeys.insert(key)
             result.append(Self.makeUnplayedRecord(
                 title: entry.title,
-                version: Self.versionName(for: entry.version),
+                version: entry.version(key),
                 playType: playType,
-                levels: levels
+                levels: entry.levels
             ))
         }
         return result
@@ -888,19 +724,6 @@ actor IIDXReader {
         guard let database = try? IIDXPlayDataDatabase.current.getReadConnection() else { return [] }
         let query = IIDXPlayDataDatabase.towerEntryTable.order(IIDXPlayDataDatabase.tePlayDate.desc)
         return (try? database.prepare(query).map { Self.towerEntry(from: $0) }) ?? []
-    }
-
-    // MARK: Key Paths
-
-    func scoreKeyPath(for level: IIDXLevel) -> KeyPath<IIDXSongRecord, IIDXLevelScore>? {
-        switch level {
-        case .beginner: return \.beginnerScore
-        case .normal: return \.normalScore
-        case .hyper: return \.hyperScore
-        case .another: return \.anotherScore
-        case .leggendaria: return \.leggendariaScore
-        default: return nil
-        }
     }
 
     // MARK: Row Mapping

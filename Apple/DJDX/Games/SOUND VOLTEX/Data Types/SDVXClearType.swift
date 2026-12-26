@@ -25,14 +25,7 @@ enum SDVXClearType: String, Codable {
         .noPlay
     ]
 
-    static let sortedWithoutNoPlay: [SDVXClearType] = [
-        .perfectUltimateChain,
-        .ultimateChain,
-        .maxxive,
-        .excessive,
-        .complete,
-        .played
-    ]
+    static let sortedWithoutNoPlay = sorted.filter { $0 != .noPlay }
 
     static var sortedStrings: [String] {
         sorted.map { $0.rawValue }

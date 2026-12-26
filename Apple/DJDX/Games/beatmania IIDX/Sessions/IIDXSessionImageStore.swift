@@ -70,26 +70,7 @@ final class IIDXSessionImageStore: @unchecked Sendable {
     }
 
     static func decodeUpright(_ imageData: Data, maxDimension: Int = maxDimension) -> CGImage? {
-        guard let source = CGImageSourceCreateWithData(imageData as CFData, nil) else { return nil }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxDimension
-        ]
-        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
-            return nil
-        }
-        return decoded(image)
-    }
-
-    private static func decoded(_ image: CGImage) -> CGImage {
-        guard let context = CGContext(
-            data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
-            space: image.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        ) else { return image }
-        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        return context.makeImage() ?? image
+        IIDXResultReader.uprightCGImage(from: imageData, maxDimension: CGFloat(maxDimension))
     }
 
     static func encode(
