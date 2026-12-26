@@ -9,7 +9,7 @@ Usage:
 
 By default writes ``../Outputs/predictions.json``. Then:
 
-    uv run python scripts/draw_labels.py --labels ../Outputs/predictions.json
+    uv run python scripts/utilities/draw_labels.py --labels ../Outputs/predictions.json
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import json
 from pathlib import Path
 
 from _common import (
-    DATA_DIR,
+    RESULTS_DIR,
     LABELS_FILE,
     MODELS_DIR,
     OUTPUT_DIR,
@@ -151,7 +151,7 @@ def _unlabelled(n: int) -> list[Path]:
     labelled = set(json.loads(LABELS_FILE.read_text()).keys()) if LABELS_FILE.exists() else set()
     skip = labelled | _excluded()
     out = []
-    for p in iter_images(DATA_DIR):
+    for p in iter_images(RESULTS_DIR):
         if p.name in skip:
             continue
         out.append(p)
@@ -229,20 +229,22 @@ def main() -> None:
     if args.next:
         targets = _unlabelled(args.next)
     elif args.images:
-        targets = [DATA_DIR / n for n in args.images]
+        targets = [RESULTS_DIR / n for n in args.images]
     else:
         raise SystemExit("pass image filenames or --next N")
 
     missing = [p for p in targets if not p.exists()]
     if missing:
         raise SystemExit(f"missing images: {[p.name for p in missing]}")
+    if not targets:
+        raise SystemExit("no unlabelled images found")
 
     preds = predict(targets, args.weights, conf=args.conf, dedupe_iou=args.dedupe_iou,
                     singletons=not args.no_singletons)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(preds, indent=2))
     print(f"\nWrote {args.out}")
-    print(f"Render: uv run python scripts/draw_labels.py --labels {args.out}")
+    print(f"Render: uv run python scripts/utilities/draw_labels.py --labels {args.out}")
 
 
 if __name__ == "__main__":

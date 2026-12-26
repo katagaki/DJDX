@@ -26,13 +26,13 @@ cat <<'EOF'
 Setup complete.
 
 Run commands via uv (no manual activate needed):
-    uv run python scripts/auto_label.py
-    uv run python scripts/labeler.py
+    uv run python scripts/utilities/auto_label.py
+    uv run python scripts/utilities/labeler.py
     uv run python scripts/prepare_dataset.py
     uv run python scripts/train_detector.py
     uv run python scripts/train_rank_classifier.py --target rank
     uv run python scripts/export_coreml.py
-    uv run python scripts/inference_test.py ../data/IMG_0028.jpeg
+    uv run python scripts/utilities/inference_test.py ../Inputs/Results/IMG_0028.jpeg
 
 Or activate the venv yourself the old-fashioned way:
     source .venv/bin/activate
