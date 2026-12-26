@@ -148,13 +148,6 @@ fn unique<T>(items: Vec<T>, key: impl Fn(&T) -> String) -> anyhow::Result<Vec<T>
     Ok(result)
 }
 
-fn require_complete(failure: Option<anyhow::Error>, source: Source) -> anyhow::Result<()> {
-    match failure {
-        Some(error) if db::table_count(source.table()) > 0 => Err(error),
-        _ => Ok(()),
-    }
-}
-
 // MARK: Textage
 
 fn strip_block_comments(line: &str) -> String {
@@ -311,17 +304,10 @@ fn download_sdvx_in() -> anyhow::Result<usize> {
         .filter(|count| *count > 0)
         .unwrap_or(7);
     let mut charts = Vec::new();
-    let mut failure = None;
     for number in 1..=file_count {
-        let page = fetch_text(&format!("https://sdvx.in/sdvx/_/json/songs{number:02}.json"))
-            .and_then(|text| Ok(serde_json::from_str::<Vec<Value>>(&text)?));
-        let songs = match page {
-            Ok(songs) => songs,
-            Err(error) => {
-                failure = Some(error);
-                continue;
-            }
-        };
+        let text = fetch_text(&format!("https://sdvx.in/sdvx/_/json/songs{number:02}.json"))?;
+        let songs: Vec<Value> = serde_json::from_str(&text)?;
+        let mut file_charts = Vec::new();
         for song in songs {
             let digits: String = song["id"].as_str().unwrap_or("").chars().filter(char::is_ascii_digit).collect();
             let title = unescape(song["title"].as_str().unwrap_or("")).trim().to_string();
@@ -344,7 +330,7 @@ fn download_sdvx_in() -> anyhow::Result<usize> {
                     .parse()
                     .unwrap_or(0);
                 if level > 0 {
-                    charts.push(SdvxInChart {
+                    file_charts.push(SdvxInChart {
                         code: code.clone(),
                         slot: slot.to_string(),
                         title: title.clone(),
@@ -354,9 +340,12 @@ fn download_sdvx_in() -> anyhow::Result<usize> {
                 }
             }
         }
+        if file_charts.is_empty() {
+            bail!("empty sdvx.in page {number}");
+        }
+        charts.extend(file_charts);
     }
     let charts = unique(charts, |chart| format!("{}|{}", chart.title_compact, chart.slot))?;
-    require_complete(failure, Source::SdvxIn)?;
     db::replace_sdvx_in_charts(&charts)?;
     Ok(charts.len())
 }
@@ -369,7 +358,8 @@ fn wiki_rows<'a>(elements: impl Iterator<Item = ElementRef<'a>>) -> Vec<Vec<Stri
     let cells = Selector::parse("td").unwrap();
     let mut result = Vec::new();
     for element in elements {
-        for table in element.select(&tables) {
+        let matching_tables = tables.matches(&element).then_some(element).into_iter().chain(element.select(&tables));
+        for table in matching_tables {
             for row in table.select(&rows) {
                 let columns: Vec<String> = row.select(&cells).map(element_text).collect();
                 if columns.len() == 13 {
@@ -403,46 +393,56 @@ fn wiki_body(html: &Html) -> Vec<ElementRef<'_>> {
     html.select(&selector).next().map(|body| body.children().filter_map(ElementRef::wrap).collect()).unwrap_or_default()
 }
 
-fn download_wiki_iidx() -> anyhow::Result<usize> {
-    let mut songs = Vec::new();
+fn parse_wiki_iidx_pages(new_html: &str, old_html: &str) -> anyhow::Result<Vec<IidxSong>> {
     let mut levels: HashMap<String, ([i32; 5], [i32; 5])> = HashMap::new();
-    let mut failure = None;
-    if let Some(text) = fetch_text(IIDX_NEW_SONGS_URL).map_err(|error| failure = Some(error)).ok() {
-        let html = Html::parse_document(&text);
-        let children = wiki_body(&html);
-        let header = children
-            .iter()
-            .position(|element| matches!(element.value().name(), "h3" | "h4") && element_text(*element).contains("総ノーツ数"));
-        let split = header.unwrap_or(children.len());
-        songs.extend(note_count_songs(wiki_rows(children[split..].iter().copied())));
-        for columns in wiki_rows(children[..split].iter().copied()) {
-            let title = &columns[11];
-            if title.is_empty() {
-                continue;
-            }
-            let level = |index: usize| {
-                let raw = &columns[index];
-                let cleaned = match (raw.find('['), raw.rfind(']')) {
-                    (Some(open), Some(close)) if close > open => format!("{}{}", &raw[..open], &raw[close + 1..]),
-                    _ => raw.clone(),
-                };
-                cleaned.trim().parse::<i32>().ok().filter(|value| (1..=12).contains(value)).unwrap_or(0)
-            };
-            levels.insert(compact(title), ([level(0), level(1), level(2), level(3), level(4)], [0, level(5), level(6), level(7), level(8)]));
+    let html = Html::parse_document(new_html);
+    let children = wiki_body(&html);
+    let header = children
+        .iter()
+        .position(|element| matches!(element.value().name(), "h3" | "h4") && element_text(*element).contains("総ノーツ数"))
+        .context("missing note count header")?;
+    let latest_songs = note_count_songs(wiki_rows(children[header..].iter().copied()));
+    if latest_songs.is_empty() {
+        bail!("missing latest version songs");
+    }
+    for columns in wiki_rows(children[..header].iter().copied()) {
+        let title = &columns[11];
+        if title.is_empty() {
+            continue;
         }
+        let level = |index: usize| {
+            let raw = &columns[index];
+            let cleaned = match (raw.find('['), raw.rfind(']')) {
+                (Some(open), Some(close)) if close > open => format!("{}{}", &raw[..open], &raw[close + 1..]),
+                _ => raw.clone(),
+            };
+            cleaned.trim().parse::<i32>().ok().filter(|value| (1..=12).contains(value)).unwrap_or(0)
+        };
+        levels.insert(compact(title), ([level(0), level(1), level(2), level(3), level(4)], [0, level(5), level(6), level(7), level(8)]));
     }
-    if let Some(text) = fetch_text(IIDX_OLD_SONGS_URL).map_err(|error| failure = Some(error)).ok() {
-        let html = Html::parse_document(&text);
-        songs.extend(note_count_songs(wiki_rows(wiki_body(&html).into_iter())));
+    if levels.is_empty() {
+        bail!("missing latest version levels");
     }
+    let old_doc = Html::parse_document(old_html);
+    let existing_songs = note_count_songs(wiki_rows(wiki_body(&old_doc).into_iter()));
+    if existing_songs.is_empty() {
+        bail!("missing existing version songs");
+    }
+    let mut songs = latest_songs;
+    songs.extend(existing_songs);
     for song in &mut songs {
         if let Some((sp, dp)) = levels.get(&song.title_compact) {
             song.sp_levels = *sp;
             song.dp_levels = *dp;
         }
     }
-    let songs = unique(songs, |song| song.title_compact.clone())?;
-    require_complete(failure, Source::BemaniWiki)?;
+    unique(songs, |song| song.title_compact.clone())
+}
+
+fn download_wiki_iidx() -> anyhow::Result<usize> {
+    let new_html = fetch_text(IIDX_NEW_SONGS_URL)?;
+    let old_html = fetch_text(IIDX_OLD_SONGS_URL)?;
+    let songs = parse_wiki_iidx_pages(&new_html, &old_html)?;
     db::replace_iidx_songs(&songs)?;
     Ok(songs.len())
 }
@@ -486,17 +486,24 @@ fn ddr_songs(text: &str, base_version: Option<i32>) -> Vec<DdrSongMeta> {
     result
 }
 
+fn parse_wiki_ddr_pages(old_html: &str, new_html: &str) -> anyhow::Result<Vec<DdrSongMeta>> {
+    let old_songs = ddr_songs(old_html, None);
+    if old_songs.is_empty() {
+        bail!("missing old DDR songs");
+    }
+    let new_songs = ddr_songs(new_html, Some(ddr::WORLD_VERSION_NUMBER));
+    if new_songs.is_empty() {
+        bail!("missing new DDR songs");
+    }
+    let mut metas = old_songs;
+    metas.extend(new_songs);
+    unique(metas, |meta| meta.title_compact.clone())
+}
+
 fn download_wiki_ddr() -> anyhow::Result<usize> {
-    let mut metas = Vec::new();
-    let mut failure = None;
-    if let Some(text) = fetch_text(ddr::OLD_SONGS_URL).map_err(|error| failure = Some(error)).ok() {
-        metas.extend(ddr_songs(&text, None));
-    }
-    if let Some(text) = fetch_text(ddr::NEW_SONGS_URL).map_err(|error| failure = Some(error)).ok() {
-        metas.extend(ddr_songs(&text, Some(ddr::WORLD_VERSION_NUMBER)));
-    }
-    let metas = unique(metas, |meta| meta.title_compact.clone())?;
-    require_complete(failure, Source::DdrMeta)?;
+    let old_html = fetch_text(ddr::OLD_SONGS_URL)?;
+    let new_html = fetch_text(ddr::NEW_SONGS_URL)?;
+    let metas = parse_wiki_ddr_pages(&old_html, &new_html)?;
     db::replace_ddr_song_metas(&metas)?;
     Ok(metas.len())
 }
@@ -514,9 +521,9 @@ fn download_bm2dx() -> anyhow::Result<usize> {
     };
     let root: Value = serde_json::from_str(&payload)?;
     let titles = root["mid"].as_object().context("no data")?;
-    let mut total = 0;
+    let mut all_entries = Vec::new();
     for (play_type, key) in [("SP", "radar_sp"), ("DP", "radar_dp")] {
-        let Some(charts) = root[key].as_array() else { continue };
+        let charts = root[key].as_array().context("missing radar array")?;
         let mut entries = Vec::new();
         for chart in charts {
             let Some(chart) = chart.as_array().filter(|chart| chart.len() >= 10) else { continue };
@@ -538,10 +545,10 @@ fn download_bm2dx() -> anyhow::Result<usize> {
             });
         }
         let entries = unique(entries, |entry| format!("{}|{}", entry.title, entry.difficulty))?;
-        db::replace_notes_radar(play_type, &entries)?;
-        total += entries.len();
+        all_entries.extend(entries);
     }
-    Ok(total)
+    db::replace_all_notes_radar(&all_entries)?;
+    Ok(all_entries.len())
 }
 
 pub fn download(source: Source) -> anyhow::Result<usize> {
@@ -552,5 +559,71 @@ pub fn download(source: Source) -> anyhow::Result<usize> {
         Source::Bm2dx => download_bm2dx(),
         Source::SdvxIn => download_sdvx_in(),
         Source::DdrMeta => download_wiki_ddr(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn iidx_new_html(with_levels: bool, with_notes: bool) -> String {
+        let mut html = String::from("<html><body><div id='contents'><div id='body'>");
+        if with_levels {
+            html.push_str(
+                "<div class='ie5'><table><tr><td>1</td><td>4</td><td>8</td><td>11</td><td>-</td>\
+                 <td>4</td><td>8</td><td>11</td><td>-</td><td>GENRE</td><td>150</td><td>New Song</td><td>Artist</td></tr></table></div>",
+            );
+        }
+        if with_notes {
+            html.push_str(
+                "<h3>総ノーツ数</h3><div class='ie5'><table><tr><td>New Song</td><td>100</td><td>400</td><td>800</td><td>1200</td><td>-</td>\
+                 <td>400</td><td>800</td><td>1200</td><td>-</td><td>2:00</td><td>M</td><td>L</td></tr></table></div>",
+            );
+        }
+        html.push_str("</div></div></body></html>");
+        html
+    }
+
+    fn iidx_old_html(with_songs: bool) -> String {
+        let mut html = String::from("<html><body><div id='contents'><div id='body'>");
+        if with_songs {
+            html.push_str(
+                "<div class='ie5'><table><tr><td>Old Song</td><td>100</td><td>400</td><td>800</td><td>1200</td><td>-</td>\
+                 <td>400</td><td>800</td><td>1200</td><td>-</td><td>2:00</td><td>M</td><td>L</td></tr></table></div>",
+            );
+        }
+        html.push_str("</div></div></body></html>");
+        html
+    }
+
+    fn ddr_html(title: Option<&str>) -> String {
+        let mut html = String::from("<html><body><table><tr><td>DDR WORLD</td></tr>");
+        if let Some(title) = title {
+            html.push_str(&format!(
+                "<tr><td>{title}</td><td>Artist</td><td>150</td><td>0</td><td>0</td>\
+                 <td>3</td><td>6</td><td>10</td><td>14</td><td>17</td><td>6</td><td>10</td><td>14</td><td>17</td></tr>"
+            ));
+        }
+        html.push_str("</table></body></html>");
+        html
+    }
+
+    #[test]
+    fn iidx_wiki_rejects_empty_datasets() {
+        let valid_new = iidx_new_html(true, true);
+        let valid_old = iidx_old_html(true);
+        assert_eq!(parse_wiki_iidx_pages(&valid_new, &valid_old).unwrap().len(), 2);
+        assert!(parse_wiki_iidx_pages(&iidx_new_html(true, false), &valid_old).is_err());
+        assert!(parse_wiki_iidx_pages(&iidx_new_html(false, true), &valid_old).is_err());
+        assert!(parse_wiki_iidx_pages(&valid_new, &iidx_old_html(false)).is_err());
+    }
+
+    #[test]
+    fn ddr_wiki_rejects_empty_datasets() {
+        let valid_old = ddr_html(Some("Old DDR"));
+        let valid_new = ddr_html(Some("New DDR"));
+        assert_eq!(parse_wiki_ddr_pages(&valid_old, &valid_new).unwrap().len(), 2);
+        assert!(parse_wiki_ddr_pages(&valid_old, &ddr_html(None)).is_err());
+        assert!(parse_wiki_ddr_pages(&ddr_html(None), &valid_new).is_err());
     }
 }

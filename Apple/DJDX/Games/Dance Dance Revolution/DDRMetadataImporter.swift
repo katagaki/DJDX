@@ -6,6 +6,10 @@ actor DDRMetadataImporter {
 
     typealias DB = DDRMetadataDatabase
 
+    static func mergedMetas(oldSongs: [DDRSongMeta]?, newSongs: [DDRSongMeta]?) -> [DDRSongMeta]? {
+        ImportValidation.mergedDDRSongMetas(oldSongs: oldSongs, newSongs: newSongs)
+    }
+
     func reloadBemaniWikiData(
         version: DDRVersion = .world,
         progress: (@MainActor @Sendable (Int, Int) -> Void)? = nil
@@ -19,12 +23,12 @@ actor DDRMetadataImporter {
             .map { parseSongs(from: $0, baseVersion: DDRVersion.worldVersionNumber) }
         guard !Task.isCancelled else { return songMetaCount() }
         await progress?(2, 2)
-        let metas = (oldSongs ?? []) + (newSongs ?? [])
         let storedCount = songMetaCount()
-        let isComplete = newSongs != nil && !(oldSongs ?? []).isEmpty
-        guard !metas.isEmpty, isComplete || storedCount == 0 else { return storedCount }
-        replaceAll(with: metas)
-        return metas.count
+        guard let metas = Self.mergedMetas(oldSongs: oldSongs, newSongs: newSongs) else {
+            return storedCount
+        }
+        guard replaceAll(with: metas) else { return storedCount }
+        return songMetaCount()
     }
 
     private func fetchPage(_ url: URL) async -> String? {
@@ -71,26 +75,33 @@ actor DDRMetadataImporter {
         text.contains("DDR") || text.contains("DanceDance")
     }
 
-    private func replaceAll(with metas: [DDRSongMeta]) {
-        guard let database = try? DB.shared.getWriteConnection() else { return }
-        try? database.transaction {
-            try database.run(DB.songMetaTable.delete())
-            for meta in metas {
-                _ = try? database.run(DB.songMetaTable.insert(or: .replace,
-                    DB.smTitleCompact <- meta.titleCompact(),
-                    DB.smTitle <- meta.title,
-                    DB.smVersion <- meta.version,
-                    DB.smSPBeginner <- meta.spBeginner,
-                    DB.smSPBasic <- meta.spBasic,
-                    DB.smSPDifficult <- meta.spDifficult,
-                    DB.smSPExpert <- meta.spExpert,
-                    DB.smSPChallenge <- meta.spChallenge,
-                    DB.smDPBasic <- meta.dpBasic,
-                    DB.smDPDifficult <- meta.dpDifficult,
-                    DB.smDPExpert <- meta.dpExpert,
-                    DB.smDPChallenge <- meta.dpChallenge
-                ))
+    @discardableResult
+    private func replaceAll(with metas: [DDRSongMeta]) -> Bool {
+        guard !metas.isEmpty, let database = try? DB.shared.getWriteConnection() else { return false }
+        do {
+            try database.transaction {
+                try database.run(DB.songMetaTable.delete())
+                for meta in metas {
+                    try database.run(DB.songMetaTable.insert(or: .replace,
+                        DB.smTitleCompact <- meta.titleCompact(),
+                        DB.smTitle <- meta.title,
+                        DB.smVersion <- meta.version,
+                        DB.smSPBeginner <- meta.spBeginner,
+                        DB.smSPBasic <- meta.spBasic,
+                        DB.smSPDifficult <- meta.spDifficult,
+                        DB.smSPExpert <- meta.spExpert,
+                        DB.smSPChallenge <- meta.spChallenge,
+                        DB.smDPBasic <- meta.dpBasic,
+                        DB.smDPDifficult <- meta.dpDifficult,
+                        DB.smDPExpert <- meta.dpExpert,
+                        DB.smDPChallenge <- meta.dpChallenge
+                    ))
+                }
             }
+            return true
+        } catch {
+            debugPrint("Failed to replace DDR metadata: \(error)")
+            return false
         }
     }
 

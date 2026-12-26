@@ -992,10 +992,10 @@ pub struct NotesRadar {
     pub values: [f64; 6],
 }
 
-pub fn replace_notes_radar(play_type: &str, entries: &[NotesRadar]) -> rusqlite::Result<()> {
+pub fn replace_all_notes_radar(entries: &[NotesRadar]) -> rusqlite::Result<()> {
     let mut connection = conn();
     let transaction = connection.transaction()?;
-    transaction.execute("DELETE FROM notes_radar WHERE play_type = ?1", params![play_type])?;
+    transaction.execute("DELETE FROM notes_radar", [])?;
     {
         let mut statement = transaction.prepare(
             "INSERT OR REPLACE INTO notes_radar (title, title_compact, play_type, difficulty, note_count, notes, chord,

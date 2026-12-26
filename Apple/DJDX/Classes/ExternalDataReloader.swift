@@ -230,12 +230,17 @@ struct ExternalDataReloader {
                 isComplete = false
                 continue
             }
-            charts.append(contentsOf: songs.flatMap(\.charts))
+            let fileCharts = songs.flatMap(\.charts)
+            guard !fileCharts.isEmpty else {
+                isComplete = false
+                continue
+            }
+            charts.append(contentsOf: fileCharts)
         }
 
         guard !Task.isCancelled else { return await SDVXReader().sdvxInChartCount() }
         let storedCount = await SDVXReader().sdvxInChartCount()
-        guard !charts.isEmpty, isComplete || storedCount == 0 else { return storedCount }
+        guard !charts.isEmpty, isComplete else { return storedCount }
         await SDVXInImporter().replaceAllCharts(charts)
         return await SDVXReader().sdvxInChartCount()
     }
@@ -272,30 +277,38 @@ struct ExternalDataReloader {
 
     // MARK: - BEMANIWiki (beatmania IIDX note counts)
 
+    static func mergedWikiSongs(
+        latestSongs: [IIDXSong]?,
+        existingSongs: [IIDXSong]?,
+        levels: [String: IIDXSongLevels]?
+    ) -> [IIDXSong]? {
+        ImportValidation.mergedWikiIIDXSongs(
+            latestSongs: latestSongs,
+            existingSongs: existingSongs,
+            levels: levels
+        )
+    }
+
     private static func reloadWikiIIDX(version: IIDXVersion, progress: Progress) async -> Int {
         let importer = IIDXImporter()
         progress(0, 2)
-        var iidxSongs: [IIDXSong] = []
         let latestSongs = await songsForLatestVersion(version: version)
-        iidxSongs.append(contentsOf: latestSongs ?? [])
         guard !Task.isCancelled else { return await IIDXReader().bemaniWikiSongCount() }
         progress(1, 2)
         let existingSongs = await songsForExistingVersions(version: version)
-        iidxSongs.append(contentsOf: existingSongs ?? [])
         guard !Task.isCancelled else { return await IIDXReader().bemaniWikiSongCount() }
         let levels = await levelsForLatestVersion(version: version)
         guard !Task.isCancelled else { return await IIDXReader().bemaniWikiSongCount() }
         let storedCount = await IIDXReader().bemaniWikiSongCount()
-        let isComplete = latestSongs != nil && !(existingSongs ?? []).isEmpty && levels != nil
-        guard !iidxSongs.isEmpty, isComplete || storedCount == 0 else { return storedCount }
-        for song in iidxSongs {
-            if let entry = levels?[song.title.compact] {
-                song.spLevels = entry.single
-                song.dpLevels = entry.double
-            }
+        guard let iidxSongs = Self.mergedWikiSongs(
+            latestSongs: latestSongs,
+            existingSongs: existingSongs,
+            levels: levels
+        ) else {
+            return storedCount
         }
         progress(2, 2)
-        await importer.replaceAllSongs(iidxSongs)
+        guard await importer.replaceAllSongs(iidxSongs) else { return storedCount }
         await Task.detached(priority: .utility) {
             IIDXSessionCaptureProcessor.backfillDifficultiesFromBEMANIWiki()
         }.value
@@ -386,6 +399,8 @@ struct ExternalDataReloader {
                 return 0
             }
 
+            var hasSP = false
+            var hasDP = false
             for (playType, rows) in [("SP", radarSP), ("DP", radarDP)] {
                 for row in rows {
                     guard row.count == 10,
@@ -398,9 +413,10 @@ struct ExternalDataReloader {
                           let peak = row[6] as? Double,
                           let charge = row[7] as? Double,
                           let scratch = row[8] as? Double,
-                          let soflan = row[9] as? Double else { return 0 }
+                          let soflan = row[9] as? Double else { return await IIDXReader().chartRadarDataCount() }
 
                     guard notes + chord + peak + charge + scratch + soflan > 0.0 else { continue }
+                    if playType == "SP" { hasSP = true } else { hasDP = true }
                     allEntries.append(ChartRadarData(
                         title: title,
                         playType: playType,
@@ -411,6 +427,7 @@ struct ExternalDataReloader {
                     ))
                 }
             }
+            guard hasSP && hasDP else { return await IIDXReader().chartRadarDataCount() }
         } catch {
             debugPrint("Failed to fetch BM2DX data: \(error)")
         }
