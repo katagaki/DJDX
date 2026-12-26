@@ -331,7 +331,8 @@ class IIDXResultReader(context: Context) : AutoCloseable {
             suspend fun read(crop: Bitmap?) = crop?.let { recognizer.text(it, isTitle = false) } ?: OCRText("")
             return read(chartCrop) to read(clearCrop)
         }
-        val (stacked, split) = SessionBitmaps.stacked(chartCrop, clearCrop)
+        val (stacked, bands) = SessionBitmaps.stacked(listOf(chartCrop, clearCrop))
+        val split = (bands[0].minY + bands[1].maxY) / 2
         val lines = recognizer.lines(stacked, isTitle = false)
         val (chartLines, clearLines) = lines.orEmpty().partition { it.box.midY >= split }
 

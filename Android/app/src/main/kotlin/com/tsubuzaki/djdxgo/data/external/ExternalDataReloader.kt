@@ -13,7 +13,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.jsoup.Jsoup
@@ -468,7 +467,7 @@ class ExternalDataReloader(private val dao: ExternalDataDao) {
 
     private fun JsonElement?.double(): Double? {
         val primitive = this as? JsonPrimitive ?: return null
-        return primitive.doubleOrNull ?: primitive.intOrNull?.toDouble()
+        return primitive.doubleOrNull
     }
 
     companion object {

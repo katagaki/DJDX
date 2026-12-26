@@ -5,14 +5,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,7 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.tsubuzaki.djdxgo.ui.theme.fixedSp
 import com.tsubuzaki.djdxgo.ui.theme.hitlineFamily
 
-enum class LevelBadgeLayout { VERTICAL, HORIZONTAL, COMPACT }
+enum class LevelBadgeLayout { HORIZONTAL, COMPACT }
 
 private val neutralLevelTint = Color(0xFF9AA3B2)
 
@@ -49,7 +46,7 @@ fun LevelBadge(
     level: String,
     tint: Color,
     modifier: Modifier = Modifier,
-    layout: LevelBadgeLayout = LevelBadgeLayout.VERTICAL
+    layout: LevelBadgeLayout = LevelBadgeLayout.HORIZONTAL
 ) {
     val radius = if (layout == LevelBadgeLayout.COMPACT) 4.dp else 6.dp
     val shape = RoundedCornerShape(radius)
@@ -60,43 +57,6 @@ fun LevelBadge(
         .border(1.dp, tint.copy(alpha = 0.6f), shape)
         .clearAndSetSemantics { contentDescription = "$name $level" }
     when (layout) {
-        LevelBadgeLayout.VERTICAL -> Column(
-            modifier = frame
-                .width(78.dp)
-                .drawBehind {
-                    val split = 14.5.dp.toPx()
-                    val lean = 4.5.dp.toPx()
-                    drawPath(
-                        Path().apply {
-                            moveTo(0f, 0f)
-                            lineTo(size.width, 0f)
-                            lineTo(size.width, split - lean)
-                            lineTo(0f, split + lean)
-                            close()
-                        },
-                        slash
-                    )
-                }
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(14.dp)
-                    .padding(start = 6.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                LevelBadgeName(name, 7.5.dp, tint)
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(30.dp)
-                    .padding(end = 7.dp),
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                LevelNumber(level = level, size = 21.dp, tint = tint, glow = true)
-            }
-        }
         LevelBadgeLayout.HORIZONTAL -> SlashRow(
             frame.height(32.dp), slash, 5.dp, name, 10.dp, 9.dp, 9.dp, level, 20.dp, 9.dp, 10.dp, tint
         )

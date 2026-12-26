@@ -14,7 +14,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -28,7 +27,6 @@ fun OutlinedText(
     outlineWidth: Dp,
     modifier: Modifier = Modifier,
     fontWeight: FontWeight? = null,
-    textAlign: TextAlign? = null,
     squashed: Boolean = false
 ) {
     val strokePx = with(LocalDensity.current) { (outlineWidth * 4f).toPx() }
@@ -44,7 +42,6 @@ fun OutlinedText(
                         )
                     ),
                     fontWeight = fontWeight,
-                    textAlign = textAlign,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Visible
@@ -54,7 +51,6 @@ fun OutlinedText(
                 text = text,
                 style = style.merge(TextStyle(brush = fill)),
                 fontWeight = fontWeight,
-                textAlign = textAlign,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Visible
@@ -77,9 +73,8 @@ fun OutlinedText(
     outlineWidth: Dp,
     modifier: Modifier = Modifier,
     fontWeight: FontWeight? = null,
-    textAlign: TextAlign? = null,
     squashed: Boolean = false
-) = OutlinedText(text, style, SolidColor(fill), outline, outlineWidth, modifier, fontWeight, textAlign, squashed)
+) = OutlinedText(text, style, SolidColor(fill), outline, outlineWidth, modifier, fontWeight, squashed)
 
 @Composable
 fun SquashedHorizontally(modifier: Modifier = Modifier, content: @Composable () -> Unit) {

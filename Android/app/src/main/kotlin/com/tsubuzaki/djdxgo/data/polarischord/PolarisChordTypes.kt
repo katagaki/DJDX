@@ -9,7 +9,6 @@ object PolarisChordVersionInfo {
 
     private const val EAGATE = "https://p.eagate.573.jp"
 
-    val musicDataPageURL = "$EAGATE/game/polarischord/$SLUG/playdata/music_data.html"
     val playDataEndpointURL = "$EAGATE/game/polarischord/$SLUG/json/pdata_getdata.html"
 
     val paClassIconURL = "https://eacache.s.konaminet.jp/game/polarischord/$SLUG/img/playdata/profile/icn_star.png"
@@ -116,11 +115,6 @@ enum class PolarisChordGrade(val value: String) {
 
         fun fromValue(value: String): PolarisChordGrade? =
             entries.firstOrNull { it.value == value }
-
-        fun sortIndex(value: String): Int {
-            val grade = fromValue(value) ?: return sorted.size
-            return sorted.indexOf(grade)
-        }
 
         fun forAchievementRate(rateHundredths: Int): PolarisChordGrade = when {
             rateHundredths >= 10000 -> SSS_PLUS_PLUS

@@ -27,12 +27,10 @@ data class WidgetTowerSnapshot(
 
 @Serializable
 data class WidgetSnapshot(
-    val playType: String = "single",
     val radar: RadarData? = null,
     val clearType: WidgetCountsSnapshot = WidgetCountsSnapshot(),
     val djLevel: WidgetCountsSnapshot = WidgetCountsSnapshot(),
     val tower: WidgetTowerSnapshot? = null,
-    val lastUpdated: Long = 0
 )
 
 object WidgetSnapshotStore {

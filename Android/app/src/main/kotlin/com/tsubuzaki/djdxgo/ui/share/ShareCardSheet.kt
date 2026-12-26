@@ -158,25 +158,10 @@ fun ShareCardSheet(
 
     fun share() {
         scope.launch {
-            val uri = runCatching {
-                val bitmap = graphicsLayer.toImageBitmap().asAndroidBitmap()
-                withContext(Dispatchers.IO) {
-                    val directory = File(context.cacheDir, "exports").apply { mkdirs() }
-                    val file = File(directory, "Scores-${System.currentTimeMillis() / 1000}.png")
-                    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                }
-            }.getOrNull()
-            if (uri == null) {
+            val isShared = sharePNG(context, "Scores") { graphicsLayer.toImageBitmap().asAndroidBitmap() }
+            if (!isShared) {
                 Toast.makeText(context, context.getString(R.string.share_card_failed), Toast.LENGTH_SHORT).show()
-                return@launch
             }
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "image/png"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            context.startActivity(Intent.createChooser(intent, null))
         }
     }
 

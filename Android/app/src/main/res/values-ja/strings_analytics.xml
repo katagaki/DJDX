@@ -19,7 +19,6 @@
     <string name="tower_height_cm">%1$d cm</string>
     <string name="tower_keys_caption">鍵盤7回分で1cm</string>
     <string name="tower_scratch_caption">スクラッチ1回分で1cm</string>
-    <string name="tower_back">戻る</string>
     <string name="analytics_last_play">最近のプレー</string>
     <string name="analytics_new_record">NEW RECORD</string>
     <string name="analytics_section_overview">概要</string>

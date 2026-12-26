@@ -1,6 +1,5 @@
 package com.tsubuzaki.djdxgo.ui.common
 
-import com.tsubuzaki.djdxgo.ui.theme.GameFontWidth
 import com.tsubuzaki.djdxgo.ui.theme.PlaylineFont
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -46,7 +45,6 @@ fun IIDXClearTypeText(
     modifier: Modifier = Modifier,
     label: String = clearType,
     outlineWidth: Dp = 0.3.dp,
-    fontWidth: GameFontWidth = GameFontWidth.EXPANDED,
     fontWeight: FontWeight = FontWeight.Black
 ) {
     val phase = rememberFullComboPhase(IIDXClearType.fromValue(clearType) == IIDXClearType.FULL_COMBO_CLEAR)
@@ -67,7 +65,6 @@ fun IIDXDJLevelText(
     style: TextStyle,
     modifier: Modifier = Modifier,
     outlineWidth: Dp = 0.3.dp,
-    fontWidth: GameFontWidth = GameFontWidth.EXPANDED,
     fontWeight: FontWeight = FontWeight.Black
 ) {
     OutlinedText(

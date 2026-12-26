@@ -129,14 +129,12 @@ fun DDRScoreViewerScreen(
                     HistoryGuide(value, DDRColors.rankColor(rank, darkTheme), 0.7f - index * 0.1f)
                 }
             )
-            record?.let { current ->
-                ChartNotesCard(
-                    repository = container.chartNotesRepository,
-                    game = Game.DANCE_DANCE_REVOLUTION,
-                    title = current.title,
-                    chart = "${current.style}-${current.difficulty}"
-                )
-            }
+            ChartNotesCard(
+                repository = container.chartNotesRepository,
+                game = Game.DANCE_DANCE_REVOLUTION,
+                title = current.title,
+                chart = "${current.style}-${current.difficulty}"
+            )
         }
     }
 }

@@ -73,11 +73,6 @@ enum class IIDXClearType(val value: String) {
 
         fun fromValue(value: String): IIDXClearType? =
             entries.firstOrNull { it.value == value }
-
-        fun sortIndex(value: String): Int {
-            val type = fromValue(value) ?: return sorted.size
-            return sorted.indexOf(type)
-        }
     }
 }
 

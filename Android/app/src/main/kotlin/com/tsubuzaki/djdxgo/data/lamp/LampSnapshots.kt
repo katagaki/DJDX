@@ -23,7 +23,6 @@ data class LampChartSnapshot(
     val lamps: List<Int>,
     val scores: List<LampScoreBucket>,
     val maxScore: Int,
-    val generatedAt: Long?
 ) {
     private val total: Double get() = players.coerceAtLeast(1).toDouble()
 
@@ -56,7 +55,6 @@ data class LampChartSnapshot(
 
 @Serializable
 private data class LampSnapshotFile(
-    val generatedAt: Long? = null,
     val lampOrder: List<String> = emptyList(),
     val scoreBucketWidth: Int = 0,
     val songs: Map<String, Map<String, Map<String, Chart>>> = emptyMap()
@@ -82,7 +80,7 @@ class LampSnapshotStore(private val context: Context) {
         source: String = currentSource
     ): LampChartSnapshot? {
         if (!isAvailable) return null
-        val file = file(source) ?: return null
+        val file = file(currentSource) ?: return null
         val chart = file.songs[songKey(title)]?.get(playType.code)?.get(level.csvPrefix) ?: return null
         if (chart.n < LampChartSnapshot.MINIMUM_SAMPLE_SIZE) return null
         val lamps = IntArray(LampChartSnapshot.lampOrder.size)
@@ -98,7 +96,6 @@ class LampSnapshotStore(private val context: Context) {
             lamps = lamps.toList(),
             scores = scores,
             maxScore = noteCount?.let { it * 2 } ?: ((scores.lastOrNull()?.start ?: 0) + file.scoreBucketWidth),
-            generatedAt = file.generatedAt
         )
     }
 

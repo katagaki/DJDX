@@ -569,7 +569,6 @@ private fun ImportFailedReason.messageResource(): Int = when (this) {
     ImportFailedReason.NO_EAMUSEMENT_PASS -> R.string.import_error_no_eamusement_pass
     ImportFailedReason.NO_PLAY_DATA -> R.string.import_error_no_play_data
     ImportFailedReason.SERVER_ERROR -> R.string.import_error_server
-    ImportFailedReason.MAINTENANCE -> R.string.import_error_maintenance
     ImportFailedReason.SCORES_ALREADY_IMPORTED -> R.string.import_error_scores_already_imported
 }
 

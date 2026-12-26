@@ -5,6 +5,5 @@ enum class ImportFailedReason {
     NO_EAMUSEMENT_PASS,
     NO_PLAY_DATA,
     SERVER_ERROR,
-    MAINTENANCE,
     SCORES_ALREADY_IMPORTED
 }

@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.tsubuzaki.djdxgo.ui.common.LevelBadge
-import com.tsubuzaki.djdxgo.ui.common.LevelBadgeLayout
 import com.tsubuzaki.djdxgo.ui.common.MetaDivider
 import com.tsubuzaki.djdxgo.ui.theme.LineSize
 import com.tsubuzaki.djdxgo.ui.theme.playline
@@ -170,7 +169,6 @@ fun IIDXScoreRow(
             IIDXLevelBadge(
                 level = level,
                 difficulty = score.difficulty,
-                layout = LevelBadgeLayout.HORIZONTAL,
                 modifier = Modifier.padding(vertical = verticalPadding)
             )
         }
@@ -205,14 +203,12 @@ private fun ClearLamp(clearType: String, darkTheme: Boolean) {
 fun IIDXLevelBadge(
     level: IIDXLevel,
     difficulty: Int,
-    modifier: Modifier = Modifier,
-    layout: LevelBadgeLayout = LevelBadgeLayout.VERTICAL
+    modifier: Modifier = Modifier
 ) {
     LevelBadge(
-        name = if (layout == LevelBadgeLayout.COMPACT) level.name.take(1) else level.name,
+        name = level.name,
         level = difficulty.toString(),
         tint = IIDXColors.levelColor(level),
-        modifier = modifier,
-        layout = layout
+        modifier = modifier
     )
 }

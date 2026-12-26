@@ -2,7 +2,6 @@ package com.tsubuzaki.djdxgo.ui.importer
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface

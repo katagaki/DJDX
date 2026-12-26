@@ -61,42 +61,40 @@ fun ChartNotesCard(
     }
 
     val current = note ?: return
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            SectionHeader(title = stringResource(R.string.chart_notes), inset = 0.dp)
-            if (showsPlaySettings) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberField(
-                        label = stringResource(R.string.chart_notes_green_number),
-                        value = current.greenNumber,
-                        allowsNegative = false,
-                        modifier = Modifier.weight(1f)
-                    ) { note = current.copy(greenNumber = it) }
-                    NumberField(
-                        label = stringResource(R.string.chart_notes_lane_cover),
-                        value = current.laneCover,
-                        allowsNegative = false,
-                        modifier = Modifier.weight(1f)
-                    ) { note = current.copy(laneCover = it) }
-                    NumberField(
-                        label = stringResource(R.string.chart_notes_judgment_offset),
-                        value = current.judgmentOffset,
-                        allowsNegative = true,
-                        modifier = Modifier.weight(1f)
-                    ) { note = current.copy(judgmentOffset = it) }
-                }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        SectionHeader(title = stringResource(R.string.chart_notes), inset = 0.dp)
+        if (showsPlaySettings) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NumberField(
+                    label = stringResource(R.string.chart_notes_green_number),
+                    value = current.greenNumber,
+                    allowsNegative = false,
+                    modifier = Modifier.weight(1f)
+                ) { note = current.copy(greenNumber = it) }
+                NumberField(
+                    label = stringResource(R.string.chart_notes_lane_cover),
+                    value = current.laneCover,
+                    allowsNegative = false,
+                    modifier = Modifier.weight(1f)
+                ) { note = current.copy(laneCover = it) }
+                NumberField(
+                    label = stringResource(R.string.chart_notes_judgment_offset),
+                    value = current.judgmentOffset,
+                    allowsNegative = true,
+                    modifier = Modifier.weight(1f)
+                ) { note = current.copy(judgmentOffset = it) }
             }
-            OutlinedTextField(
-                value = current.text,
-                onValueChange = { note = current.copy(text = it) },
-                placeholder = { Text(stringResource(R.string.chart_notes_placeholder)) },
-                minLines = 3,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
+        OutlinedTextField(
+            value = current.text,
+            onValueChange = { note = current.copy(text = it) },
+            placeholder = { Text(stringResource(R.string.chart_notes_placeholder)) },
+            minLines = 3,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 

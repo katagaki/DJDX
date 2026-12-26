@@ -42,7 +42,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.tsubuzaki.djdxgo.R
 import com.tsubuzaki.djdxgo.ui.theme.LineSize
 import com.tsubuzaki.djdxgo.ui.theme.playline
-import com.tsubuzaki.djdxgo.ui.common.CardLabel
 import com.tsubuzaki.djdxgo.ui.common.LevelNumberBadge
 import com.tsubuzaki.djdxgo.ui.common.SectionHeader
 import com.tsubuzaki.djdxgo.data.SettingsKeys
@@ -147,7 +146,7 @@ fun IIDXAnalyticsDetailScreen(
 }
 
 @Composable
-private fun NoDataText() {
+internal fun NoDataText() {
     Text(
         text = stringResource(R.string.analytics_no_data),
         style = MaterialTheme.typography.bodyMedium,
@@ -205,7 +204,7 @@ private fun ClearTypeOverviewDetail(analytics: IIDXAnalyticsData, modifier: Modi
         items(populated) { difficulty ->
             val counts = analytics.clearTypePerDifficulty[difficulty].orEmpty()
             LevelBreakdownRow(
-                label = "LEVEL $difficulty",
+                level = difficulty,
                 total = counts.values.sum(),
                 segments = clearTypeSegments(counts)
             )
@@ -214,14 +213,10 @@ private fun ClearTypeOverviewDetail(analytics: IIDXAnalyticsData, modifier: Modi
 }
 
 @Composable
-internal fun LevelBreakdownRow(label: String, total: Int, segments: List<ChartSegment>) {
+internal fun LevelBreakdownRow(level: Int, total: Int, segments: List<ChartSegment>) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (label.startsWith("LEVEL ")) {
-                LevelNumberBadge(level = label.removePrefix("LEVEL "))
-            } else {
-                CardLabel(label)
-            }
+            LevelNumberBadge(level = level.toString())
             Spacer(modifier = Modifier.weight(1f))
             Text(
                 text = pluralStringResource(R.plurals.analytics_song_count, total, total),
@@ -286,14 +281,9 @@ private fun PerLevelDetail(
             ChartSegment(it.value, counts[it.value] ?: 0, IIDXColors.djLevelColor(it.value))
         }
     }
-    val trend = if (isClearType) {
-        trendPoints(analytics.clearTypeTrends.map { it.date to it.counts[difficulty].orEmpty() }) {
-            IIDXColors.clearTypeColor(it)
-        }
-    } else {
-        trendPoints(analytics.djLevelTrends.map { it.date to it.counts[difficulty].orEmpty() }) {
-            IIDXColors.djLevelColor(it)
-        }
+    val trends = if (isClearType) analytics.clearTypeTrends else analytics.djLevelTrends
+    val trend = trendPoints(trends.map { it.date to it.counts[difficulty].orEmpty() }) {
+        if (isClearType) IIDXColors.clearTypeColor(it) else IIDXColors.djLevelColor(it)
     }
     LazyColumn(
         modifier = modifier,
@@ -468,7 +458,7 @@ private fun BreakdownSection(
 ) {
     if (items.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AnalyticsSectionHeader(title = title, isCollapsible = true, isExpanded = isExpanded, onToggle = onToggle)
+        SectionHeader(title = title, isCollapsible = true, isExpanded = isExpanded, onToggle = onToggle)
         if (isExpanded) {
             BreakdownBar(items = items, modifier = Modifier.padding(horizontal = 16.dp)) { item ->
                 if (isLevel) {

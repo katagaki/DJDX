@@ -1,5 +1,6 @@
 package com.tsubuzaki.djdxgo.data.sessions
 
+import com.tsubuzaki.djdxgo.data.sdvx.SDVXVolforce
 import android.content.Context
 import androidx.room.ColumnInfo
 import androidx.room.Dao
@@ -169,7 +170,7 @@ data class SDVXCapturedPlay(
     val clearType: String = SDVXClearType.NO_PLAY.value,
     val confidence: Double = 0.0
 ) : SessionPlay {
-    val grade: SDVXGrade get() = SDVXGrade.forScore(score)
+    val grade: SDVXGrade get() = SDVXVolforce.grade(score)
 
     override val hasConfidentResult: Boolean
         get() = isSongMatched && difficulty != null && level.isNotEmpty() && score > 0 &&

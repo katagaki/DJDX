@@ -12,9 +12,7 @@ import com.tsubuzaki.djdxgo.R
 enum class GameFontWidth(val width: Float, val counterWidth: Float) {
     COMPRESSED(40f, 360f),
     CONDENSED(75f, 420f),
-    STANDARD(100f, 468f),
     EXPANDED(125f, 520f),
-    EXTRA_EXPANDED(151f, 603f)
 }
 
 @OptIn(ExperimentalTextApi::class)

@@ -51,20 +51,20 @@ import java.text.NumberFormat
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-private data class ExternalSourceInfo(
+internal data class ExternalSourceInfo(
     val source: ExternalDataSource,
     val settingKey: Preferences.Key<Boolean>,
     val title: @Composable () -> String
 )
 
-private data class ExternalSourceGroup(
+internal data class ExternalSourceGroup(
     val headerRes: Int,
     val footerRes: Int,
     val url: String,
     val sources: List<ExternalSourceInfo>
 )
 
-private val externalSourceGroups = listOf(
+internal val externalSourceGroups = listOf(
     ExternalSourceGroup(
         R.string.external_textage_chart_viewer_name,
         R.string.external_textage_chart_viewer_footer,

@@ -1,5 +1,6 @@
 package com.tsubuzaki.djdxgo.ui.onboarding
 
+import com.tsubuzaki.djdxgo.ui.more.externalSourceGroups
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -59,7 +60,6 @@ import com.tsubuzaki.djdxgo.data.analytics.AnalyticsGoalPoint
 import com.tsubuzaki.djdxgo.data.analytics.AnalyticsGoalProgress
 import com.tsubuzaki.djdxgo.data.external.ExternalDataPrefetchStatus
 import com.tsubuzaki.djdxgo.data.external.ExternalDataPrefetcher
-import com.tsubuzaki.djdxgo.data.external.ExternalDataSource
 import com.tsubuzaki.djdxgo.data.iidx.IIDXClearType
 import com.tsubuzaki.djdxgo.data.iidx.IIDXLevel
 import com.tsubuzaki.djdxgo.data.iidx.IIDXLevelScore
@@ -411,7 +411,8 @@ private fun DataPreview(prefetcher: ExternalDataPrefetcher) {
         PreviewHeader(stringResource(R.string.external_title))
         Column {
             HorizontalDivider()
-            ExternalDataPrefetcher.orderedSources.forEach { source ->
+            externalSourceGroups.flatMap { group -> group.sources.map { group to it } }.forEach { (group, info) ->
+                val source = info.source
                 val status = statuses[source] ?: ExternalDataPrefetchStatus.Idle
                 Row(
                     modifier = Modifier
@@ -422,13 +423,13 @@ private fun DataPreview(prefetcher: ExternalDataPrefetcher) {
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = externalSourceName(source),
+                            text = stringResource(group.headerRes),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1
                         )
                         Text(
-                            text = externalSourceDetail(source),
+                            text = info.title(),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
@@ -485,22 +486,4 @@ private fun DataPreview(prefetcher: ExternalDataPrefetcher) {
             }
         }
     }
-}
-
-@Composable
-private fun externalSourceName(source: ExternalDataSource): String = when (source) {
-    ExternalDataSource.TEXTAGE_CHART_VIEWER -> stringResource(R.string.external_textage_chart_viewer_name)
-    ExternalDataSource.TEXTAGE -> stringResource(R.string.external_textage_name)
-    ExternalDataSource.SDVX_IN -> stringResource(R.string.external_sdvxin_name)
-    ExternalDataSource.WIKI_IIDX, ExternalDataSource.WIKI_DDR -> stringResource(R.string.external_bemaniwiki_name)
-    ExternalDataSource.BM2DX -> stringResource(R.string.external_bm2dx_name)
-}
-
-@Composable
-private fun externalSourceDetail(source: ExternalDataSource): String = when (source) {
-    ExternalDataSource.TEXTAGE_CHART_VIEWER, ExternalDataSource.TEXTAGE, ExternalDataSource.SDVX_IN ->
-        stringResource(R.string.external_chart_index)
-    ExternalDataSource.WIKI_IIDX -> "beatmania IIDX"
-    ExternalDataSource.WIKI_DDR -> "DanceDanceRevolution"
-    ExternalDataSource.BM2DX -> stringResource(R.string.external_bm2dx_description)
 }

@@ -345,13 +345,7 @@ private fun scoreString(game: Game, value: Int): String = when (game) {
 private fun ScoreValue(game: Game, score: Int) {
     val text = scoreString(game, score)
     when (game) {
-        Game.IIDX_ARCADE -> OutlinedText(
-            text = text,
-            style = scoreline(LineSize.caption),
-            fill = IIDXColors.scoreColor,
-            outline = IIDXColors.scoreOutlineColor,
-            outlineWidth = 0.3.dp
-        )
+        Game.IIDX_ARCADE -> IIDXScoreText(value)
         Game.SOUND_VOLTEX -> OutlinedText(
             text = text,
             style = scoreline(LineSize.caption),

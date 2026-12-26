@@ -15,14 +15,8 @@ interface IIDXDao {
     @Insert
     suspend fun insertSongRecords(records: List<IIDXSongRecord>)
 
-    @Query("SELECT * FROM IIDXImportGroup ORDER BY importDate DESC")
-    fun importGroupsFlow(): Flow<List<IIDXImportGroup>>
-
     @Query("SELECT * FROM IIDXImportGroup WHERE iidxVersion = :version ORDER BY importDate DESC")
     fun importGroupsFlow(version: Int): Flow<List<IIDXImportGroup>>
-
-    @Query("SELECT * FROM IIDXImportGroup ORDER BY importDate DESC")
-    suspend fun importGroups(): List<IIDXImportGroup>
 
     @Query("SELECT * FROM IIDXImportGroup WHERE iidxVersion = :version ORDER BY importDate DESC")
     suspend fun importGroups(version: Int): List<IIDXImportGroup>
@@ -53,9 +47,6 @@ interface IIDXDao {
 
     @Query("SELECT * FROM IIDXSongRecord WHERE title = :title AND playType = :playType ORDER BY id")
     suspend fun songRecordsForTitle(title: String, playType: String): List<IIDXSongRecord>
-
-    @Query("SELECT * FROM IIDXSongRecord WHERE title = :title ORDER BY id")
-    suspend fun songRecordsForTitle(title: String): List<IIDXSongRecord>
 
     @Query("DELETE FROM IIDXTowerEntry")
     suspend fun deleteAllTowerEntries()

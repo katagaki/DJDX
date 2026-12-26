@@ -35,7 +35,6 @@ data class ChartAnalyticsData(
     val clearTypePerDifficulty: Map<String, Map<String, Int>> = emptyMap(),
     val gradePerDifficulty: Map<String, Map<String, Int>> = emptyMap(),
     val clearTypePerLevel: Map<Int, Map<String, Int>> = emptyMap(),
-    val gradePerLevel: Map<Int, Map<String, Int>> = emptyMap(),
     val newHighScores: List<ChartNewEntry> = emptyList(),
     val newClears: Map<String, List<ChartNewEntry>> = emptyMap(),
     val newGrades: Map<String, List<ChartNewEntry>> = emptyMap(),
@@ -250,7 +249,6 @@ object ChartAnalytics {
         val clearByDifficulty = Counter(ddrClearKeys)
         val rankByDifficulty = Counter(ddrRankKeys)
         val clearByLevel = Counter(ddrClearKeys)
-        val rankByLevel = Counter(ddrRankKeys)
         val filtered = records.filter(filters::matches)
         filtered.forEach { record ->
             clearByDifficulty.ensure(record.difficulty)
@@ -263,10 +261,6 @@ object ChartAnalytics {
             clearBucket?.let { clearByDifficulty.add(record.difficulty, it) }
             if (record.rank in ddrRankKeys) {
                 rankByDifficulty.add(record.difficulty, record.rank)
-                if (record.level > 0) {
-                    rankByLevel.ensure(record.level)
-                    rankByLevel.add(record.level, record.rank)
-                }
             }
             if (record.level > 0 && clearBucket != null) {
                 clearByLevel.ensure(record.level)
@@ -277,7 +271,6 @@ object ChartAnalytics {
             clearTypePerDifficulty = clearByDifficulty.result(),
             gradePerDifficulty = rankByDifficulty.result(),
             clearTypePerLevel = clearByLevel.result(),
-            gradePerLevel = rankByLevel.result(),
             suggestions = DDRFlareSkill.suggestions(records, filtered, versions)
         )
     }

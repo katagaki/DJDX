@@ -1,5 +1,7 @@
 package com.tsubuzaki.djdxgo.ui.analytics
 
+import com.tsubuzaki.djdxgo.ui.common.CountTile
+import com.tsubuzaki.djdxgo.ui.common.SectionHeader
 import com.tsubuzaki.djdxgo.data.analytics.IIDXProgressKind
 import com.tsubuzaki.djdxgo.ui.common.IIDXDJLevelText
 import com.tsubuzaki.djdxgo.ui.common.IIDXClearTypeText
@@ -174,13 +176,10 @@ fun IIDXAnalyticsSection(
             ) {
                 CardGrid(shownOverview) { id ->
                     EditableCard(
+                        layout = layout,
+                        id = id,
                         isEditing = isEditing,
-                        isVisible = layout.isVisible(id),
-                        onToggle = { layout.toggleVisible(id) },
-                        canMoveBackward = layout.canMove(id, -1) { it in overviewCards },
-                        canMoveForward = layout.canMove(id, 1) { it in overviewCards },
-                        onMoveBackward = { layout.move(id, -1) { it in overviewCards } },
-                        onMoveForward = { layout.move(id, 1) { it in overviewCards } }
+                        sameSection = { it in overviewCards }
                     ) {
                         OverviewCardContent(id, analytics, isEditing, onNavigate)
                     }
@@ -214,18 +213,15 @@ fun IIDXAnalyticsSection(
                     shownSummary.forEach { id ->
                         val kind = IIDXNewEntryKind.fromKey(id) ?: return@forEach
                         EditableCard(
+                            layout = layout,
+                            id = id,
                             isEditing = isEditing,
-                            isVisible = layout.isVisible(id),
-                            onToggle = { layout.toggleVisible(id) },
-                            canMoveBackward = layout.canMove(id, -1) { it in summaryIDs },
-                            canMoveForward = layout.canMove(id, 1) { it in summaryIDs },
-                            onMoveBackward = { layout.move(id, -1) { it in summaryIDs } },
-                            onMoveForward = { layout.move(id, 1) { it in summaryIDs } },
+                            sameSection = { it in summaryIDs },
                             modifier = Modifier
                                 .then(if (isEditing) Modifier.widthIn(min = 96.dp) else Modifier)
                                 .fillMaxHeight()
                         ) {
-                            CountCard(
+                            CountTile(
                                 count = analytics.newEntries(kind).size,
                                 title = newEntryTitle(kind),
                                 railColor = newEntryColor(kind),
@@ -268,13 +264,10 @@ fun IIDXAnalyticsSection(
                         val category = PerLevelCategory.entries
                             .firstOrNull { it.key == id.substringAfter("_") } ?: return@forEach
                         EditableCard(
+                            layout = perLevelLayout,
+                            id = id,
                             isEditing = isEditing,
-                            isVisible = perLevelLayout.isVisible(id),
-                            onToggle = { perLevelLayout.toggleVisible(id) },
-                            canMoveBackward = perLevelLayout.canMove(id, -1) { true },
-                            canMoveForward = perLevelLayout.canMove(id, 1) { true },
-                            onMoveBackward = { perLevelLayout.move(id, -1) { true } },
-                            onMoveForward = { perLevelLayout.move(id, 1) { true } }
+                            sameSection = { true }
                         ) {
                             PerLevelCard(
                                 difficulty = difficulty,
@@ -443,7 +436,7 @@ internal fun AnalyticsSection(
 ) {
     val isExpanded = layout.isExpanded(section, isEditing)
     Column(verticalArrangement = Arrangement.spacedBy(DesignMetrics.gap)) {
-        AnalyticsSectionHeader(
+        SectionHeader(
             title = title,
             isCollapsible = !isEditing,
             isExpanded = isExpanded,
@@ -508,7 +501,6 @@ private fun LabeledBarRows(
                             segments = segments,
                             modifier = Modifier.weight(fraction),
                             height = DesignMetrics.barHeight,
-                            cornerRadius = 0.dp
                         )
                     }
                     if (fraction < 1f) Spacer(modifier = Modifier.weight(1f - fraction))
@@ -725,7 +717,6 @@ private fun PerLevelCard(
                             segments = segments,
                             modifier = Modifier.weight(1f),
                             height = DesignMetrics.barHeight,
-                            cornerRadius = 0.dp,
                             gap = DesignMetrics.barSegmentGap
                         )
                     }

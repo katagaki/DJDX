@@ -22,12 +22,6 @@ enum class Game(val id: Int) {
             DANCE_DANCE_REVOLUTION -> "DDR"
         }
 
-    val supportsPlayType: Boolean
-        get() = this == IIDX_ARCADE
-
-    val supportsTower: Boolean
-        get() = this == IIDX_ARCADE
-
     companion object {
         fun fromId(id: Int): Game = entries.firstOrNull { it.id == id } ?: IIDX_ARCADE
     }

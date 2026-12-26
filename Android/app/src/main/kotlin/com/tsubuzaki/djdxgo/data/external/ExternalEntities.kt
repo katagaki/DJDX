@@ -120,9 +120,6 @@ data class NotesRadarEntry(
     val charge: Double = 0.0,
     val scratch: Double = 0.0,
     val soflan: Double = 0.0
-) {
-    fun sum(): Double = notes + chord + peak + charge + scratch + soflan
-}
 
 @Entity(tableName = "DDRSongMeta")
 data class DDRSongMeta(

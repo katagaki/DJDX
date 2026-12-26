@@ -62,7 +62,7 @@ class AnalyticsStore(
             ChartAnalytics.ddr(
                 ddrRepository.songRecords(System.currentTimeMillis() / 1000L, style),
                 filters,
-                database.externalDataDao().allDDRSongMetas().associate { it.titleCompact to it.version }
+                ddrRepository.songVersions()
             ).copy(trend = ddrRepository.flareSkillHistory(style))
         }
     }

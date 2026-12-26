@@ -10,9 +10,6 @@ object DDRVersionInfo {
 
     private const val EAGATE = "https://p.eagate.573.jp"
 
-    val musicDataSinglePageURL =
-        "$EAGATE/game/ddr/$SLUG/playdata/music_data_single.html"
-
     fun loginPageRedirectURL(): String {
         val path = URLEncoder.encode(
             "/game/ddr/$SLUG/playdata/music_data_single.html?offset=0&filter=0&display=score",
@@ -20,8 +17,6 @@ object DDRVersionInfo {
         )
         return "$EAGATE/gate/p/login.html?path=$path"
     }
-
-    val errorPageURL = "$EAGATE/game/ddr/$SLUG/error/"
 
     val profilePageURL = "$EAGATE/game/ddr/$SLUG/playdata/index.html"
 
@@ -54,8 +49,6 @@ enum class DDRDifficulty(val value: String) {
     companion object {
         fun fromValue(value: String): DDRDifficulty? =
             entries.firstOrNull { it.value == value }
-
-        fun fromIndex(index: Int): DDRDifficulty? = entries.getOrNull(index)
     }
 }
 
@@ -88,11 +81,6 @@ object DDRRank {
         "aaa", "aa_p", "aa", "aa_m", "a_p", "a", "a_m",
         "b_p", "b", "b_m", "c_p", "c", "c_m", "d_p", "d", "e"
     )
-
-    fun sortIndex(stem: String): Int {
-        val index = order.indexOf(stem)
-        return if (index == -1) order.size else index
-    }
 
     fun display(stem: String): String =
         stem.replace("_p", "+").replace("_m", "-").uppercase()

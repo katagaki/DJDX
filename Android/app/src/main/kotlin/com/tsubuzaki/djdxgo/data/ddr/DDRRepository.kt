@@ -151,9 +151,6 @@ class DDRRepository(
         return unplayed
     }
 
-    suspend fun songRecordsForGroup(groupID: String, style: DDRPlayStyle): List<DDRSongRecord> =
-        applyMetadata(dao.songRecords(groupID, style.value))
-
     suspend fun songRecordsForSong(date: Long, songIndex: String, style: DDRPlayStyle): List<DDRSongRecord> {
         val group = importGroupFor(date) ?: return emptyList()
         val order = DDRDifficulty.entries
@@ -190,7 +187,7 @@ class DDRRepository(
     suspend fun flareSkillHistory(style: DDRPlayStyle): List<TrendPoint> {
         val rows = dao.flareSkillRows(style.value)
         if (rows.isEmpty()) return emptyList()
-        val versionByTitle = externalDao.allDDRSongMetas().associate { it.titleCompact to it.version }
+        val versionByTitle = songVersions()
         return rows.groupBy { it.date }.toSortedMap().map { (date, groupRows) ->
             TrendPoint(
                 date = date,

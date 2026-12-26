@@ -127,7 +127,6 @@ data class IIDXChartProfile(
         private fun isBuildUp(times: List<Double>): Boolean {
             val first = times.first()
             val last = times.last()
-            if (last <= first) return false
             val segmentCount = 12
             val segmentLength = (last - first) / segmentCount
             val densities = (0 until segmentCount).map { segment ->
@@ -137,7 +136,6 @@ data class IIDXChartProfile(
             }
             val meanPosition = (0 until segmentCount).sum().toDouble() / segmentCount
             val meanDensity = densities.sum() / segmentCount
-            if (meanDensity <= 0.0) return false
             var covariance = 0.0
             var positionVariance = 0.0
             var densityVariance = 0.0
@@ -426,7 +424,6 @@ data class IIDXChartProfile(
         // MARK: Helpers
 
         private fun densities(times: List<Double>, window: Double): List<Window> {
-            if (times.isEmpty()) return emptyList()
             val last = times.last()
             val results = mutableListOf<Window>()
             var lower = 0

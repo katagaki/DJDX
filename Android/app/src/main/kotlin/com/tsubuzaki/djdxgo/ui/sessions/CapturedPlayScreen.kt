@@ -26,7 +26,6 @@ import com.tsubuzaki.djdxgo.data.sessions.PlaySessionStore
 import com.tsubuzaki.djdxgo.ui.Routes
 import com.tsubuzaki.djdxgo.ui.common.CardLabel
 import com.tsubuzaki.djdxgo.ui.common.DetailScaffold
-import com.tsubuzaki.djdxgo.ui.common.LevelBadgeLayout
 import com.tsubuzaki.djdxgo.ui.common.PlaylineBadge
 import com.tsubuzaki.djdxgo.ui.iidx.IIDXJudgment
 import com.tsubuzaki.djdxgo.ui.iidx.IIDXJudgmentBreakdown
@@ -78,7 +77,7 @@ fun CapturedPlayScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (level != null && current.difficulty > 0) {
-                    IIDXLevelBadge(level, current.difficulty, layout = LevelBadgeLayout.HORIZONTAL)
+                    IIDXLevelBadge(level, current.difficulty)
                 }
                 PlaylineBadge(current.playType.displayName, size = 13.dp)
             }

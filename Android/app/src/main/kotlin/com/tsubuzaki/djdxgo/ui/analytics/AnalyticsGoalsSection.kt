@@ -1,5 +1,7 @@
 package com.tsubuzaki.djdxgo.ui.analytics
 
+import com.tsubuzaki.djdxgo.ui.common.SectionHeader
+import com.tsubuzaki.djdxgo.ui.common.DetailScaffold
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Cancel
@@ -43,11 +44,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -129,7 +128,7 @@ fun AnalyticsGoalsSection(
         modifier = Modifier.padding(top = DesignMetrics.sectionGap),
         verticalArrangement = Arrangement.spacedBy(DesignMetrics.gap)
     ) {
-        AnalyticsSectionHeader(
+        SectionHeader(
             title = stringResource(R.string.goals_title),
             isCollapsible = true,
             isExpanded = !isCollapsed,
@@ -538,7 +537,6 @@ fun AnalyticsGoalEditorDialog(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnalyticsGoalDetailScreen(container: AppContainer, goalID: String, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -555,24 +553,16 @@ fun AnalyticsGoalDetailScreen(container: AppContainer, goalID: String, onBack: (
         if (goals != null && goal == null) onBack()
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.goals_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.tower_back))
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { isEditing = true }, enabled = goal != null) {
-                        Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.goals_edit))
-                    }
-                    IconButton(onClick = { isConfirmingDelete = true }, enabled = goal != null) {
-                        Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.goals_delete))
-                    }
-                }
-            )
+    DetailScaffold(
+        title = stringResource(R.string.goals_title),
+        onBack = onBack,
+        actions = {
+            IconButton(onClick = { isEditing = true }, enabled = goal != null) {
+                Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.goals_edit))
+            }
+            IconButton(onClick = { isConfirmingDelete = true }, enabled = goal != null) {
+                Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.goals_delete))
+            }
         }
     ) { padding ->
         val current = progress
@@ -693,24 +683,18 @@ private fun LegendSwatch(color: Color, label: String, dashed: Boolean) {
 }
 
 @Composable
-private fun DetailRow(label: String, trailing: @Composable () -> Unit) {
+private fun DetailValueRow(label: String, value: String, isNumeric: Boolean = true) {
     ListItem(
         headlineContent = { Text(label) },
-        trailingContent = trailing,
-        modifier = Modifier.padding(horizontal = 0.dp)
+        trailingContent = {
+            Text(
+                text = value,
+                style = if (isNumeric) MaterialTheme.typography.bodyLarge.gameFont() else MaterialTheme.typography.bodyLarge,
+                fontWeight = if (isNumeric) FontWeight.SemiBold else null,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     )
-}
-
-@Composable
-private fun DetailValueRow(label: String, value: String, isNumeric: Boolean = true) {
-    DetailRow(label) {
-        Text(
-            text = value,
-            style = if (isNumeric) MaterialTheme.typography.bodyLarge.gameFont() else MaterialTheme.typography.bodyLarge,
-            fontWeight = if (isNumeric) FontWeight.SemiBold else null,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

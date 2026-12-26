@@ -23,11 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -188,7 +186,6 @@ internal fun SegmentedBar(
     segments: List<ChartSegment>,
     modifier: Modifier = Modifier,
     height: Dp = 10.dp,
-    cornerRadius: Dp = 0.dp,
     gap: Dp = 0.dp
 ) {
     val total = segments.sumOf { it.count }.coerceAtLeast(1)
@@ -198,23 +195,18 @@ internal fun SegmentedBar(
             .fillMaxWidth()
             .height(height)
     ) {
-        val clip = Path().apply {
-            addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(cornerRadius.toPx())))
-        }
-        clipPath(clip) {
-            var x = 0f
-            val shown = segments.filter { it.count > 0 }
-            val gapPx = gap.toPx()
-            val available = size.width - gapPx * (shown.size - 1).coerceAtLeast(0)
-            shown.forEach { segment ->
-                val width = segment.count.toFloat() / total * available
-                drawRect(
-                    if (segment.isFullCombo) IIDXColors.fullComboRainbowColor(phase) else segment.color,
-                    topLeft = Offset(x, 0f),
-                    size = Size(width, size.height)
-                )
-                x += width + gapPx
-            }
+        var x = 0f
+        val shown = segments.filter { it.count > 0 }
+        val gapPx = gap.toPx()
+        val available = size.width - gapPx * (shown.size - 1).coerceAtLeast(0)
+        shown.forEach { segment ->
+            val width = segment.count.toFloat() / total * available
+            drawRect(
+                if (segment.isFullCombo) IIDXColors.fullComboRainbowColor(phase) else segment.color,
+                topLeft = Offset(x, 0f),
+                size = Size(width, size.height)
+            )
+            x += width + gapPx
         }
     }
 }

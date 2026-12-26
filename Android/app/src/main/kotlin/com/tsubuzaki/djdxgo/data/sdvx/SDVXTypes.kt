@@ -140,24 +140,5 @@ enum class SDVXGrade(val value: String) {
 
         fun fromValue(value: String): SDVXGrade? =
             entries.firstOrNull { it.value == value }
-
-        fun sortIndex(value: String): Int {
-            val grade = fromValue(value) ?: return sorted.size
-            return sorted.indexOf(grade)
-        }
-
-        fun forScore(score: Int): SDVXGrade = when {
-            score >= 9_900_000 -> S
-            score >= 9_800_000 -> AAA_PLUS
-            score >= 9_700_000 -> AAA
-            score >= 9_500_000 -> AA_PLUS
-            score >= 9_300_000 -> AA
-            score >= 9_000_000 -> A_PLUS
-            score >= 8_700_000 -> A
-            score >= 7_500_000 -> B
-            score >= 6_500_000 -> C
-            score >= 1 -> D
-            else -> NONE
-        }
     }
 }

@@ -1,6 +1,5 @@
 package com.tsubuzaki.djdxgo.data
 
-// Port of CSwiftV: CSV keyed rows with quote-parity line joining.
 object Csv {
 
     fun keyedRows(csv: String): List<Map<String, String>> {

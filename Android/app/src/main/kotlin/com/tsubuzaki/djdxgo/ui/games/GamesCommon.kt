@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -91,7 +90,6 @@ import com.tsubuzaki.djdxgo.ui.common.BadgeFilterChip
 import com.tsubuzaki.djdxgo.ui.common.CardLabel
 import com.tsubuzaki.djdxgo.ui.common.ChipGroup
 import com.tsubuzaki.djdxgo.ui.common.LevelNumber
-import com.tsubuzaki.djdxgo.ui.common.MetaDivider
 import com.tsubuzaki.djdxgo.ui.common.RailCard
 import com.tsubuzaki.djdxgo.ui.common.SectionHeader
 import com.tsubuzaki.djdxgo.ui.common.TextFilterChip
@@ -113,8 +111,8 @@ internal fun youTubeSearchURL(query: String): String =
 internal data class SortOption(val key: String, val label: String)
 
 @Composable
-internal fun ScoreDataHeader(actions: @Composable RowScope.() -> Unit = {}) {
-    SectionHeader(title = stringResource(R.string.games_score_data), actions = actions)
+internal fun ScoreDataHeader() {
+    SectionHeader(title = stringResource(R.string.games_score_data))
 }
 
 @Composable
@@ -125,11 +123,6 @@ internal fun ScoreLamp(color: Color) {
             .fillMaxHeight()
             .background(color)
     )
-}
-
-@Composable
-internal fun MetadataDivider() {
-    MetaDivider()
 }
 
 @Composable
@@ -541,30 +534,6 @@ internal fun SectionVisibilityChips(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun ViewerScaffold(
-    onBack: () -> Unit,
-    content: @Composable (PaddingValues) -> Unit
-) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.games_back)
-                        )
-                    }
-                }
-            )
-        },
-        content = content
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun ViewerWithSelector(
@@ -672,13 +641,8 @@ internal fun <T> ExpressiveLevelSelector(
 }
 
 @Composable
-internal fun DetailCard(
-    modifier: Modifier = Modifier,
-    railColor: Color? = null,
-    railBrush: Brush? = null,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    RailCard(modifier = modifier.fillMaxWidth(), railColor = railColor, railBrush = railBrush) {
+internal fun DetailCard(content: @Composable ColumnScope.() -> Unit) {
+    RailCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

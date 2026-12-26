@@ -1,7 +1,6 @@
 package com.tsubuzaki.djdxgo.ui.more
 
-import android.content.Intent
-import android.graphics.Bitmap
+import com.tsubuzaki.djdxgo.ui.share.sharePNG
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,7 +49,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
 import com.tsubuzaki.djdxgo.R
 import com.tsubuzaki.djdxgo.data.RadarAxis
 import com.tsubuzaki.djdxgo.data.RadarData
@@ -59,7 +57,6 @@ import com.tsubuzaki.djdxgo.ui.common.RadarChart
 import com.tsubuzaki.djdxgo.ui.common.rememberRadarLabelTypeface
 import com.tsubuzaki.djdxgo.ui.common.renderRadarBitmap
 import com.tsubuzaki.djdxgo.ui.theme.RadarColors
-import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -93,25 +90,10 @@ fun RadarMakerScreen(onBack: () -> Unit) {
 
     fun export() {
         scope.launch {
-            val uri = withContext(Dispatchers.IO) {
-                runCatching {
-                    val bitmap = renderRadarBitmap(radar, selectedColor, density, labelTypeface)
-                    val directory = File(context.cacheDir, "exports").apply { mkdirs() }
-                    val file = File(directory, "NotesRadar-${System.currentTimeMillis() / 1000}.png")
-                    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                }.getOrNull()
+            val isShared = sharePNG(context, "NotesRadar") {
+                withContext(Dispatchers.IO) { renderRadarBitmap(radar, selectedColor, density, labelTypeface) }
             }
-            if (uri == null) {
-                isExportFailed = true
-                return@launch
-            }
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "image/png"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            context.startActivity(Intent.createChooser(intent, null))
+            if (!isShared) isExportFailed = true
         }
     }
 
