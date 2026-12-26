@@ -84,8 +84,7 @@ actor IIDXSessionCaptureProcessor {
                 && !recognitionFailed
                 && play.hasConfidentResult
             play.state = acceptable ? .done : .needsReview
-            database.updatePlay(play)
-            notify(playID)
+            save(play)
         } catch {
             fail(play, message: error.localizedDescription)
         }
@@ -97,6 +96,14 @@ actor IIDXSessionCaptureProcessor {
         play.state = .failed
         play.parseError = message
         play.processedAt = .now
+        save(play)
+    }
+
+    private func save(_ play: IIDXCapturedPlay) {
+        if let current = database.play(id: play.id) {
+            play.minHeartRate = current.minHeartRate
+            play.maxHeartRate = current.maxHeartRate
+        }
         database.updatePlay(play)
         notify(play.id)
     }
