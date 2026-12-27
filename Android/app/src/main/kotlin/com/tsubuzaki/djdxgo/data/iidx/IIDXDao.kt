@@ -48,11 +48,28 @@ interface IIDXDao {
         insertTowerEntries(entries)
     }
 
-    @Query("SELECT * FROM IIDXImportGroup WHERE iidxVersion = :version ORDER BY importDate DESC")
-    fun importGroupsFlow(version: Int): Flow<List<IIDXImportGroup>>
+    @Transaction
+    suspend fun deleteImport(groupID: String, playType: String?) {
+        if (playType != null) deleteSongRecords(groupID, playType)
+        if (songRecordCount(groupID) == 0) deleteImportGroup(groupID)
+    }
+
+    @Query(
+        "SELECT DISTINCT IIDXImportGroup.id, importDate, playType FROM IIDXImportGroup " +
+            "LEFT JOIN IIDXSongRecord ON importGroupID = IIDXImportGroup.id " +
+            "WHERE iidxVersion = :version ORDER BY importDate DESC, playType DESC"
+    )
+    fun importEntriesFlow(version: Int): Flow<List<IIDXImportEntry>>
 
     @Query("SELECT * FROM IIDXImportGroup WHERE iidxVersion = :version ORDER BY importDate DESC")
     suspend fun importGroups(version: Int): List<IIDXImportGroup>
+
+    @Query(
+        "SELECT * FROM IIDXImportGroup WHERE iidxVersion = :version AND EXISTS (" +
+            "SELECT 1 FROM IIDXSongRecord WHERE importGroupID = IIDXImportGroup.id AND playType = :playType" +
+            ") ORDER BY importDate DESC"
+    )
+    suspend fun importGroupsContaining(version: Int, playType: String): List<IIDXImportGroup>
 
     @Query(
         "SELECT * FROM IIDXImportGroup WHERE iidxVersion = :version AND importDate >= :startOfDay " +
@@ -69,8 +86,8 @@ interface IIDXDao {
     @Query("DELETE FROM IIDXSongRecord WHERE importGroupID = :groupID AND playType = :playType")
     suspend fun deleteSongRecords(groupID: String, playType: String)
 
-    @Query("DELETE FROM IIDXSongRecord WHERE importGroupID = :groupID")
-    suspend fun deleteAllSongRecords(groupID: String)
+    @Query("SELECT COUNT(*) FROM IIDXSongRecord WHERE importGroupID = :groupID")
+    suspend fun songRecordCount(groupID: String): Int
 
     @Query("DELETE FROM IIDXImportGroup WHERE id = :groupID")
     suspend fun deleteImportGroup(groupID: String)

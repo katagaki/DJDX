@@ -34,7 +34,7 @@ final class WidgetDataReader: Sendable {
     private func aggregate(versionRaw: Int, playTypeRaw: String) -> Aggregate {
         var clearTypeData: [Int: [String: Int]] = [:]
         var djLevelData: [Int: [String: Int]] = [:]
-        let versionGroups = versionImportGroups(versionRaw: versionRaw)
+        let versionGroups = versionImportGroups(versionRaw: versionRaw, playTypeRaw: playTypeRaw)
         let startOfNextDay = Calendar.current.startOfDay(for: .now.addingTimeInterval(86400.0))
         if let currentID = versionGroups.last(where: { $0.date < startOfNextDay })?.id {
             let counts = aggregatedCounts(for: [currentID], playTypeRaw: playTypeRaw)
@@ -114,10 +114,15 @@ final class WidgetDataReader: Sendable {
 
     // MARK: - Queries
 
-    private func versionImportGroups(versionRaw: Int) -> [(id: String, date: Date)] {
+    private func versionImportGroups(versionRaw: Int, playTypeRaw: String) -> [(id: String, date: Date)] {
         guard let connection = try? database.getReadConnection() else { return [] }
+        let recordQuery = IIDXPlayDataDatabase.songRecordTable
+            .select(distinct: IIDXPlayDataDatabase.srImportGroupID)
+            .filter(IIDXPlayDataDatabase.srPlayType == playTypeRaw)
+        let groupIDs = (try? connection.prepare(recordQuery).map { $0[IIDXPlayDataDatabase.srImportGroupID] }) ?? []
         let query = IIDXPlayDataDatabase.importGroupTable
-            .filter(IIDXPlayDataDatabase.igIIDXVersion == versionRaw)
+            .filter(IIDXPlayDataDatabase.igIIDXVersion == versionRaw
+                    && groupIDs.contains(IIDXPlayDataDatabase.igID))
             .order(IIDXPlayDataDatabase.igImportDate.asc)
         return (try? connection.prepare(query).map {
             ($0[IIDXPlayDataDatabase.igID], Date(timeIntervalSince1970: $0[IIDXPlayDataDatabase.igImportDate]))

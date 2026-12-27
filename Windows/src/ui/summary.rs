@@ -30,6 +30,7 @@ pub struct Rating {
 pub struct Summary {
     pub game: Game,
     pub group_id: String,
+    play_type: PlayType,
     pub import_date: i64,
     pub previous_date: Option<i64>,
     pub ratings: Vec<Rating>,
@@ -53,19 +54,20 @@ impl Summary {
         if self.game != Game::IidxArcade {
             return;
         }
-        for play_type in ["SP", "DP"] {
-            let Some(radar) = profile::group_radar(&self.group_id, play_type) else { continue };
+        let play_type = self.play_type.code();
+        if let Some(radar) = profile::group_radar(&self.group_id, play_type) {
             let previous = self.earlier.iter().find_map(|id| profile::group_radar(id, play_type));
             self.radars.push((play_type.to_string(), radar, previous));
         }
     }
 
-    pub fn build(game: Game, groups: &[ImportGroup], index: usize) -> Option<Summary> {
+    pub fn build(game: Game, groups: &[ImportGroup], index: usize, play_type: PlayType) -> Option<Summary> {
         let group = groups.get(index)?;
         let earlier: Vec<&ImportGroup> = groups[index + 1..].iter().filter(|candidate| candidate.version == group.version).collect();
         let mut summary = Summary {
             game,
             group_id: group.id.clone(),
+            play_type,
             import_date: group.import_date,
             previous_date: None,
             ratings: Vec::new(),
@@ -77,43 +79,36 @@ impl Summary {
         let mut rows: Vec<(f64, String, SummaryRow)> = Vec::new();
         match game {
             Game::IidxArcade | Game::IidxInfinitas => {
-                for play_type in [PlayType::Single, PlayType::Double] {
-                    let latest = db::iidx_records(&group.id, play_type);
-                    if latest.is_empty() {
-                        continue;
-                    }
-                    let Some((date, previous)) = earlier.iter().find_map(|candidate| {
-                        let records = db::iidx_records(&candidate.id, play_type);
-                        (!records.is_empty()).then_some((candidate.import_date, records))
-                    }) else {
-                        continue;
-                    };
-                    summary.previous_date = Some(summary.previous_date.map_or(date, |current| current.max(date)));
-                    let previous: HashMap<String, IidxRecord> =
-                        previous.into_iter().map(|record| (compact(&record.title), record)).collect();
-                    for record in latest {
-                        let old = previous.get(&compact(&record.title));
-                        for level in IidxLevel::ALL {
-                            let score = record.level(level);
-                            if score.difficulty <= 0 {
-                                continue;
-                            }
-                            let old_score = old.map(|old| old.level(level).score).unwrap_or(0);
-                            let old_clear = old.map(|old| iidx::clear_rank(&old.level(level).clear_type)).unwrap_or(0);
-                            let old_grade = old.map(|old| iidx::dj_level_rank(&old.level(level).dj_level)).unwrap_or(-1);
-                            let new_score = score.score > old_score;
-                            let new_lamp = !matches!(score.clear_type.as_str(), "NO PLAY" | "FAILED")
-                                && iidx::clear_rank(&score.clear_type) > old_clear;
-                            let new_grade = iidx::dj_level_rank(&score.dj_level) > old_grade;
-                            if !(new_score || new_lamp || new_grade) {
-                                continue;
-                            }
-                            summary.counts[0] += new_score as usize;
-                            summary.counts[1] += new_lamp as usize;
-                            summary.counts[2] += new_grade as usize;
-                            let delta = (new_score && old_score > 0).then_some(score.score - old_score);
-                            rows.push((score.difficulty as f64, record.title.clone(), SummaryRow::Iidx(record.clone(), level, delta)));
+                let found = earlier.iter().find_map(|candidate| {
+                    let records = db::iidx_records(&candidate.id, play_type);
+                    (!records.is_empty()).then_some((candidate.import_date, records))
+                });
+                summary.previous_date = found.as_ref().map(|(date, _)| *date);
+                let latest = if found.is_some() { db::iidx_records(&group.id, play_type) } else { Vec::new() };
+                let previous: HashMap<String, IidxRecord> =
+                    found.into_iter().flat_map(|(_, records)| records).map(|record| (compact(&record.title), record)).collect();
+                for record in latest {
+                    let old = previous.get(&compact(&record.title));
+                    for level in IidxLevel::ALL {
+                        let score = record.level(level);
+                        if score.difficulty <= 0 {
+                            continue;
                         }
+                        let old_score = old.map(|old| old.level(level).score).unwrap_or(0);
+                        let old_clear = old.map(|old| iidx::clear_rank(&old.level(level).clear_type)).unwrap_or(0);
+                        let old_grade = old.map(|old| iidx::dj_level_rank(&old.level(level).dj_level)).unwrap_or(-1);
+                        let new_score = score.score > old_score;
+                        let new_lamp = !matches!(score.clear_type.as_str(), "NO PLAY" | "FAILED")
+                            && iidx::clear_rank(&score.clear_type) > old_clear;
+                        let new_grade = iidx::dj_level_rank(&score.dj_level) > old_grade;
+                        if !(new_score || new_lamp || new_grade) {
+                            continue;
+                        }
+                        summary.counts[0] += new_score as usize;
+                        summary.counts[1] += new_lamp as usize;
+                        summary.counts[2] += new_grade as usize;
+                        let delta = (new_score && old_score > 0).then_some(score.score - old_score);
+                        rows.push((score.difficulty as f64, record.title.clone(), SummaryRow::Iidx(record.clone(), level, delta)));
                     }
                 }
             }
@@ -230,7 +225,9 @@ fn signed(value: f64, digits: usize) -> String {
 
 impl AppView {
     pub fn open_summary(&mut self, index: usize, cx: &mut Context<Self>) {
-        self.summary = Summary::build(self.game, &self.data.groups, index);
+        let groups = if self.game.is_iidx() { db::iidx_groups(self.game, self.group_version()) } else { self.data.groups.clone() };
+        let index = self.data.groups.get(index).and_then(|selected| groups.iter().position(|group| group.id == selected.id));
+        self.summary = index.and_then(|index| Summary::build(self.game, &groups, index, self.play_type));
         self.sheet = Some(Sheet::Summary);
         cx.notify();
     }

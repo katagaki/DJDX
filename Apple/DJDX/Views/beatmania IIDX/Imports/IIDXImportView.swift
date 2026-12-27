@@ -17,9 +17,10 @@ struct IIDXImportView: View {
     @AppStorage("Lamp.PromptDismissed") var isLampPromptDismissed: Bool = false
 
     @State var importPath = NavigationPath()
-    @State var importGroups: [ImportGroup] = []
+    @State var importEntries: [IIDXImportEntry] = []
 
     @State var importToDate: Date = .now
+    @State var importedPlayType: IIDXPlayType = .single
     @State var isAutoImportFailed: Bool = false
     @State var didImportSucceed: Bool = false
     @State var didWebImportSucceed: Bool = false
@@ -39,15 +40,21 @@ struct IIDXImportView: View {
     var body: some View {
         NavigationStack(path: $importPath) {
             List {
-                ForEach(importGroups) { importGroup in
+                ForEach(importEntries) { entry in
                     Button {
-                        summaryTarget = ImportSummaryTarget(id: importGroup.id)
+                        summaryTarget = ImportSummaryTarget(id: entry.group.id, playType: entry.playType)
                     } label: {
                         HStack(alignment: .center, spacing: 6.0) {
-                            Text(importGroup.importDate, style: .date)
+                            if let playType = entry.playType {
+                                Text(verbatim: playType.displayName())
+                                    .fontWeight(.bold)
+                                    .foregroundStyle(.secondary)
+                                    .frame(minWidth: 26.0, alignment: .leading)
+                            }
+                            Text(entry.group.importDate, style: .date)
                                 .foregroundStyle(.primary)
                             Spacer()
-                            if let version = importGroup.iidxVersion {
+                            if let version = entry.group.iidxVersion {
                                 Text(version.marketingName)
                                     .font(.caption)
                                     .fontWeight(.bold)
@@ -126,7 +133,8 @@ struct IIDXImportView: View {
                         await reloadImportGroups()
                         if let importGroup = await fetcher.importGroup(
                             for: importToDate,
-                            version: selectedGame == .iidxInfinitas ? nil : iidxVersion
+                            version: selectedGame == .iidxInfinitas ? nil : iidxVersion,
+                            containing: importedPlayType
                         ) {
                             if wasWebImport {
                                 handlePostWebImport(willShowSummary: true)
@@ -134,7 +142,7 @@ struct IIDXImportView: View {
                             if towerFailed {
                                 isPendingTowerError = true
                             }
-                            summaryTarget = ImportSummaryTarget(id: importGroup.id)
+                            summaryTarget = ImportSummaryTarget(id: importGroup.id, playType: importedPlayType)
                         } else if towerFailed {
                             if wasWebImport {
                                 handlePostWebImport(willShowSummary: true)
@@ -156,7 +164,7 @@ struct IIDXImportView: View {
                 }
             }) { target in
                 ImportSummaryView {
-                    await IIDXImportSummaryBuilder.summary(importGroupID: target.id)
+                    await IIDXImportSummaryBuilder.summary(importGroupID: target.id, playType: target.playType)
                 }
             }
             .alert(
@@ -230,6 +238,13 @@ struct IIDXImportView: View {
     @ViewBuilder
     func bottomBar() -> some View {
         VStack(spacing: 16.0) {
+            Picker("Shared.PlayType", selection: $importPlayType) {
+                Text(verbatim: "SP")
+                    .tag(IIDXPlayType.single)
+                Text(verbatim: "DP")
+                    .tag(IIDXPlayType.double)
+            }
+            .pickerStyle(.segmented)
             HStack(spacing: 8.0) {
                 DatePicker("Calendar.Import.SelectDate",
                            selection: $importToDate,
@@ -239,6 +254,7 @@ struct IIDXImportView: View {
             }
             HStack(spacing: 10.0) {
                 Button {
+                    importedPlayType = importPlayType
                     switch importPlayType {
                     case .single: importPath.append(ImportPath.importerWebIIDXSingle)
                     case .double: importPath.append(ImportPath.importerWebIIDXDouble)
@@ -319,17 +335,14 @@ struct IIDXImportView: View {
     }
 
     func reloadImportGroups() async {
-        importGroups = await fetcher.allImportGroupsSortedByDateDescending()
+        importEntries = await fetcher.importEntriesSortedByDateDescending()
     }
 
     func deleteImport(_ indexSet: IndexSet) {
-        var importGroupsToDelete: [ImportGroup] = []
-        indexSet.forEach { index in
-            importGroupsToDelete.append(importGroups[index])
-        }
+        let entriesToDelete = indexSet.map { importEntries[$0] }
         Task {
-            for importGroup in importGroupsToDelete {
-                await actor.deleteImportGroup(id: importGroup.id)
+            for entry in entriesToDelete {
+                await actor.deleteImport(entry)
             }
             await reloadImportGroups()
             NotificationCenter.default.post(name: .dataImported, object: nil)
@@ -369,6 +382,7 @@ struct IIDXImportView: View {
                     Task { @MainActor in importProgress.updateProgress(percentage) }
                 }
             }
+            importedPlayType = .single
             finishImport(succeeded: committed > 0)
         } catch {
             finishImport(failedReason: .serverError)
@@ -384,6 +398,7 @@ struct IIDXImportView: View {
     }
 
     private func performCSVImport(from urls: [URL]) async {
+        importedPlayType = importPlayType
         do {
             let committed = try await actor.importCSVs(
                 urls: urls,

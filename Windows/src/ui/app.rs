@@ -238,7 +238,10 @@ impl AppView {
 
     pub fn load_groups(&mut self) {
         self.data.groups = match self.game {
-            Game::IidxArcade | Game::IidxInfinitas => db::iidx_groups(self.game, self.group_version()),
+            Game::IidxArcade | Game::IidxInfinitas => {
+                let groups = db::iidx_groups_containing(self.game, self.group_version(), self.play_type);
+                if groups.is_empty() { db::iidx_groups(self.game, self.group_version()) } else { groups }
+            }
             Game::SoundVoltex => {
                 db::groups("sdvx_import_group").into_iter().filter(|group| group.version == Some(self.sdvx_version)).collect()
             }
@@ -327,6 +330,13 @@ impl AppView {
     pub fn set_play_type(&mut self, play_type: PlayType, cx: &mut Context<Self>) {
         self.play_type = play_type;
         settings::set_string("ScoresView.PlayTypeFilter", play_type.value());
+        if self.data.group > 0 {
+            let selected_date = self.data.groups.get(self.data.group).map(|group| group.import_date);
+            self.load_groups();
+            self.data.group = selected_date
+                .and_then(|date| self.data.groups.iter().position(|group| group.import_date <= date))
+                .unwrap_or(0);
+        }
         self.reload(cx);
     }
 

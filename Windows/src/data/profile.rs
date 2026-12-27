@@ -99,6 +99,13 @@ pub fn group_radar(group_id: &str, play_type: &str) -> Option<[f64; 6]> {
     values.try_into().ok()
 }
 
+pub fn clear_group_radar(group_id: &str, play_type: &str) {
+    let key = format!("NotesRadar.Import.{group_id}.{play_type}");
+    if !settings::string(&key, "").is_empty() {
+        settings::set_string(&key, "");
+    }
+}
+
 fn refresh_iidx(version: i32, cookie: &str, group_id: Option<&str>) -> anyhow::Result<()> {
     let document = page(&format!("{EAGATE}/game/2dx/{version}/djdata/status.html"), cookie)?;
     if let Some(source) = document.select(&selector("div.qpro-img img")).next().and_then(|element| element.value().attr("src")) {

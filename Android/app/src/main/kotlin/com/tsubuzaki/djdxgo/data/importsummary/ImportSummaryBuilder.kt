@@ -41,8 +41,8 @@ class ImportSummaryBuilder(
         Game.DANCE_DANCE_REVOLUTION -> ddrRepository.importGroupFor(date)?.id
     }
 
-    suspend fun summary(game: Game, groupID: String): ImportSummary? = when (game) {
-        Game.IIDX_ARCADE -> iidxSummary(groupID)
+    suspend fun summary(game: Game, groupID: String, playType: IIDXPlayType? = null): ImportSummary? = when (game) {
+        Game.IIDX_ARCADE -> iidxSummary(groupID, playType)
         Game.SOUND_VOLTEX -> sdvxSummary(groupID)
         Game.POLARIS_CHORD -> polarisChordSummary(groupID)
         Game.DANCE_DANCE_REVOLUTION -> ddrSummary(groupID)
@@ -50,7 +50,7 @@ class ImportSummaryBuilder(
 
     // MARK: beatmania IIDX
 
-    private suspend fun iidxSummary(groupID: String): ImportSummary? {
+    private suspend fun iidxSummary(groupID: String, selectedPlayType: IIDXPlayType?): ImportSummary? {
         val groups = iidxRepository.importGroups()
         val index = groups.indexOfFirst { it.id == groupID }
         if (index == -1) return null
@@ -59,7 +59,7 @@ class ImportSummaryBuilder(
 
         val entries = mutableListOf<ImportSummaryEntry>()
         var previousImportDate: Long? = null
-        for (playType in IIDXPlayType.entries) {
+        for (playType in selectedPlayType?.let(::listOf) ?: IIDXPlayType.entries) {
             val latest = iidxRepository.songRecords(group.id, playType)
             if (latest.isEmpty()) continue
             for (candidate in earlierGroups) {

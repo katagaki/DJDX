@@ -500,6 +500,33 @@ mod tests {
     }
 
     #[test]
+    fn iidx_play_types_are_separate_imports() {
+        let path = std::env::temp_dir().join(format!("djdx-test-{}.db", uuid::Uuid::new_v4()));
+        db::open(&path).unwrap();
+        let csv = "タイトル,NORMAL スコア,NORMAL クリアタイプ,HYPER スコア,HYPER クリアタイプ,ANOTHER スコア,ANOTHER クリアタイプ\nSong,100,CLEAR,200,CLEAR,300,CLEAR\n";
+        let (game, date, version) = (Game::IidxArcade, 1_700_000_000, 33);
+        let ids = |play_type| -> Vec<String> {
+            db::iidx_groups_containing(game, Some(version), play_type).into_iter().map(|group| group.id).collect()
+        };
+        import_iidx_csv(game, csv, date, PlayType::Single, version);
+        import_iidx_csv(game, csv, date, PlayType::Double, version);
+        import_iidx_csv(game, csv, date + 2 * 86_400, PlayType::Double, version);
+        let single = ids(PlayType::Single);
+        assert_eq!(single.len(), 1);
+        assert_eq!(ids(PlayType::Double).len(), 2);
+
+        db::iidx_delete_import(&single[0], PlayType::Double);
+        assert_eq!(ids(PlayType::Double).len(), 1);
+        assert_eq!(ids(PlayType::Single), single);
+        assert_eq!(db::iidx_records(&single[0], PlayType::Single).len(), 1);
+
+        db::iidx_delete_import(&single[0], PlayType::Single);
+        assert!(ids(PlayType::Single).is_empty());
+        assert_eq!(db::iidx_groups(game, Some(version)).len(), 1);
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
     fn iidx_and_tower_csv_require_score_columns() {
         assert!(!is_iidx_csv("タイトル,備考\nSong,Test\n"));
         assert!(valid_iidx_records("タイトル,備考\nSong,Test\n", PlayType::Single).is_empty());

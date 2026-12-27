@@ -413,20 +413,27 @@ label: format_date(group.import_date).into(),
                         this.open_flyout(event.position(), items, cx);
                     })),
             );
-            header = header.child(
+            let has_import = !game.is_iidx() || self.data.played > 0;
+            header = header.children(has_import.then(|| {
                 button("group-summary", &p)
                     .child(icon(glyph::CHART, 14.0).text_color(p.text_secondary))
                     .child(t("ImportSummary.Title"))
-                    .on_click(cx.listener(|this, _, _, cx| this.open_summary(this.data.group, cx))),
-            );
+                    .on_click(cx.listener(|this, _, _, cx| this.open_summary(this.data.group, cx)))
+            }));
             header = header.child(
                 button("group-share", &p)
                     .child(icon(glyph::SHARE, 14.0).text_color(p.text_secondary))
                     .child(t("ShareCard.Share"))
                     .on_click(cx.listener(|this, _, window, cx| this.open_share(window, cx))),
             );
-            let (id, date) = (group.id.clone(), format_date(group.import_date));
-            header = header.child(button("group-delete", &p).w(px(32.0)).px(px(0.0)).child(icon(glyph::DELETE, 14.0)).on_click(cx.listener(
+            let play_type = self.play_type;
+            let id = group.id.clone();
+            let date = if game.is_iidx() {
+                format!("{} ({})", format_date(group.import_date), play_type.code())
+            } else {
+                format_date(group.import_date)
+            };
+            header = header.children(has_import.then(|| button("group-delete", &p).w(px(32.0)).px(px(0.0)).child(icon(glyph::DELETE, 14.0)).on_click(cx.listener(
                 move |this, _, _, cx| {
                     let id = id.clone();
                     this.confirm(
@@ -436,7 +443,8 @@ label: format_date(group.import_date).into(),
                         true,
                         action(move |this, _, cx| {
                             if this.game.is_iidx() {
-                                crate::data::db::iidx_delete_group(&id);
+                                crate::data::db::iidx_delete_import(&id, play_type);
+                                crate::data::profile::clear_group_radar(&id, play_type.code());
                             } else {
                                 let (groups, records) = crate::data::db::group_tables(this.game);
                                 crate::data::db::delete_group(groups, records, &id);
@@ -447,7 +455,7 @@ label: format_date(group.import_date).into(),
                         cx,
                     );
                 },
-            )));
+            ))));
         }
         let mut bar = div().flex().items_center().gap(px(8.0)).child(
             div().w(px(280.0)).child(Input::new(&self.search).prefix(icon(glyph::SEARCH, 12.0).text_color(p.text_secondary)).cleanable(true)),
