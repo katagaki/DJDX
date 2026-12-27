@@ -62,7 +62,7 @@ final class AnalyticsModel {
         dataState = .loading
         let id = UUID()
         reloadID = id
-        let importGroups = await fetcher.importGroups(for: iidxVersion)
+        let importGroups = await fetcher.importGroups(for: iidxVersion, containing: playType)
         await withTaskGroup(of: ReloadResult.self) { group in
             group.addTask {
                 let result = await IIDXReader().aggregatedCounts(

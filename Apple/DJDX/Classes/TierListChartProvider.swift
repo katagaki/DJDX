@@ -74,10 +74,11 @@ enum TierListChartProvider {
 
     static func iidxCharts(playType: TierListPlayType, version: IIDXVersion) async -> [TierListChart] {
         let reader = IIDXReader()
-        guard let importGroup = await reader.importGroup(for: .now, version: version) else { return [] }
-        let records = await reader.songRecords(
-            for: importGroup.id, playType: playType == .double ? .double : .single
-        )
+        let iidxPlayType: IIDXPlayType = playType == .double ? .double : .single
+        guard let importGroup = await reader.importGroup(
+            for: .now, version: version, containing: iidxPlayType
+        ) else { return [] }
+        let records = await reader.songRecords(for: importGroup.id, playType: iidxPlayType)
         return records.flatMap { record in
             IIDXLevel.sorted.compactMap { level -> TierListChart? in
                 let name = ChartCatalog.iidxDifficultyName(for: level)

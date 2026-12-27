@@ -14,7 +14,8 @@ enum IIDXImportSummaryBuilder {
         ]
     }
 
-    static func summary(importGroupID: String) async -> ImportSummary? {
+    static func summary(importGroupID: String, playType selectedPlayType: IIDXPlayType?) async -> ImportSummary? {
+        let playTypes = selectedPlayType.map { [$0] } ?? [.single, .double]
         let reader = IIDXReader()
         let groups = await reader.allImportGroups()
         guard let index = groups.firstIndex(where: { $0.id == importGroupID }) else { return nil }
@@ -25,7 +26,7 @@ enum IIDXImportSummaryBuilder {
 
         var entries: [ImportSummaryEntry] = []
         var previousImportDate: Date?
-        for playType in [IIDXPlayType.single, .double] {
+        for playType in playTypes {
             let latestRecords = await reader.songRecords(for: group.id, playType: playType)
             guard !latestRecords.isEmpty else { continue }
             for candidate in earlierGroups {
@@ -42,7 +43,7 @@ enum IIDXImportSummaryBuilder {
         }
 
         var notesRadars: [ImportSummaryNotesRadar] = []
-        for playType in [IIDXPlayType.single, .double] {
+        for playType in playTypes {
             guard let radar = await reader.notesRadar(for: group.id, playType: playType) else { continue }
             var previousRadar: RadarData?
             for candidate in earlierGroups {

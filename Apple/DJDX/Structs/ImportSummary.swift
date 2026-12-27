@@ -88,6 +88,7 @@ struct ImportSummaryEntry: Identifiable, Hashable {
 
 struct ImportSummaryTarget: Identifiable, Hashable {
     let id: String
+    var playType: IIDXPlayType?
 }
 
 enum ImportSummaryRank {

@@ -123,14 +123,14 @@ class IIDXRepository(private val dao: IIDXDao) {
     suspend fun towerEntries(): List<IIDXTowerEntry> = dao.towerEntries()
 
     suspend fun songRecords(date: Long, playType: IIDXPlayType): List<IIDXSongRecord> {
-        val group = importGroupFor(date) ?: return emptyList()
+        val bucket = dayBucket(date)
+        val group = dao.importGroupsContaining(IIDXVersionInfo.NUMBER, playType.value)
+            .firstOrNull { it.importDate < bucket.startOfNextDay } ?: return emptyList()
         return dao.songRecords(group.id, playType.value)
     }
 
-    suspend fun deleteImportGroup(groupID: String) {
-        dao.deleteAllSongRecords(groupID)
-        dao.deleteImportGroup(groupID)
-    }
+    suspend fun deleteImport(groupID: String, playType: IIDXPlayType?) =
+        dao.deleteImport(groupID, playType?.value)
 
     suspend fun deleteAllData() {
         dao.deleteAllScoreData()

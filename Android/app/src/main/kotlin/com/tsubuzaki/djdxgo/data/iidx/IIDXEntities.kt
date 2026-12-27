@@ -12,6 +12,12 @@ data class IIDXImportGroup(
     val iidxVersion: Int?
 )
 
+data class IIDXImportEntry(
+    val id: String,
+    val importDate: Long,
+    val playType: String?
+)
+
 data class IIDXLevelScore(
     val level: String = "",
     val difficulty: Int = 0,

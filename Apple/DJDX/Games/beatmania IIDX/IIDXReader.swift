@@ -53,9 +53,16 @@ actor IIDXReader {
 
     func importGroup(for selectedDate: Date, version: IIDXVersion?) -> ImportGroup? {
         guard let version else { return importGroup(for: selectedDate) }
-        let groups = importGroups(for: version)
-        guard !groups.isEmpty else { return nil }
+        return Self.importGroup(for: selectedDate, in: importGroups(for: version))
+    }
 
+    func importGroup(for selectedDate: Date, version: IIDXVersion?, containing playType: IIDXPlayType) -> ImportGroup? {
+        let groupIDs = importGroupIDs(containing: playType)
+        let groups = (version.map { importGroups(for: $0) } ?? allImportGroups()).filter { groupIDs.contains($0.id) }
+        return Self.importGroup(for: selectedDate, in: groups)
+    }
+
+    private static func importGroup(for selectedDate: Date, in groups: [ImportGroup]) -> ImportGroup? {
         let startOfDay = Calendar.current.startOfDay(for: selectedDate)
         let startOfNextDay = Calendar.current.date(byAdding: .day, value: 1, to: startOfDay)!
 
@@ -77,6 +84,21 @@ actor IIDXReader {
         guard let database = try? IIDXPlayDataDatabase.current.getReadConnection() else { return [] }
         let query = IIDXPlayDataDatabase.importGroupTable.order(IIDXPlayDataDatabase.igImportDate.desc)
         return (try? database.prepare(query).map { Self.importGroup(from: $0) }) ?? []
+    }
+
+    func importEntriesSortedByDateDescending() -> [IIDXImportEntry] {
+        let singleGroupIDs = importGroupIDs(containing: .single)
+        let doubleGroupIDs = importGroupIDs(containing: .double)
+        return allImportGroupsSortedByDateDescending().flatMap { group in
+            var entries: [IIDXImportEntry] = []
+            if singleGroupIDs.contains(group.id) {
+                entries.append(IIDXImportEntry(group: group, playType: .single))
+            }
+            if doubleGroupIDs.contains(group.id) {
+                entries.append(IIDXImportEntry(group: group, playType: .double))
+            }
+            return entries.isEmpty ? [IIDXImportEntry(group: group, playType: nil)] : entries
+        }
     }
 
     func hasAnyImportGroup() -> Bool {
@@ -185,7 +207,10 @@ actor IIDXReader {
         includeUnplayedCatalog: Bool = false
     ) -> [IIDXSongRecord]? {
 
-        guard let importGroup = importGroup(for: playDataDate, version: version) else {
+        let playTypeGroup = filters.flatMap {
+            importGroup(for: playDataDate, version: version, containing: $0.playType)
+        }
+        guard let importGroup = playTypeGroup ?? importGroup(for: playDataDate, version: version) else {
             return nil
         }
 
@@ -716,6 +741,11 @@ actor IIDXReader {
             query = query.filter(IIDXPlayDataDatabase.igIIDXVersion == version.rawValue)
         }
         return (try? database.prepare(query).map { Self.importGroup(from: $0) }) ?? []
+    }
+
+    func importGroups(for version: IIDXVersion, containing playType: IIDXPlayType) -> [ImportGroup] {
+        let groupIDs = importGroupIDs(containing: playType)
+        return importGroups(for: version).filter { groupIDs.contains($0.id) }
     }
 
     // MARK: Tower Entries

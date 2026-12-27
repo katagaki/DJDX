@@ -1,5 +1,7 @@
 package com.tsubuzaki.djdxgo.data
 
+import com.tsubuzaki.djdxgo.data.analytics.IIDXAnalytics
+import com.tsubuzaki.djdxgo.data.analytics.IIDXFilterOptions
 import com.tsubuzaki.djdxgo.data.ddr.DDRDao
 import com.tsubuzaki.djdxgo.data.ddr.DDRDao_Impl
 import com.tsubuzaki.djdxgo.data.ddr.DDRImportGroup
@@ -8,6 +10,7 @@ import com.tsubuzaki.djdxgo.data.ddr.DDRSongRecord
 import com.tsubuzaki.djdxgo.data.external.ExternalDataDao
 import com.tsubuzaki.djdxgo.data.iidx.IIDXDao
 import com.tsubuzaki.djdxgo.data.iidx.IIDXDao_Impl
+import com.tsubuzaki.djdxgo.data.iidx.IIDXImportEntry
 import com.tsubuzaki.djdxgo.data.iidx.IIDXImportGroup
 import com.tsubuzaki.djdxgo.data.iidx.IIDXPlayType
 import com.tsubuzaki.djdxgo.data.iidx.IIDXRepository
@@ -148,8 +151,12 @@ class SDVXImportTest {
             if (failInsert) throw IllegalStateException("insert failed")
             this.records.addAll(records)
         }
-        override fun importGroupsFlow(version: Int) = emptyFlow<List<IIDXImportGroup>>()
+        override fun importEntriesFlow(version: Int) = emptyFlow<List<IIDXImportEntry>>()
         override suspend fun importGroups(version: Int) = groups.filter { it.iidxVersion == version }
+        override suspend fun importGroupsContaining(version: Int, playType: String) =
+            importGroups(version)
+                .filter { group -> records.any { it.importGroupID == group.id && it.playType == playType } }
+                .sortedByDescending { it.importDate }
         override suspend fun importGroup(version: Int, startOfDay: Long, startOfNextDay: Long) =
             groups.firstOrNull { it.iidxVersion == version && it.importDate in startOfDay until startOfNextDay }
         override suspend fun closestImportGroupBefore(version: Int, date: Long) = null
@@ -157,7 +164,7 @@ class SDVXImportTest {
             if (!inTransaction) directDeleteOutsideTransaction = true
             records.removeAll { it.importGroupID == groupID && it.playType == playType }
         }
-        override suspend fun deleteAllSongRecords(groupID: String) { records.removeAll { it.importGroupID == groupID } }
+        override suspend fun songRecordCount(groupID: String) = records.count { it.importGroupID == groupID }
         override suspend fun deleteImportGroup(groupID: String) { groups.removeAll { it.id == groupID } }
         override suspend fun songRecords(groupID: String, playType: String) =
             records.filter { it.importGroupID == groupID && it.playType == playType }
@@ -339,6 +346,46 @@ class SDVXImportTest {
         assertEquals(1, repository.importTowerCSV("プレー日,鍵盤,スクラッチ\n2026/01/01,500,50\n"))
         assertEquals(0, repository.importTowerCSV("プレー日,メモ\n2026/01/01,Note\n"))
         assertEquals(listOf(500), dao.tower.map { it.keyCount })
+    }
+
+    @Test
+    fun importingDoubleKeepsSingleScoresAndAnalytics() = runBlocking {
+        val dao = FakeIIDXDao()
+        val repository = IIDXRepository(dao)
+        val day = 24L * 60 * 60
+        fun csv(score: Int) = "$iidxHeader,ANOTHER 難易度\nSong,100,CLEAR,200,CLEAR,$score,CLEAR,10\n"
+
+        repository.importCSV(csv(300), date, IIDXPlayType.SINGLE)
+        repository.importCSV(csv(400), date + day, IIDXPlayType.SINGLE)
+        val filters = IIDXFilterOptions()
+        val before = IIDXAnalytics.compute(dao, IIDXPlayType.SINGLE, filters)
+        repository.importCSV(csv(900), date + 2 * day, IIDXPlayType.DOUBLE)
+        val after = IIDXAnalytics.compute(dao, IIDXPlayType.SINGLE, filters)
+
+        assertTrue(before.newEntries.values.any { it.isNotEmpty() })
+        assertEquals(before, after)
+        assertEquals(listOf(400), repository.songRecords(date + 2 * day, IIDXPlayType.SINGLE).map { it.another.score })
+        assertEquals(listOf(300), repository.songRecords(date, IIDXPlayType.SINGLE).map { it.another.score })
+        assertEquals(listOf(900), repository.songRecords(date + 2 * day, IIDXPlayType.DOUBLE).map { it.another.score })
+    }
+
+    @Test
+    fun deletingOneIIDXPlayTypeKeepsTheOther() = runBlocking {
+        val dao = FakeIIDXDao()
+        val repository = IIDXRepository(dao)
+        fun csv(score: Int) = "$iidxHeader\nSong,100,CLEAR,200,CLEAR,$score,CLEAR\n"
+
+        repository.importCSV(csv(300), date, IIDXPlayType.SINGLE)
+        repository.importCSV(csv(900), date, IIDXPlayType.DOUBLE)
+        val groupID = dao.groups.single().id
+
+        repository.deleteImport(groupID, IIDXPlayType.DOUBLE)
+        assertEquals(listOf(300), dao.records.map { it.another.score })
+        assertEquals(listOf(groupID), dao.groups.map { it.id })
+
+        repository.deleteImport(groupID, IIDXPlayType.SINGLE)
+        assertTrue(dao.records.isEmpty())
+        assertTrue(dao.groups.isEmpty())
     }
 
     @Test

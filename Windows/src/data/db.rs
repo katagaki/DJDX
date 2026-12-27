@@ -322,6 +322,18 @@ pub fn iidx_groups(game: Game, version: Option<i32>) -> Vec<ImportGroup> {
     statement.query_map(params![game.id(), version], group_from).unwrap().flatten().collect()
 }
 
+pub fn iidx_groups_containing(game: Game, version: Option<i32>, play_type: PlayType) -> Vec<ImportGroup> {
+    let connection = conn();
+    let mut statement = connection
+        .prepare(
+            "SELECT id, import_date, version FROM iidx_import_group g WHERE game = ?1 AND version IS ?2
+             AND EXISTS (SELECT 1 FROM iidx_song_record r WHERE r.group_id = g.id AND r.play_type = ?3)
+             ORDER BY import_date DESC",
+        )
+        .unwrap();
+    statement.query_map(params![game.id(), version, play_type.value()], group_from).unwrap().flatten().collect()
+}
+
 pub fn iidx_records(group_id: &str, play_type: PlayType) -> Vec<IidxRecord> {
     let connection = conn();
     let sql = format!(
@@ -349,10 +361,17 @@ pub fn iidx_title_history(game: Game, version: Option<i32>, title: &str, play_ty
         .collect()
 }
 
-pub fn iidx_delete_group(group_id: &str) {
+pub fn iidx_delete_import(group_id: &str, play_type: PlayType) {
     let connection = conn();
-    connection.execute("DELETE FROM iidx_song_record WHERE group_id = ?1", params![group_id]).ok();
-    connection.execute("DELETE FROM iidx_import_group WHERE id = ?1", params![group_id]).ok();
+    connection
+        .execute("DELETE FROM iidx_song_record WHERE group_id = ?1 AND play_type = ?2", params![group_id, play_type.value()])
+        .ok();
+    connection
+        .execute(
+            "DELETE FROM iidx_import_group WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM iidx_song_record WHERE group_id = ?1)",
+            params![group_id],
+        )
+        .ok();
 }
 
 pub fn iidx_replace_tower(connection: &Connection, entries: &[TowerEntry]) -> rusqlite::Result<()> {

@@ -184,7 +184,9 @@ extension UnifiedView {
     }
 
     func resolveIIDXSongRecord(named songName: String, using reader: IIDXReader) async -> IIDXSongRecord? {
-        if let importGroup = await reader.importGroup(for: .now, version: iidxVersion) {
+        if let importGroup = await reader.importGroup(
+            for: .now, version: iidxVersion, containing: playTypeToShow
+        ) {
             let records = await reader.songRecords(for: importGroup.id, playType: playTypeToShow)
             if let exact = records.first(where: { $0.title.compact == songName.compact }) {
                 return exact

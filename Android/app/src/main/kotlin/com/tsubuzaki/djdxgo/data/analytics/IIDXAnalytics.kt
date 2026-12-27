@@ -156,7 +156,7 @@ object IIDXAnalytics {
         filters: IIDXFilterOptions,
         songs: List<IIDXSong> = emptyList()
     ): IIDXAnalyticsData {
-        val groups = dao.importGroups(IIDXVersionInfo.NUMBER).sortedBy { it.importDate }
+        val groups = dao.importGroupsContaining(IIDXVersionInfo.NUMBER, playType.value).sortedBy { it.importDate }
         val suggestions = groups.lastOrNull()?.let { group ->
             IIDXSuggestions.compute(dao.songRecords(group.id, playType.value), songs, playType, filters)
         }
@@ -174,7 +174,7 @@ object IIDXAnalytics {
         playType: IIDXPlayType,
         filters: IIDXFilterOptions
     ): IIDXAnalyticsData {
-        val groups = dao.importGroups(IIDXVersionInfo.NUMBER).sortedBy { it.importDate }
+        val groups = dao.importGroupsContaining(IIDXVersionInfo.NUMBER, playType.value).sortedBy { it.importDate }
         return levelCounts(dao, groups, playType, filters)
     }
 

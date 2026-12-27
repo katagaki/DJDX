@@ -63,7 +63,11 @@ enum ChartCatalog {
     static func fingerprint(for game: Game) async -> String? {
         switch game {
         case .iidxArcade, .iidxInfinitas:
-            return latestIIDXImportGroup(for: game).map { "\($0.id)|\(iidxVersion.rawValue)" }
+            let groupIDs = [IIDXPlayType.single, .double].map {
+                latestIIDXImportGroupID(for: game, playType: $0) ?? ""
+            }
+            guard groupIDs.contains(where: { !$0.isEmpty }) else { return nil }
+            return (groupIDs + [String(iidxVersion.rawValue)]).joined(separator: "|")
         case .soundVoltex:
             return await SDVXReader().latestImportGroupID(for: sdvxVersion)
         case .polarisChord:
@@ -130,25 +134,35 @@ enum ChartCatalog {
         return songLevelCSVHeaders[index]
     }
 
-    private static func latestIIDXImportGroup(for game: Game) -> ImportGroup? {
+    private static func latestIIDXImportGroupID(for game: Game, playType: IIDXPlayType) -> String? {
         let playData = IIDXPlayDataDatabase.database(for: game)
         guard let database = try? playData.getReadConnection() else { return nil }
-        var query = IIDXPlayDataDatabase.importGroupTable.order(IIDXPlayDataDatabase.igImportDate.desc).limit(1)
+        let recordQuery = IIDXPlayDataDatabase.songRecordTable
+            .select(distinct: IIDXPlayDataDatabase.srImportGroupID)
+            .filter(IIDXPlayDataDatabase.srPlayType == playType.rawValue)
+        let groupIDs = (try? database.prepare(recordQuery).map { $0[IIDXPlayDataDatabase.srImportGroupID] }) ?? []
+        var query = IIDXPlayDataDatabase.importGroupTable
+            .filter(groupIDs.contains(IIDXPlayDataDatabase.igID))
+            .order(IIDXPlayDataDatabase.igImportDate.desc)
+            .limit(1)
         if !playData.isVersionless {
             query = query.filter(IIDXPlayDataDatabase.igIIDXVersion == iidxVersion.rawValue)
         }
-        return (try? database.pluck(query)).map { IIDXReader.importGroup(from: $0) }
+        return (try? database.pluck(query))?[IIDXPlayDataDatabase.igID]
     }
 
     private static func iidxEntries(for game: Game) -> [ChartEntry] {
-        guard let importGroup = latestIIDXImportGroup(for: game),
-              let database = try? IIDXPlayDataDatabase.database(for: game).getReadConnection() else {
+        guard let database = try? IIDXPlayDataDatabase.database(for: game).getReadConnection() else {
             return []
         }
-        let query = IIDXPlayDataDatabase.songRecordTable
-            .filter(IIDXPlayDataDatabase.srImportGroupID == importGroup.id)
-            .order(IIDXPlayDataDatabase.srTitle.asc)
-        let records = (try? database.prepare(query).map { IIDXReader.songRecord(from: $0) }) ?? []
+        let records = [IIDXPlayType.single, .double].flatMap { playType -> [IIDXSongRecord] in
+            guard let groupID = latestIIDXImportGroupID(for: game, playType: playType) else { return [] }
+            let query = IIDXPlayDataDatabase.songRecordTable
+                .filter(IIDXPlayDataDatabase.srImportGroupID == groupID
+                        && IIDXPlayDataDatabase.srPlayType == playType.rawValue)
+                .order(IIDXPlayDataDatabase.srTitle.asc)
+            return (try? database.prepare(query).map { IIDXReader.songRecord(from: $0) }) ?? []
+        }
         return records.flatMap { record in
             IIDXLevel.sorted.compactMap { level -> ChartEntry? in
                 guard let score = record.score(for: level), score.difficulty > 0 else { return nil }

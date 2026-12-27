@@ -96,13 +96,16 @@ private data class PendingWebImport(
 private data class ImportGroupRow(
     val id: String,
     val importDate: Long,
-    val versionName: String
+    val versionName: String,
+    val playType: IIDXPlayType? = null
 )
+
+private data class SummaryTarget(val groupID: String, val playType: IIDXPlayType?)
 
 private sealed interface ImportState {
     data object Idle : ImportState
     data object Importing : ImportState
-    data class Succeeded(val importDate: Long) : ImportState
+    data class Succeeded(val importDate: Long, val playType: IIDXPlayType?) : ImportState
     data class Failed(val reason: ImportFailedReason) : ImportState
 }
 
@@ -129,18 +132,18 @@ fun ImportScreen(container: AppContainer, game: Game, onDismiss: () -> Unit) {
     var importState by remember { mutableStateOf<ImportState>(ImportState.Idle) }
     var groupPendingDeletion by remember { mutableStateOf<ImportGroupRow?>(null) }
     var isSampleDataPromptShown by remember { mutableStateOf(false) }
-    var summaryGroupID by remember { mutableStateOf<String?>(null) }
+    var summaryTarget by remember { mutableStateOf<SummaryTarget?>(null) }
 
     val importGroups by remember(game) { importGroupRowsFlow(container, game) }
         .collectAsState(initial = emptyList())
 
     val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
 
-    suspend fun finishImport(importedCount: Int, importDate: Long) {
+    suspend fun finishImport(importedCount: Int, importDate: Long, playType: IIDXPlayType?) {
         if (importedCount > 0) container.notifyImportCompleted()
         withContext(Dispatchers.Main) {
             importState = if (importedCount > 0) {
-                ImportState.Succeeded(importDate)
+                ImportState.Succeeded(importDate, playType)
             } else {
                 ImportState.Failed(ImportFailedReason.NO_PLAY_DATA)
             }
@@ -183,7 +186,7 @@ fun ImportScreen(container: AppContainer, game: Game, onDismiss: () -> Unit) {
                 if (count > 0) lastImportDate = importDate
                 importedCount += count
             }
-            finishImport(importedCount, lastImportDate)
+            finishImport(importedCount, lastImportDate, csvPlayType.takeIf { game == Game.IIDX_ARCADE })
         }
     }
 
@@ -211,7 +214,7 @@ fun ImportScreen(container: AppContainer, game: Game, onDismiss: () -> Unit) {
             } else {
                 container.iidxRepository.importCSV(content, importDate, IIDXPlayType.SINGLE)
             }
-            finishImport(count, importDate)
+            finishImport(count, importDate, IIDXPlayType.SINGLE.takeIf { game == Game.IIDX_ARCADE })
         }
     }
 
@@ -247,7 +250,7 @@ fun ImportScreen(container: AppContainer, game: Game, onDismiss: () -> Unit) {
                                 result.payload, importDate
                             )
                         }
-                        finishImport(count, importDate)
+                        finishImport(count, importDate, pending.playType)
                     }
                 }
             }
@@ -374,14 +377,14 @@ fun ImportScreen(container: AppContainer, game: Game, onDismiss: () -> Unit) {
                         )
                     }
                 } else {
-                    items(importGroups, key = { it.id }) { group ->
+                    items(importGroups, key = { "${it.id}|${it.playType}" }) { group ->
                         Card(
-                            onClick = { summaryGroupID = group.id },
+                            onClick = { summaryTarget = SummaryTarget(group.id, group.playType) },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             ListItem(
                                 headlineContent = {
-                                    Text(formatEpochDate(group.importDate, dateFormatter))
+                                    Text(group.title(dateFormatter))
                                 },
                                 supportingContent = { Text(group.versionName) },
                                 trailingContent = {
@@ -480,9 +483,9 @@ fun ImportScreen(container: AppContainer, game: Game, onDismiss: () -> Unit) {
             text = { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
         )
         is ImportState.Succeeded -> LaunchedEffect(state) {
-            summaryGroupID = withContext(Dispatchers.IO) {
+            summaryTarget = withContext(Dispatchers.IO) {
                 container.importSummaryBuilder.importGroupID(game, state.importDate)
-            }
+            }?.let { SummaryTarget(it, state.playType) }
             importState = ImportState.Idle
         }
         is ImportState.Failed -> AlertDialog(
@@ -519,13 +522,15 @@ fun ImportScreen(container: AppContainer, game: Game, onDismiss: () -> Unit) {
         )
     }
 
-    summaryGroupID?.let { groupID ->
-        key(groupID) {
+    summaryTarget?.let { target ->
+        key(target) {
             ImportSummarySheet(
                 formatDate = { formatEpochDate(it, dateFormatter) },
-                onDismiss = { summaryGroupID = null }
+                onDismiss = { summaryTarget = null }
             ) {
-                withContext(Dispatchers.IO) { container.importSummaryBuilder.summary(game, groupID) }
+                withContext(Dispatchers.IO) {
+                    container.importSummaryBuilder.summary(game, target.groupID, target.playType)
+                }
             }
         }
     }
@@ -538,7 +543,7 @@ fun ImportScreen(container: AppContainer, game: Game, onDismiss: () -> Unit) {
                     onClick = {
                         groupPendingDeletion = null
                         scope.launch(Dispatchers.IO) {
-                            deleteImportGroup(container, game, group.id)
+                            deleteImport(container, game, group)
                             container.notifyDataChanged()
                         }
                     }
@@ -556,7 +561,8 @@ fun ImportScreen(container: AppContainer, game: Game, onDismiss: () -> Unit) {
                 Text(
                     stringResource(
                         R.string.import_delete_confirm_message,
-                        formatEpochDate(group.importDate, dateFormatter)
+                        formatEpochDate(group.importDate, dateFormatter) +
+                            group.playType?.let { " (${it.displayName})" }.orEmpty()
                     )
                 )
             }
@@ -574,8 +580,17 @@ private fun ImportFailedReason.messageResource(): Int = when (this) {
 
 private fun importGroupRowsFlow(container: AppContainer, game: Game): Flow<List<ImportGroupRow>> =
     when (game) {
-        Game.IIDX_ARCADE -> container.database.iidxDao().importGroupsFlow(IIDXVersionInfo.NUMBER)
-            .map { groups -> groups.map { ImportGroupRow(it.id, it.importDate, IIDXVersionInfo.MARKETING_NAME) } }
+        Game.IIDX_ARCADE -> container.database.iidxDao().importEntriesFlow(IIDXVersionInfo.NUMBER)
+            .map { entries ->
+                entries.map {
+                    ImportGroupRow(
+                        it.id,
+                        it.importDate,
+                        IIDXVersionInfo.MARKETING_NAME,
+                        it.playType?.let(IIDXPlayType::fromValue)
+                    )
+                }
+            }
         Game.SOUND_VOLTEX -> container.database.sdvxDao().importGroupsFlow()
             .map { groups ->
                 groups.map {
@@ -590,12 +605,12 @@ private fun importGroupRowsFlow(container: AppContainer, game: Game): Flow<List<
             .map { groups -> groups.map { ImportGroupRow(it.id, it.importDate, DDRVersionInfo.MARKETING_NAME) } }
     }
 
-private suspend fun deleteImportGroup(container: AppContainer, game: Game, groupID: String) {
+private suspend fun deleteImport(container: AppContainer, game: Game, group: ImportGroupRow) {
     when (game) {
-        Game.IIDX_ARCADE -> container.iidxRepository.deleteImportGroup(groupID)
-        Game.SOUND_VOLTEX -> container.sdvxRepository.deleteImportGroup(groupID)
-        Game.POLARIS_CHORD -> container.polarisChordRepository.deleteImportGroup(groupID)
-        Game.DANCE_DANCE_REVOLUTION -> container.ddrRepository.deleteImportGroup(groupID)
+        Game.IIDX_ARCADE -> container.iidxRepository.deleteImport(group.id, group.playType)
+        Game.SOUND_VOLTEX -> container.sdvxRepository.deleteImportGroup(group.id)
+        Game.POLARIS_CHORD -> container.polarisChordRepository.deleteImportGroup(group.id)
+        Game.DANCE_DANCE_REVOLUTION -> container.ddrRepository.deleteImportGroup(group.id)
     }
 }
 
@@ -605,6 +620,9 @@ private fun importDateEpochSeconds(date: LocalDate): Long =
     } else {
         date.atTime(12, 0).atZone(ZoneId.systemDefault()).toEpochSecond()
     }
+
+private fun ImportGroupRow.title(formatter: DateTimeFormatter): String =
+    listOfNotNull(playType?.displayName, formatEpochDate(importDate, formatter)).joinToString(" ")
 
 private fun formatEpochDate(epochSeconds: Long, formatter: DateTimeFormatter): String =
     Instant.ofEpochSecond(epochSeconds)
