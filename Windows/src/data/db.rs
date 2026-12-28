@@ -198,6 +198,17 @@ impl IidxRecord {
     pub fn level(&self, level: IidxLevel) -> &LevelScore {
         &self.levels[level.index()]
     }
+
+    pub fn has_new_plays(&self, previous: Option<&IidxRecord>) -> bool {
+        self.play_count != previous.map_or(0, |old| old.play_count)
+            || self.levels.iter().enumerate().any(|(index, new)| {
+                new.score > 0
+                    && previous.is_none_or(|old| {
+                        let old = &old.levels[index];
+                        (new.score, &new.clear_type, &new.dj_level, new.miss) != (old.score, &old.clear_type, &old.dj_level, old.miss)
+                    })
+            })
+    }
 }
 
 #[derive(Clone, Debug)]

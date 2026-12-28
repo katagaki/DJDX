@@ -108,6 +108,22 @@ final class IIDXSongRecord: Equatable, Hashable, @unchecked Sendable {
         return cachedTitleCompact
     }
 
+    static func hasNewPlays(in latest: [IIDXSongRecord], since previous: [IIDXSongRecord]) -> Bool {
+        let previousByKey = Dictionary(
+            previous.map { ([$0.titleCompact(), $0.artist.compact], $0) }, uniquingKeysWith: { _, last in last }
+        )
+        return latest.contains { record in
+            let old = previousByKey[[record.titleCompact(), record.artist.compact]] ?? IIDXSongRecord()
+            return record.playCount != old.playCount || songLevelCSVHeaders.contains { header in
+                let level = IIDXLevel(csvValue: header)
+                guard let new = record.score(for: level), new.score > 0 else { return false }
+                guard let old = old.score(for: level) else { return true }
+                return new.score != old.score || new.clearType != old.clearType
+                    || new.djLevel != old.djLevel || new.missCount != old.missCount
+            }
+        }
+    }
+
     static func == (lhs: IIDXSongRecord, rhs: IIDXSongRecord) -> Bool {
         return lhs.titleCompact() == rhs.titleCompact() &&
         lhs.artist == rhs.artist &&

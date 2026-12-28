@@ -190,17 +190,17 @@ final class AnalyticsModel {
     ) async -> ReloadResult {
         async let songsTask = IIDXReader().songCompactTitles()
         async let latestTask = loadRecords(for: importGroups.last, playType: playType)
-        async let previousTask = loadRecords(
-            for: importGroups.count >= 2 ? importGroups[importGroups.count - 2] : nil, playType: playType
-        )
         let latestRecords = await latestTask
         var newEntries: NewEntrySet?
-        if importGroups.count >= 2 {
+        for importGroup in importGroups.dropLast().reversed() {
+            let previousRecords = await loadRecords(for: importGroup, playType: playType)
+            guard IIDXSongRecord.hasNewPlays(in: latestRecords, since: previousRecords) else { continue }
             newEntries = computeNewEntries(
                 latestRecords: latestRecords.sorted { $0.lastPlayDate < $1.lastPlayDate },
-                previousRecords: await previousTask,
+                previousRecords: previousRecords,
                 filters: filters
             )
+            break
         }
         let suggestions = computeSuggestions(
             records: latestRecords, songs: await songsTask, playType: playType, filters: filters

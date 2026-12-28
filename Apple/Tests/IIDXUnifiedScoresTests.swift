@@ -16,6 +16,7 @@ struct IIDXUnifiedScoresTests {
         fullComboMissCountIsZero()
         capturesNeedingReviewAreIgnored()
         playStylesAndLevelsStaySeparate()
+        reimportsWithoutPlaysAreNotNewPlays()
         print("Unified scores tests passed")
     }
 
@@ -79,6 +80,22 @@ struct IIDXUnifiedScoresTests {
         let merged = merge(imported(2500, 9, "CLEAR"), [hyper])
         expect(merged.records[0].hyperScore.score == 2600, "A capture fills its own level")
         expectScore(merged, 2500, 9, "CLEAR")
+    }
+
+    static func reimportsWithoutPlaysAreNotNewPlays() {
+        let previous = [imported(2500, 9, "CLEAR")]
+        func hasNewPlays(_ record: IIDXSongRecord) -> Bool {
+            IIDXSongRecord.hasNewPlays(in: [record], since: previous)
+        }
+        expect(!hasNewPlays(imported(2500, 9, "CLEAR")), "An identical import has no new plays")
+        expect(hasNewPlays(imported(2600, 9, "CLEAR")), "A new score is a new play")
+        expect(hasNewPlays(imported(2500, 9, "HARD CLEAR")), "A new lamp is a new play")
+        let replayed = imported(2500, 9, "CLEAR")
+        replayed.playCount += 1
+        expect(hasNewPlays(replayed), "A higher play count is a new play")
+        let other = imported(2500, 9, "CLEAR")
+        other.title = "Other"
+        expect(hasNewPlays(other), "A newly played song is a new play")
     }
 
     static func play(_ score: Int, _ miss: Int, _ lamp: String) -> IIDXCapturedPlay {
