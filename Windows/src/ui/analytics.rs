@@ -131,9 +131,12 @@ impl AppView {
         ));
         data.per_level = per_level(rows.into_iter(), &clears, &grades);
 
-        if let Some(previous) = self.data.groups.get(self.data.group + 1) {
+        let previous = self.data.groups.iter().skip(self.data.group + 1).find_map(|group| {
             let previous: HashMap<String, IidxRecord> =
-                db::iidx_records(&previous.id, self.play_type).into_iter().map(|record| (record.title.clone(), record)).collect();
+                db::iidx_records(&group.id, self.play_type).into_iter().map(|record| (record.title.clone(), record)).collect();
+            records.iter().any(|record| record.has_new_plays(previous.get(&record.title))).then_some(previous)
+        });
+        if let Some(previous) = previous {
             let mut latest: Vec<&IidxRecord> = records.iter().collect();
             latest.sort_by_key(|record| std::cmp::Reverse(record.last_play_date));
             for record in latest {

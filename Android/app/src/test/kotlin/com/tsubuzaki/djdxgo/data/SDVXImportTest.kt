@@ -2,6 +2,7 @@ package com.tsubuzaki.djdxgo.data
 
 import com.tsubuzaki.djdxgo.data.analytics.IIDXAnalytics
 import com.tsubuzaki.djdxgo.data.analytics.IIDXFilterOptions
+import com.tsubuzaki.djdxgo.data.analytics.IIDXNewEntryKind
 import com.tsubuzaki.djdxgo.data.ddr.DDRDao
 import com.tsubuzaki.djdxgo.data.ddr.DDRDao_Impl
 import com.tsubuzaki.djdxgo.data.ddr.DDRImportGroup
@@ -367,6 +368,45 @@ class SDVXImportTest {
         assertEquals(listOf(400), repository.songRecords(date + 2 * day, IIDXPlayType.SINGLE).map { it.another.score })
         assertEquals(listOf(300), repository.songRecords(date, IIDXPlayType.SINGLE).map { it.another.score })
         assertEquals(listOf(900), repository.songRecords(date + 2 * day, IIDXPlayType.DOUBLE).map { it.another.score })
+    }
+
+    @Test
+    fun reimportingWithoutNewPlaysKeepsNewEntries() = runBlocking {
+        val dao = FakeIIDXDao()
+        val repository = IIDXRepository(dao)
+        val day = 24L * 60 * 60
+        fun csv(score: Int) = "$iidxHeader,ANOTHER 難易度\nSong,100,CLEAR,200,CLEAR,$score,CLEAR,10\n"
+        suspend fun highScores() = IIDXAnalytics.compute(dao, IIDXPlayType.DOUBLE, IIDXFilterOptions())
+            .newEntries(IIDXNewEntryKind.HIGH_SCORES).map { it.previousScore to it.score.score }
+
+        repository.importCSV(csv(300), date, IIDXPlayType.DOUBLE)
+        repository.importCSV(csv(300), date + day, IIDXPlayType.DOUBLE)
+        assertTrue(highScores().isEmpty())
+        repository.importCSV(csv(400), date + 2 * day, IIDXPlayType.DOUBLE)
+        repository.importCSV(csv(400), date + 3 * day, IIDXPlayType.DOUBLE)
+        repository.importCSV(csv(400), date + 4 * day, IIDXPlayType.DOUBLE)
+        assertEquals(listOf(300 to 400), highScores())
+    }
+
+    @Test
+    fun alternatingPlayTypesCompareWithinTheSamePlayType() = runBlocking {
+        val dao = FakeIIDXDao()
+        val repository = IIDXRepository(dao)
+        val day = 24L * 60 * 60
+        fun csv(score: Int) = "$iidxHeader,ANOTHER 難易度\nSong,100,CLEAR,200,CLEAR,$score,CLEAR,10\n"
+        suspend fun highScores(playType: IIDXPlayType) = IIDXAnalytics.compute(dao, playType, IIDXFilterOptions())
+            .newEntries(IIDXNewEntryKind.HIGH_SCORES).map { it.previousScore to it.score.score }
+
+        repository.importCSV(csv(300), date, IIDXPlayType.SINGLE)
+        repository.importCSV(csv(900), date + day, IIDXPlayType.DOUBLE)
+        repository.importCSV(csv(400), date + 2 * day, IIDXPlayType.SINGLE)
+        assertEquals(listOf(300 to 400), highScores(IIDXPlayType.SINGLE))
+        assertTrue(highScores(IIDXPlayType.DOUBLE).isEmpty())
+
+        repository.importCSV(csv(950), date + 3 * day, IIDXPlayType.DOUBLE)
+        repository.importCSV(csv(400), date + 4 * day, IIDXPlayType.SINGLE)
+        assertEquals(listOf(300 to 400), highScores(IIDXPlayType.SINGLE))
+        assertEquals(listOf(900 to 950), highScores(IIDXPlayType.DOUBLE))
     }
 
     @Test

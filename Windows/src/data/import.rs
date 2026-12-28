@@ -527,6 +527,17 @@ mod tests {
     }
 
     #[test]
+    fn iidx_reimports_without_plays_are_not_new_plays() {
+        let previous = IidxRecord { play_count: 3, ..Default::default() };
+        assert!(!previous.clone().has_new_plays(Some(&previous)));
+        let mut improved = previous.clone();
+        improved.levels[3].score = 300;
+        assert!(improved.has_new_plays(Some(&previous)));
+        assert!(improved.has_new_plays(None));
+        assert!(IidxRecord { play_count: 4, ..Default::default() }.has_new_plays(Some(&previous)));
+    }
+
+    #[test]
     fn iidx_and_tower_csv_require_score_columns() {
         assert!(!is_iidx_csv("タイトル,備考\nSong,Test\n"));
         assert!(valid_iidx_records("タイトル,備考\nSong,Test\n", PlayType::Single).is_empty());

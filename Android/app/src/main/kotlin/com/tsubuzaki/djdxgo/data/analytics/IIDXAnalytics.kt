@@ -281,10 +281,30 @@ object IIDXAnalytics {
         filters: IIDXFilterOptions
     ): Map<IIDXNewEntryKind, List<IIDXNewEntry>> {
         if (groups.size < 2) return emptyMap()
-        val latestRecords = dao.songRecords(groups[groups.size - 1].id, playType.value)
+        val latestRecords = dao.songRecords(groups.last().id, playType.value)
             .sortedBy { it.lastPlayDate }
-        val previousRecords = dao.songRecords(groups[groups.size - 2].id, playType.value)
-        return computeNewEntries(latestRecords, previousRecords, filters)
+        for (group in groups.dropLast(1).asReversed()) {
+            val previousRecords = dao.songRecords(group.id, playType.value)
+            if (hasNewPlays(latestRecords, previousRecords)) {
+                return computeNewEntries(latestRecords, previousRecords, filters)
+            }
+        }
+        return emptyMap()
+    }
+
+    private fun hasNewPlays(latest: List<IIDXSongRecord>, previous: List<IIDXSongRecord>): Boolean {
+        val previousByKey = previous.associateBy { matchKey(it) }
+        return latest.any { record ->
+            val old = previousByKey[matchKey(record)]
+            record.playCount != (old?.playCount ?: 0) || IIDXLevel.entries.any { level ->
+                val new = record.slot(level)
+                val before = old?.slot(level) ?: IIDXLevelScore()
+                new.score > 0 && (
+                    new.score != before.score || new.clearType != before.clearType ||
+                        new.djLevel != before.djLevel || new.missCount != before.missCount
+                    )
+            }
+        }
     }
 
     private fun isClearLampImprovement(previous: String, latest: String): Boolean {
