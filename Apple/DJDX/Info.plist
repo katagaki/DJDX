@@ -20,7 +20,7 @@
 		</dict>
 	</array>
 	<key>LampServerURL</key>
-	<string></string>
+	<string>https://$(LAMP_HOST)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSExceptionDomains</key>

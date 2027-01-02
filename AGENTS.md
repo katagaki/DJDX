@@ -5,6 +5,7 @@
 - `Windows/` — DJDX for Windows, a standalone port (Cargo, Rust, GPUI).
 - `Studio/` — DJDX PEAK Studio, a macOS tool for labeling IIDX and SDVX result screens and training/exporting Core ML models (SwiftPM + Python).
 - `Lamp/` — Opt-in community score server at `djdx.ktgk.app` (Cloudflare Workers, D1, R2).
+- `Lamp.xcconfig` — Lamp server host (`LAMP_HOST`) read by the Apple and Android builds. Keep it in step with the route in `Lamp/wrangler.jsonc`.
 
 Run build commands from inside the relevant folder.
 
@@ -24,7 +25,7 @@ Run build commands from inside the relevant folder.
   - Scores: `IIDXScoreText` (or `Color.iidxScore` + `.iidxScoreOutline`), `.sdvxScoreText()`, DDR cyan→blue gradient; new-score deltas use `Analytics.NewHighScore` in orange.
   - Clear types & grades: `IIDXMetallicText.clearType` / `.djLevel`; other games use `clearTypeEnum.color`, `.sdvxGradeText()`, `PolarisChordGrade.style`, or `DDRSongRecord.clearColor` / `rankColor`.
   - Clear lamps & levels: leading lamp bar (`IIDXClearLamp`, rainbow for full combo) and `LevelBadge` / `IIDXLevelLabel`, never custom labels.
-- **Lamp & gitignored files:** `LAMP_SERVER_URL` is injected into `LampServerURL` in `DJDX/Info.plist` by `ci_scripts/ci_pre_xcodebuild.sh`; keep the committed value empty. Never stage `Apple/DJDX.xcodeproj/xcshareddata/xcodecloud/`.
+- **Lamp & gitignored files:** `LampServerURL` in `DJDX/Info.plist` is built from `LAMP_HOST` in the root `Lamp.xcconfig`. Never stage `Apple/DJDX.xcodeproj/xcshareddata/xcodecloud/`.
 
 # Android
 
@@ -34,9 +35,9 @@ Run build commands from inside the relevant folder.
 - **Localization:** EN (default) and JA, split across per-module `strings*.xml` files in `values/` and `values-ja/`.
 - **Web importers:** All four share one WebView structure (`ui/importer` + `importer/ImporterJavaScript.kt`). Changes usually apply to all four and mirror `Apple/`.
 - **Design & styling:** Play data, analytics, and score screens follow the iOS Playline design (square rail cards, hairline section headers, slash level badges, Playline/Scoreline/Radarline fonts in `ui/common/Design.kt`, `ui/common/LevelBadge.kt`, `ui/theme/DesignFonts.kt`). App chrome, sheets, and settings stay Material You with dynamic color; game-semantic colors are fixed in `ui/theme/GameColors.kt`. Style game data through `IIDXScoreRow`, `ui/games/GameScoreRows.kt`, and `LevelBadge`.
-- **Lamp:** `BuildConfig.LAMP_SERVER_URL` comes from `LAMP_SERVER_URL` or `lamp.serverUrl` in `local.properties`. Android only reads community snapshots (uploads and reports require App Attest and are iOS-only).
+- **Lamp:** `BuildConfig.LAMP_SERVER_URL` is built from `LAMP_HOST` in the root `Lamp.xcconfig`. Android only reads community snapshots (uploads and reports require App Attest and are iOS-only).
 - **Sessions:** IIDX and SDVX, in `data/sessions` and `ui/sessions` (ported from `Apple/DJDX/Games/<game>/Sessions`). Runs ONNX exports from `assets/sessions` and reads text with ML Kit.
-- **Signing & CI:** Signing config is read from gitignored `Android/local.properties` — never commit it or any keystore. `.github/workflows/android-deploy.yml` uploads a draft build to the Play Store internal track on pushes to `main` touching `Android/**`.
+- **Signing & CI:** Signing config is read from gitignored `Android/local.properties` — never commit it or any keystore. `.github/workflows/android-deploy.yml` uploads a draft build to the Play Store internal track on pushes to `main` touching `Android/**` or `Lamp.xcconfig`.
 
 # Windows
 
