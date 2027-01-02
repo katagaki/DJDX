@@ -113,6 +113,8 @@ final class IIDXCapturedPlay: Identifiable, @unchecked Sendable {
         ocrConfidence = other.ocrConfidence
         parseError = other.parseError
         processedAt = other.processedAt
+        minHeartRate = other.minHeartRate
+        maxHeartRate = other.maxHeartRate
         state = other.state
     }
 

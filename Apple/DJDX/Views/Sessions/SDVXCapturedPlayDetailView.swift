@@ -15,52 +15,33 @@ struct SDVXCapturedPlayDetailView: View {
     @State private var error: Int = 0
     @State private var maxChain: Int = 0
     @State private var clearType: SDVXClearType = .unknown
-    @State private var hasLoaded: Bool = false
+    @State private var savedFields: [AnyHashable]?
 
     @State private var songs: [SDVXSongCandidate] = []
     @State private var songSuggestions: [String] = []
     @State private var searchTask: Task<Void, Never>?
-    @State private var capturedImage: UIImage?
-    @State private var isReanalyzing: Bool = false
     @State private var needsReview: Bool = false
     @FocusState private var songFieldFocused: Bool
     @FocusState private var levelFieldFocused: Bool
 
     var body: some View {
-        CapturedPlayEditorLayout(image: capturedImage, imageFilename: play.rawImageFilename, game: .soundVoltex) {
+        CapturedPlayEditorLayout(
+            store: store, play: .sdvx(play), needsReview: needsReview,
+            loadFields: loadFields, acceptAll: acceptAll
+        ) {
             editorForm
         }
-        .background {
-            AppBackgroundGradient()
-        }
-        .navigationTitle("Sessions.Detail.Title")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { editorToolbar }
-        .onReceive(NotificationCenter.default.publisher(for: .capturedPlayDidChange)
-            .receive(on: RunLoop.main)) { note in
-            reanalyzeDidUpdate(note.object as? String)
-        }
-        .onAppear(perform: loadFields)
         .task {
-            if capturedImage == nil {
-                let filename = play.rawImageFilename
-                capturedImage = await Task.detached {
-                    IIDXSessionImageStore.shared.image(for: filename)
-                }.value
-            }
             if songs.isEmpty {
                 songs = await Task.detached { SDVXSessionCaptureProcessor.fetchSongCandidates() }.value
             }
         }
         .onChange(of: fields) {
-            guard hasLoaded else { return }
+            guard let savedFields, fields != savedFields else { return }
+            if songTitle != (play.songTitle ?? "") || difficulty != play.difficulty { fillLevel() }
             save()
         }
-        .onChange(of: songTitle) {
-            scheduleSuggestions()
-            fillLevel()
-        }
-        .onChange(of: difficulty) { fillLevel() }
+        .onChange(of: songTitle) { scheduleSuggestions() }
         .onChange(of: songFieldFocused) {
             if songFieldFocused {
                 scheduleSuggestions()
@@ -124,7 +105,6 @@ struct SDVXCapturedPlayDetailView: View {
         }
         .contentMargins(.bottom, 72.0, for: .scrollContent)
         .scrollDismissesKeyboard(.interactively)
-        .disabled(isReanalyzing)
     }
 
     private var levelField: some View {
@@ -205,35 +185,6 @@ struct SDVXCapturedPlayDetailView: View {
         }
     }
 
-    @ToolbarContentBuilder
-    private var editorToolbar: some ToolbarContent {
-        if let capturedImage {
-            ToolbarItem(placement: .topBarTrailing) {
-                ShareLink(
-                    item: Image(uiImage: capturedImage),
-                    preview: SharePreview("Sessions.Detail.Title", image: Image(uiImage: capturedImage))
-                )
-            }
-        }
-        ToolbarItem(placement: .bottomBar) {
-            Button(action: reanalyze) {
-                if isReanalyzing {
-                    ProgressView()
-                } else {
-                    Label("Sessions.Detail.Reprocess", systemImage: "arrow.clockwise")
-                }
-            }
-            .disabled(isReanalyzing)
-        }
-        ToolbarSpacer(.flexible, placement: .bottomBar)
-        ToolbarItem(placement: .bottomBar) {
-            Button(action: acceptAll) {
-                Label("Sessions.Detail.AcceptAll", systemImage: "checkmark")
-            }
-            .disabled(isReanalyzing || !needsReview)
-        }
-    }
-
     private var trimmedTitle: String { songTitle.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var clearTypeIsUnset: Bool { clearType == .noPlay || clearType == .unknown }
     private var songNeedsAttention: Bool { needsReview && trimmedTitle.isEmpty }
@@ -265,7 +216,7 @@ struct SDVXCapturedPlayDetailView: View {
     }
 
     private func fillLevel() {
-        guard hasLoaded, difficulty != .unknown else { return }
+        guard difficulty != .unknown else { return }
         let key = SongTitleMatcher.key(for: songTitle)
         guard let known = songs.first(where: { $0.key == key })?.levels[difficulty.sdvxInSlot],
               Double(level).map({ Int($0) }) != Double(known).map({ Int($0) }) else { return }
@@ -285,15 +236,7 @@ struct SDVXCapturedPlayDetailView: View {
         maxChain = play.maxChain
         clearType = play.clearType
         needsReview = play.state == .needsReview
-        DispatchQueue.main.async { hasLoaded = true }
-    }
-
-    private func reanalyze() {
-        guard !isReanalyzing else { return }
-        endEditing()
-        hasLoaded = false
-        isReanalyzing = true
-        store.reprocess(play)
+        savedFields = fields
     }
 
     private func acceptAll() {
@@ -314,15 +257,8 @@ struct SDVXCapturedPlayDetailView: View {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
-    private func reanalyzeDidUpdate(_ changedID: String?) {
-        guard isReanalyzing, changedID == play.id,
-              let fresh = SDVXPlaySessionsDatabase.shared.play(id: play.id), fresh.state.isTerminal else { return }
-        play.adopt(from: fresh)
-        loadFields()
-        isReanalyzing = false
-    }
-
     private func save() {
+        savedFields = fields
         play.songTitle = trimmedTitle.isEmpty ? nil : trimmedTitle
         play.isSongMatched = !trimmedTitle.isEmpty
         play.difficulty = difficulty

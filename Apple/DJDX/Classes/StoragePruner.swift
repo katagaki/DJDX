@@ -47,13 +47,13 @@ enum StoragePruner {
             for filename in Set(referenced) {
                 reclaimed += autoreleasepool { () -> Int64 in
                     let url = store.url(for: filename)
-                    guard let original = try? Data(contentsOf: url),
+                    guard let original = store.data(for: filename),
                           let compressed = IIDXSessionImageStore.encode(
                             original, maxDimension: 1600, compressionQuality: 0.6
                           ),
                           Double(compressed.count) < Double(original.count) * 0.9 else { return 0 }
                     let before = size(of: url)
-                    guard (try? compressed.write(to: url, options: .atomic)) != nil else { return 0 }
+                    guard store.replace(compressed, filename: filename, ifUnchanged: original) != nil else { return 0 }
                     return max(0, before - size(of: url))
                 }
             }
