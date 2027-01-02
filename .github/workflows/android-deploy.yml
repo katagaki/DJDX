@@ -8,6 +8,7 @@ on:
       - 'Android/**'
       - '!Android/Assets/**'
       - '!Android/README.md'
+      - 'Lamp.xcconfig'
       - '.github/workflows/android-deploy.yml'
   workflow_dispatch:
 
@@ -49,8 +50,6 @@ jobs:
           EOF
 
       - name: Build release AAB
-        env:
-          LAMP_SERVER_URL: ${{ secrets.LAMP_SERVER_URL }}
         run: VERSION_CODE=$((GITHUB_RUN_NUMBER + 100)) ./gradlew bundleRelease --no-build-cache
 
       - name: Upload to Play Store (internal track)
