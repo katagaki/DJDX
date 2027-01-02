@@ -12073,6 +12073,29 @@
         }
       }
     },
+    "Sessions.Detail.PhotoSaveFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t update the play photo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレーの写真を更新できませんでした。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法更新遊玩照片。"
+          }
+        }
+      }
+    },
     "Sessions.Detail.Poor" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12119,6 +12142,52 @@
         }
       }
     },
+    "Sessions.Detail.ReplacePhoto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace Photo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真を差し替え"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更換照片"
+          }
+        }
+      }
+    },
+    "Sessions.Detail.ReplacePhoto.Confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace this play’s photo? The current photo will be removed from this play."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプレーの写真を差し替えますか？現在の写真はこのプレーから削除されます。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要更換這次遊玩的照片嗎？目前的照片會從這次遊玩中移除。"
+          }
+        }
+      }
+    },
     "Sessions.Detail.Reprocess" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12161,6 +12230,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "結果"
+          }
+        }
+      }
+    },
+    "Sessions.Detail.RotatePhoto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotate Photo Left"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真を左に90度回転"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將照片向左旋轉 90 度"
           }
         }
       }

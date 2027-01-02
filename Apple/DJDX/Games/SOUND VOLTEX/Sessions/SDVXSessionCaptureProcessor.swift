@@ -10,8 +10,9 @@ actor SDVXSessionCaptureProcessor {
     private let database = SDVXPlaySessionsDatabase.shared
     private var songCandidates: [SDVXSongCandidate]?
     private var songCandidatesGeneration = 0
-    private var pendingImages: [String: CGImage] = [:]
+    private var requests: [String: SessionImageRecognition] = [:]
     private var queue: [String] = []
+    private var processingID: String?
     private var isDraining = false
 
     func prewarm() async {
@@ -25,20 +26,20 @@ actor SDVXSessionCaptureProcessor {
         songCandidatesGeneration += 1
     }
 
-    func submit(_ playID: String, image: CGImage? = nil) {
-        if let image { pendingImages[playID] = image }
+    func submit(_ playID: String, request: SessionImageRecognition = .init()) {
+        requests[playID] = request
         if !queue.contains(playID) { queue.append(playID) }
         Task { await drain() }
     }
 
-    func reprocess(_ playID: String) {
+    func reprocess(_ playID: String, allowsRotation: Bool) {
         database.updatePlayState(id: playID, state: .pending)
         notify(playID)
-        submit(playID)
+        submit(playID, request: .init(allowsRotation: allowsRotation))
     }
 
     func recover() async {
-        for play in database.incompletePlays() where !queue.contains(play.id) {
+        for play in database.incompletePlays() where play.id != processingID && !queue.contains(play.id) {
             queue.append(play.id)
         }
         await drain()
@@ -49,33 +50,29 @@ actor SDVXSessionCaptureProcessor {
         isDraining = true
         await IIDXSessionBackgroundActivity.shared.begin()
         while !queue.isEmpty {
-            await process(queue.removeFirst())
+            let playID = queue.removeFirst()
+            processingID = playID
+            await process(playID)
+            processingID = nil
         }
         isDraining = false
         await IIDXSessionBackgroundActivity.shared.end()
     }
 
     private func process(_ playID: String) async {
-        let inMemoryImage = pendingImages.removeValue(forKey: playID)
+        let request = requests.removeValue(forKey: playID) ?? SessionImageRecognition()
         guard let play = database.play(id: playID) else { return }
         database.updatePlayState(id: playID, state: .processing)
         notify(playID)
 
         do {
             async let songs = currentSongCandidates()
-            let regions: [DetectedRegion]
-            if let inMemoryImage {
-                regions = try await SDVXResultReader.detect(cgImage: inMemoryImage)
-            } else {
-                guard let imageData = IIDXSessionImageStore.shared.data(for: play.rawImageFilename) else {
-                    finish(play, state: .failed, message: "Image unavailable")
-                    return
-                }
-                regions = try await SDVXResultReader.detect(imageData: imageData)
-            }
+            let regions = try await request.read(
+                filename: play.rawImageFilename, detect: SDVXResultReader.detect(cgImage:)
+            )
             let parse = SDVXResultParser.parse(regions: regions, songs: await songs)
-            play.apply(parse)
-            let isAcceptable = play.ocrConfidence >= Self.acceptableConfidence && play.hasConfidentResult
+            if !regions.isEmpty { play.apply(parse) }
+            let isAcceptable = parse.confidence >= Self.acceptableConfidence && play.hasConfidentResult
             finish(play, state: isAcceptable ? .done : .needsReview, message: nil)
         } catch {
             finish(play, state: .failed, message: error.localizedDescription)

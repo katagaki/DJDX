@@ -105,21 +105,18 @@ final class IIDXSessionStore {
         IIDXSessionLiveActivityController.shared.refresh(sessionID: activeSession.id)
         IIDXSessionLiveActivityController.shared.pushSessionInfoToWatch(sessionID: activeSession.id)
         Task.detached(priority: .userInitiated) {
-            if let cgImage = IIDXSessionImageStore.decodeUpright(imageData) {
-                IIDXSessionImageStore.shared.stageInFlight(cgImage, filename: filename)
-                Task.detached(priority: .utility) {
-                    IIDXSessionImageStore.shared.write(cgImage, id: id, fallbackData: imageData)
-                }
-                switch game {
-                case .soundVoltex: await SDVXSessionCaptureProcessor.shared.submit(id, image: cgImage)
-                default: await IIDXSessionCaptureProcessor.shared.submit(id, image: cgImage)
-                }
+            let images = IIDXSessionImageStore.shared
+            let image = IIDXSessionImageStore.decodeUpright(imageData)
+            if let image {
+                images.stageInFlight(image, filename: filename)
+                images.write(image, id: id, fallbackData: imageData)
             } else {
-                IIDXSessionImageStore.shared.write(imageData, id: id)
-                switch game {
-                case .soundVoltex: await SDVXSessionCaptureProcessor.shared.submit(id)
-                default: await IIDXSessionCaptureProcessor.shared.submit(id)
-                }
+                images.write(imageData, id: id)
+            }
+            let request = SessionImageRecognition(image: image)
+            switch game {
+            case .soundVoltex: await SDVXSessionCaptureProcessor.shared.submit(id, request: request)
+            default: await IIDXSessionCaptureProcessor.shared.submit(id, request: request)
             }
         }
         snapshotHeartRate(playID: id, game: game, at: captureDate)
@@ -142,8 +139,13 @@ final class IIDXSessionStore {
         }
     }
 
-    func reprocess(_ play: IIDXCapturedPlay) {
-        Task { await IIDXSessionCaptureProcessor.shared.reprocess(play.id) }
+    func reprocess(_ play: CapturedPlay, allowsRotation: Bool) {
+        Task {
+            switch play {
+            case .iidx: await IIDXSessionCaptureProcessor.shared.reprocess(play.id, allowsRotation: allowsRotation)
+            case .sdvx: await SDVXSessionCaptureProcessor.shared.reprocess(play.id, allowsRotation: allowsRotation)
+            }
+        }
     }
 
     func saveCorrected(_ play: IIDXCapturedPlay) {
@@ -151,10 +153,6 @@ final class IIDXSessionStore {
         database.updatePlay(play)
         refreshPlays()
         NotificationCenter.default.post(name: .capturedPlayDidChange, object: play.id)
-    }
-
-    func reprocess(_ play: SDVXCapturedPlay) {
-        Task { await SDVXSessionCaptureProcessor.shared.reprocess(play.id) }
     }
 
     func saveCorrected(_ play: SDVXCapturedPlay) {
@@ -185,7 +183,12 @@ final class IIDXSessionStore {
         CapturedPlay.plays(forSession: session.id, game: session.game)
     }
 
-    func play(id: String) -> IIDXCapturedPlay? {
-        database.play(id: id)
+    func reloadPlay(_ play: CapturedPlay) {
+        switch play {
+        case .iidx(let play):
+            if let fresh = database.play(id: play.id) { play.adopt(from: fresh) }
+        case .sdvx(let play):
+            if let fresh = sdvxDatabase.play(id: play.id) { play.adopt(from: fresh) }
+        }
     }
 }

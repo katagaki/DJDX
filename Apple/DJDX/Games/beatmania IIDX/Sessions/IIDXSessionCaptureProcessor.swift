@@ -10,8 +10,9 @@ actor IIDXSessionCaptureProcessor {
     private let database = IIDXPlaySessionsDatabase.shared
     private var songCandidates: [IIDXSongCandidate]?
     private var songCandidatesGeneration = 0
-    private var pendingImages: [String: CGImage] = [:]
+    private var requests: [String: SessionImageRecognition] = [:]
     private var queue: [String] = []
+    private var processingID: String?
     private var isDraining = false
 
     func prewarm() async {
@@ -25,20 +26,20 @@ actor IIDXSessionCaptureProcessor {
         songCandidatesGeneration += 1
     }
 
-    func submit(_ playID: String, image: CGImage? = nil) {
-        if let image { pendingImages[playID] = image }
+    func submit(_ playID: String, request: SessionImageRecognition = .init()) {
+        requests[playID] = request
         if !queue.contains(playID) { queue.append(playID) }
         Task { await drain() }
     }
 
-    func reprocess(_ playID: String) {
+    func reprocess(_ playID: String, allowsRotation: Bool) {
         database.updatePlayState(id: playID, state: .pending)
         notify(playID)
-        submit(playID)
+        submit(playID, request: .init(allowsRotation: allowsRotation))
     }
 
     func recover() async {
-        for play in database.incompletePlays() where !queue.contains(play.id) {
+        for play in database.incompletePlays() where play.id != processingID && !queue.contains(play.id) {
             queue.append(play.id)
         }
         await drain()
@@ -50,32 +51,27 @@ actor IIDXSessionCaptureProcessor {
         await IIDXSessionBackgroundActivity.shared.begin()
         while !queue.isEmpty {
             let playID = queue.removeFirst()
+            processingID = playID
             await process(playID)
+            processingID = nil
         }
         isDraining = false
         await IIDXSessionBackgroundActivity.shared.end()
     }
 
     private func process(_ playID: String) async {
-        let inMemoryImage = pendingImages.removeValue(forKey: playID)
+        let request = requests.removeValue(forKey: playID) ?? SessionImageRecognition()
         guard let play = database.play(id: playID) else { return }
         database.updatePlayState(id: playID, state: .processing)
         notify(playID)
 
         do {
             async let songs = currentSongCandidates()
-            let regions: [DetectedRegion]
-            if let inMemoryImage {
-                regions = try await IIDXResultReader.detect(cgImage: inMemoryImage)
-            } else {
-                guard let imageData = IIDXSessionImageStore.shared.data(for: play.rawImageFilename) else {
-                    fail(play, message: "Image unavailable")
-                    return
-                }
-                regions = try await IIDXResultReader.detect(imageData: imageData)
-            }
+            let regions = try await request.read(
+                filename: play.rawImageFilename, detect: IIDXResultReader.detect(cgImage:)
+            )
             let parse = IIDXResultParser.heal(IIDXResultParser.parse(regions: regions, songs: await songs))
-            play.apply(parse)
+            if !regions.isEmpty { play.apply(parse) }
             play.processedAt = .now
             play.parseError = nil
             let recognitionFailed = regions.contains { $0.recognitionFailed }

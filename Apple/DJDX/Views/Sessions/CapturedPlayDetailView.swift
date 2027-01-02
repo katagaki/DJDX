@@ -16,46 +16,30 @@ struct CapturedPlayDetailView: View {
     @State private var poor: Int = 0
     @State private var clearType: IIDXClearType = .noPlay
     @State private var djLevel: IIDXDJLevel = .none
-    @State private var hasLoaded: Bool = false
+    @State private var savedFields: [AnyHashable]?
 
     @State private var songIndex: [SongEntry] = []
     @State private var songSuggestions: [String] = []
     @State private var searchTask: Task<Void, Never>?
-    @State private var capturedImage: UIImage?
-    @State private var isReanalyzing: Bool = false
     @State private var needsReview: Bool = false
     @FocusState private var songFieldFocused: Bool
 
     private let reader = IIDXReader()
 
     var body: some View {
-        CapturedPlayEditorLayout(image: capturedImage, imageFilename: play.rawImageFilename, game: .iidxArcade) {
+        CapturedPlayEditorLayout(
+            store: store, play: .iidx(play), needsReview: needsReview,
+            loadFields: loadFields, acceptAll: acceptAll
+        ) {
             editorForm
         }
-        .background {
-            AppBackgroundGradient()
-        }
-        .navigationTitle("Sessions.Detail.Title")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { editorToolbar }
-        .onReceive(NotificationCenter.default.publisher(for: .capturedPlayDidChange)
-            .receive(on: RunLoop.main)) { note in
-            reanalyzeDidUpdate(note.object as? String)
-        }
-        .onAppear(perform: loadFields)
         .task {
-            if capturedImage == nil {
-                let filename = play.rawImageFilename
-                capturedImage = await Task.detached {
-                    IIDXSessionImageStore.shared.image(for: filename)
-                }.value
-            }
             if songIndex.isEmpty {
                 songIndex = await loadSongIndex()
             }
         }
         .onChange(of: fields) {
-            guard hasLoaded else { return }
+            guard let savedFields, fields != savedFields else { return }
             save()
         }
         .onChange(of: songTitle) { scheduleSuggestions() }
@@ -148,41 +132,6 @@ struct CapturedPlayDetailView: View {
         }
         .contentMargins(.bottom, 72.0, for: .scrollContent)
         .scrollDismissesKeyboard(.interactively)
-        .disabled(isReanalyzing)
-    }
-
-    @ToolbarContentBuilder
-    private var editorToolbar: some ToolbarContent {
-        if let capturedImage {
-            ToolbarItem(placement: .topBarTrailing) {
-                ShareLink(
-                    item: Image(uiImage: capturedImage),
-                    preview: SharePreview("Sessions.Detail.Title", image: Image(uiImage: capturedImage))
-                )
-            }
-        }
-        ToolbarItem(placement: .bottomBar) { reanalyzeButton }
-        ToolbarSpacer(.flexible, placement: .bottomBar)
-        ToolbarItem(placement: .bottomBar) { acceptAllButton }
-    }
-
-    @ViewBuilder
-    private var reanalyzeButton: some View {
-        Button(action: reanalyze) {
-            if isReanalyzing {
-                ProgressView()
-            } else {
-                Label("Sessions.Detail.Reprocess", systemImage: "arrow.clockwise")
-            }
-        }
-        .disabled(isReanalyzing)
-    }
-
-    private var acceptAllButton: some View {
-        Button(action: acceptAll) {
-            Label("Sessions.Detail.AcceptAll", systemImage: "checkmark")
-        }
-        .disabled(isReanalyzing || !needsReview)
     }
 
     private var songNeedsAttention: Bool {
@@ -250,17 +199,7 @@ struct CapturedPlayDetailView: View {
         clearType = IIDXClearType(rawValue: play.clearType) ?? .noPlay
         djLevel = IIDXDJLevel(rawValue: play.djLevel) ?? .none
         needsReview = play.state == .needsReview
-        DispatchQueue.main.async { hasLoaded = true }
-    }
-
-    private func reanalyze() {
-        guard !isReanalyzing else { return }
-        songFieldFocused = false
-        searchTask?.cancel()
-        songSuggestions = []
-        hasLoaded = false
-        isReanalyzing = true
-        store.reprocess(play)
+        savedFields = fields
     }
 
     private func acceptAll() {
@@ -271,15 +210,8 @@ struct CapturedPlayDetailView: View {
         save()
     }
 
-    private func reanalyzeDidUpdate(_ changedID: String?) {
-        guard isReanalyzing, changedID == play.id,
-              let fresh = store.play(id: play.id), fresh.state.isTerminal else { return }
-        play.adopt(from: fresh)
-        loadFields()
-        isReanalyzing = false
-    }
-
     private func save() {
+        savedFields = fields
         play.songTitle = songTitle.isEmpty ? nil : songTitle
         play.level = level
         play.difficulty = difficulty
